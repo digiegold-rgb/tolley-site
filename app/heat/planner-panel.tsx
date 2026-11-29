@@ -76,17 +76,17 @@ export function PlannerPanel() {
     label: time(d.ts), living: obj(d.inputs?.sensors).living_f, loft: obj(d.inputs?.sensors).loft_f,
     outdoor: obj(d.inputs?.weather).outdoor_f, feels: obj(d.inputs?.weather).feels_f,
   }));
-  return <section className="mt-6 space-y-4" aria-label="Crazy Monkey HVAC planner">
+  return <section className="heat-planner space-y-4" aria-label="Crazy Monkey HVAC planner">
     <div className={box}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Crazy Monkey planner</h2>
+        <h2 className="text-xl font-semibold">Comfort plan</h2>
         <span className={`rounded-full px-3 py-1 text-sm ${latest?.mode === "live" ? "bg-emerald-400/15 text-emerald-200" : "bg-sky-400/15 text-sky-200"}`}>{latest ? `${latest.season} · ${latest.mode}` : "Awaiting planner"}</span>
       </div>
-      <p className="mt-2 text-sm text-white/65">{latest?.mode === "live" ? "Spark controls the approved devices. Each action requires readback." : "Shadow plans only. Existing routines and services still control the equipment."}</p>
+      <p className="mt-2 text-sm text-white/65">{latest?.mode === "live" ? "Automatic comfort, with your manual holds respected." : "Reporting only · proposed changes are not being applied."}</p>
       {error && <p role="status" className="mt-2 text-amber-200">{error}</p>}
       {stale && <p role="alert" className="mt-2 text-amber-200">Planner report is over ten minutes old. The readings below are historical.</p>}
       {latest ? <>
-        <p className="mt-3 leading-relaxed">{latest.why}</p>
+        <details className="heat-disclosure"><summary>Why this plan?</summary><p className="mt-3 leading-relaxed">{latest.why}</p></details>
         <dl className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
           <div><dt className="text-white/55">Living room / target</dt><dd className="mt-1 text-lg">{n(sensors.living_f)}° / {n(latest.plan?.target_f)}°</dd></div>
           <div><dt className="text-white/55">Next warm-up</dt><dd className="mt-1">{time(latest.plan?.warmup_start as string)}</dd></div>
@@ -95,11 +95,12 @@ export function PlannerPanel() {
           <div><dt className="text-white/55">Override</dt><dd>{String(latest.override?.type ?? "none")}</dd></div>
           <div><dt className="text-white/55">Reported</dt><dd>{time(latest.ts)}</dd></div>
         </dl>
-        <p className="mt-3 text-sm text-white/55">Forecast assumes the proposed plan runs. Furnace stage is unmeasured. Recovery model has {n(learned.warmup_sample_n, 0)} comparable windows; a small sample does not establish prediction accuracy or the cheapest heating strategy.</p>
+        <details className="heat-disclosure"><summary>About the prediction</summary><p className="mt-3 text-sm text-white/55">Forecast assumes the proposed plan runs. Furnace stage is unmeasured. Recovery model has {n(learned.warmup_sample_n, 0)} comparable windows; a small sample does not establish prediction accuracy or the cheapest heating strategy.</p></details>
         {Boolean(latest.alerts?.length) && <p className="mt-3 text-amber-200">Alerts: {latest.alerts!.join(", ")}</p>}
       </> : <p className="mt-3 text-white/60">No planner decisions have arrived yet.</p>}
     </div>
 
+    <details className="heat-card"><summary>Controls, learning & history</summary><div className="mt-4 space-y-4">
     <div className={box}>
       <h3 className="text-lg font-semibold">Furnace blower status</h3>
       <p className="mt-2 text-2xl">{blowerStatus}</p>
@@ -176,5 +177,6 @@ export function PlannerPanel() {
       <p className="mt-3 text-sm text-white/60">Watchdog: {data?.watchdog ? `${time(data.watchdog.ts)} · ${data.watchdog.alerts?.length ? data.watchdog.alerts.join(", ") : "no alerts"}` : "awaiting independent check"}</p>
       {data?.review?.text && <details className="mt-3"><summary className="cursor-pointer text-sm">Latest automatic review · {data.review.date}</summary><pre className="mt-2 whitespace-pre-wrap font-sans text-sm leading-relaxed text-white/70">{data.review.text}</pre></details>}
     </div>
+    </div></details>
   </section>;
 }

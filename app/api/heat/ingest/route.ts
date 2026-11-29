@@ -4,6 +4,7 @@ import { parseHeatBody } from "@/lib/heat/parse";
 import { saveHeatIngest } from "@/lib/heat/store";
 import { rateLimitByIp } from "@/lib/rate-limit";
 import { parsePlannerEvents } from "@/lib/heat/planner-schema";
+import { saveMonthlyGuess } from "@/lib/heat/bill-store";
 import { savePlannerEvents } from "@/lib/heat/planner-store";
 
 export const runtime = "nodejs";
@@ -42,7 +43,15 @@ export async function POST(request: NextRequest) {
     let events;
     try { events = parsePlannerEvents((json as { events: unknown }).events); }
     catch { return NextResponse.json({ error: "Invalid planner events" }, { status: 400 }); }
-    try { return NextResponse.json({ ok: true, ...await savePlannerEvents(events) }); }
+    try {
+      const saved = await savePlannerEvents(events);
+      // A completed-day upload starts each month's immutable guess without a page visit.
+      // Forecast failure must not block controller telemetry or command acknowledgements.
+      if (events.some(e => e.kind === "daily_model")) {
+        try { await saveMonthlyGuess(); } catch { console.warn("[heat] monthly bill guess unavailable"); }
+      }
+      return NextResponse.json({ ok: true, ...saved });
+    }
     catch { return NextResponse.json({ error: "Planner storage unavailable" }, { status: 503 }); }
   }
   const parsed = parseHeatBody(json);

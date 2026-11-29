@@ -34,7 +34,7 @@ export function HeatPinGate() {
         background:
           "radial-gradient(1200px 600px at 50% -10%, #2a1848 0%, #120a18 55%, #07050a 100%)",
         color: "white",
-        fontFamily: "var(--font-sora), system-ui, sans-serif",
+        fontFamily: "var(--font-nunito), system-ui, sans-serif",
       }}
     >
       <form
@@ -43,18 +43,18 @@ export function HeatPinGate() {
           width: "100%",
           maxWidth: 360,
           padding: 28,
-          borderRadius: 18,
+          borderRadius: 36,
           background: "rgba(255,255,255,0.04)",
           border: "1px solid rgba(255,255,255,0.08)",
           textAlign: "center",
         }}
       >
-        <div style={{ fontSize: 13, letterSpacing: 3, textTransform: "uppercase", color: "rgba(255,255,255,0.45)" }}>
+        <div style={{ fontSize: 14, letterSpacing: 3, textTransform: "uppercase", color: "rgba(255,255,255,0.45)" }}>
           tolley.io
         </div>
-        <h1 style={{ fontSize: 28, fontWeight: 700, margin: "8px 0 2px" }}>Heat</h1>
-        <p style={{ fontSize: 13, color: "rgba(255,255,255,0.45)", marginBottom: 16 }}>
-          Home furnace dashboard
+        <h1 style={{ fontSize: 42, fontWeight: 900, margin: "8px 0 2px" }}>Heat</h1>
+        <p style={{ fontSize: 14, color: "rgba(255,255,255,0.45)", marginBottom: 16 }}>
+          A little cozier.
         </p>
         <input
           type="text"
@@ -66,7 +66,7 @@ export function HeatPinGate() {
           readOnly
           style={{ position: "absolute", left: -9999, height: 0, width: 0, opacity: 0 }}
         />
-        <label htmlFor="heat-pin" style={{ display: "block", fontSize: 12, color: "rgba(255,255,255,0.45)", marginBottom: 8 }}>
+        <label htmlFor="heat-pin" style={{ display: "block", fontSize: 14, color: "rgba(255,255,255,0.45)", marginBottom: 8 }}>
           PIN
         </label>
         <input
@@ -85,7 +85,7 @@ export function HeatPinGate() {
           style={{
             width: "100%",
             padding: "12px 14px",
-            borderRadius: 12,
+            borderRadius: 24,
             background: "rgba(0,0,0,0.35)",
             border: "1px solid rgba(255,255,255,0.12)",
             color: "white",
@@ -94,7 +94,7 @@ export function HeatPinGate() {
             fontSize: 18,
           }}
         />
-        {error && <p style={{ color: "#f87171", fontSize: 13, marginTop: 10 }}>{error}</p>}
+        {error && <p style={{ color: "#f87171", fontSize: 14, marginTop: 10 }}>{error}</p>}
         <button
           type="submit"
           disabled={loading || pin.length === 0}
@@ -102,7 +102,7 @@ export function HeatPinGate() {
             marginTop: 16,
             width: "100%",
             padding: "12px 14px",
-            borderRadius: 12,
+            borderRadius: 24,
             border: "none",
             background: loading || pin.length === 0 ? "#4c1d95" : "linear-gradient(90deg,#7c3aed,#c026d3)",
             color: "white",

@@ -42,9 +42,10 @@ try {
     const page = await context.newPage(); const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(base + '/heat', { waitUntil: 'networkidle' });
-    await page.getByRole('heading', { name: 'Crazy Monkey planner' }).waitFor();
+    await page.getByRole('heading', { name: 'Comfort plan' }).waitFor();
     await page.getByText('heat · shadow', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await page.locator('summary').filter({ hasText: 'Controls, learning & history' }).click();
     await page.getByRole('button', { name: 'Warm now', exact: true }).click();
     await page.getByText('Queued for Spark.', { exact: false }).waitFor();
     await page.screenshot({ path: '/tmp/heat-planner-mobile.png', fullPage: true });
