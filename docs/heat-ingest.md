@@ -224,3 +224,55 @@ three minutes old as unknown; the local humidity guard uses much tighter timing.
 The existing JSON event store requires no schema migration. No furnace switch
 control is exposed. Power thresholds remain provisional pending idle and heat
 cycle observations (total furnace power can include non-blower loads).
+
+### Private Spire bills and monthly guesses (November 29, 2026)
+
+The rounded `/heat` overview keeps detailed controls, accounting and reviews in
+expandable sections. The new `/api/heat/bills` routes use the same Heat PIN gate;
+all bill writes also require same-origin requests. PDF/JPG/PNG/WebP uploads are
+limited to 3 MB, checked by file signature and stored in Postgres bytea, never a
+public blob URL. Downloads require the PIN and use attachment/no-store headers.
+The optional reader uses the existing Anthropic AI Gateway client. It extracts
+service dates, current charges and gas usage only. The owner confirms or corrects
+these before the file and fields are saved. Reader failure leaves manual entry
+available. Charges exclude prior balances, late fees and budget-payment amounts.
+
+`HeatBillForecast` stores an immutable JSON snapshot keyed by Chicago calendar
+month. A `daily_model` ingest attempts to save the month's first eligible guess;
+an authenticated page visit can initialize it too. No extra cron or controller
+writer is installed. Forecast errors do not fail telemetry ingestion. The
+idempotent migration is also provisioned on first use, matching the existing Heat
+rollout pattern. It changes no existing heat/control tables.
+
+The initial model averages up to 14 prior days from the last 28 days, each with
+at least 18 hours of coverage, normalizing to 24 hours. It needs three qualifying
+days and a latest qualifying day within three days. Runtime gas costs retain the
+existing input-rating/rate assumptions. The monthly guess adds a **provisional
+$35 allowance** for fees, tax and non-heating gas; this is not a verified Spire
+tariff. The rough range is heating-low × 0.75 + $20 to heating-high × 1.3 + $60.
+Weather is not forecast by this model; confidence remains low.
+
+Confirmed bills can update the current outlook and future guesses. Calibration
+requires matching runtime on at least 80% of the bill's inclusive service dates,
+uses up to three non-overlapping bills, subtracts the prorated $35 allowance,
+and dampens/bounds the heating factor to 0.75–1.5. It does not isolate furnace
+staging, weather, fees or other gas appliances. Usage is retained with its unit
+for later review; CCF and therms are not silently interchanged. Editing a bill
+recomputes calibration without changing the saved forecast.
+
+Comparisons prorate immutable monthly forecasts over inclusive service dates,
+including cross-month bills. All affected months must have a forecast saved
+before the service end date and before the bill upload. Mid-period guesses are
+labeled; missing advance forecasts never receive retrospective accuracy scores.
+Bills without matched observations remain private history but do not calibrate.
+Overlapping bills are rejected; use Edit to correct a saved record.
+
+The UI flags misses above 15% for review. It does **not** enqueue thermostat,
+humidifier, fan or schedule changes. Cost-estimate changes are not measured
+savings. Equipment decisions still require comfort/weather evidence and the
+existing controller policy.
+
+Validation: `node --import tsx --test lib/heat/*.test.ts`; the isolated local
+`tests/heat-bills-integration.mjs` exercises upload/readback, extraction, edits,
+privacy, CSRF, duplicate/size rejection, frozen guesses and calibration. Its
+fixed local database guard prevents running these fixture writes on production.

@@ -6816,3 +6816,24 @@ model HeatCommand {
   updatedAt DateTime @updatedAt
   @@index([status, createdAt])
 }
+
+// Private Heat utility records; files are served only through the Heat PIN gate.
+model HeatBillForecast {
+  month     String @id
+  payload   Json
+  createdAt DateTime @default(now())
+}
+
+model HeatGasBill {
+  id        String @id
+  start     String
+  end       String
+  amount    Float
+  usage     Float?
+  unit      String
+  fileName  String
+  mime      String
+  file      Bytes
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now())
+}
