@@ -1,4 +1,6 @@
 "use client";
+import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
+
 
 // /generate — Jelly Studio director + Modal stills, Motion, and fal engines.
 // Chat writes Inference + Description on the fal tabs. Confirm/Go POSTs
@@ -112,7 +114,6 @@ import {
   motion2PrimaryBusy,
   nextGeneratableLongformBeat,
   parseLongformQueue,
-  remainingLongformSpend,
   type LongformEstimate,
   type LongformQueue,
 } from "@/lib/generate-longform";
@@ -381,6 +382,9 @@ export default function GenerateStudio() {
   const [i2vSlowMo, setI2vSlowMo] = useState(false);
   const [longformQueue, setLongformQueue] = useState<LongformQueue>(() => emptyLongformQueue());
   const [longformJobId, setLongformJobId] = useState<string | null>(null);
+  const [backgroundRun, setBackgroundRun] = useState<LongformRunView | null>(null);
+  const backgroundRunRef = useRef<LongformRunView | null>(null);
+  const [backgroundWorkerOnline, setBackgroundWorkerOnline] = useState(false);
   const [longformEstimate, setLongformEstimate] = useState<LongformEstimate | null>(null);
   const [longformRipple, setLongformRipple] = useState(false);
   const [selectedLongformBeatId, setSelectedLongformBeatId] = useState<string | null>(null);
@@ -851,6 +855,8 @@ export default function GenerateStudio() {
     action: string,
     extra?: Record<string, unknown>,
   ): Promise<{
+    run?: LongformRunView | null;
+    workerOnline?: boolean;
     queue?: LongformQueue;
     job?: ModalJob;
     child?: ModalJob;
@@ -876,6 +882,8 @@ export default function GenerateStudio() {
       throw new Error("Not authorized — log in at /hq first, then come back.");
     }
     const j = (await readJson(r)) as {
+      run?: LongformRunView | null;
+      workerOnline?: boolean;
       queue?: LongformQueue;
       job?: ModalJob;
       child?: ModalJob;
@@ -888,6 +896,8 @@ export default function GenerateStudio() {
       already_running?: boolean;
       reply?: string;
     };
+    if ("run" in j) { setBackgroundRun(j.run || null); backgroundRunRef.current = j.run || null; }
+    if (typeof j.workerOnline === "boolean") setBackgroundWorkerOnline(j.workerOnline);
     if (j.queue) {
       const next = parseLongformQueue(j.queue);
       longformQueueRef.current = next;
@@ -933,11 +943,16 @@ export default function GenerateStudio() {
     });
     if (!q.ok) return;
     const data = (await readJson(q)) as {
+      run?: LongformRunView | null;
+      workerOnline?: boolean;
       queue?: LongformQueue;
       job?: ModalJob;
       children?: ModalJob[];
       estimate?: LongformEstimate;
     };
+    setBackgroundRun(data.run || null);
+    backgroundRunRef.current = data.run || null;
+    setBackgroundWorkerOnline(data.workerOnline === true);
     if (data.queue) {
       let next = parseLongformQueue(data.queue);
       if (Array.isArray(data.children)) {
@@ -1003,91 +1018,23 @@ export default function GenerateStudio() {
 
   async function generateLongformRemaining() {
     setError(null);
-    setResultUrl(null);
-    setMotion2Notice(null);
-    const current = longformQueueRef.current;
-    if (!current.beats.length) {
-      throw new Error("Plan beats first — Motion 2 will not generate until you have a queue.");
-    }
-    if (inFlightLongformBeats(current).length) {
-      setMotion2Notice("Already running. Waiting for the in-flight beat.");
-      await resumeMotion2InFlight();
-      return;
-    }
-    const hold = failedHoldLongformBeats(current)[0];
-    if (hold) {
-      const msg = formatLongformFalError(hold.error);
-      setError(msg);
-      setMotion2Notice(msg);
-      setSelectedLongformBeatId(hold.id);
-      return;
-    }
-    const nextBeat = nextGeneratableLongformBeat(current);
-    if (!nextBeat) {
-      throw new Error(
-        "No remaining beat is ready to generate. Plan a new take, or wait for the previous last frame.",
-      );
-    }
-    if (!dryRun) {
-      const spend = remainingLongformSpend(longformQueueRef.current);
-      if (spend.needs_confirm && !window.confirm(spend.message)) {
-        setMotion2Notice(spend.message);
-        return;
-      }
-    }
-    setStage(dryRun ? "dry run…" : "Motion 2 → fal…");
-    setMotion2Notice(dryRun ? "Dry-running remaining beats (no GPU)…" : `Starting ${nextBeat.id} on fal…`);
+    const queue = longformQueueRef.current;
+    if (!queue.beats.length) throw new Error("Plan clips first.");
     if (dryRun) {
-      await generateLongformClip(nextBeat.id);
+      const next = nextGeneratableLongformBeat(queue);
+      if (next) await longformAction("generate-next", { dryRun: true });
+      setStage(null);
+      setMotion2Notice("Preview complete. No paid generation was started.");
       return;
     }
-    let started = 0;
-    for (;;) {
-      let j: Awaited<ReturnType<typeof longformAction>>;
-      try {
-        j = await longformAction("run-remaining", {
-          dryRun,
-          ripple: longformRippleRef.current,
-          confirmSpend: true,
-        });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (started && /No remaining beat|last frame|previous beat/i.test(msg)) {
-          setStage(null);
-          return;
-        }
-        throw err;
-      }
-      if (j.dryRun) {
-        const note = j.note || j.estimate?.note || "Dry run — no fal spend. Untick Dry run and hit Go.";
-        setStage(null);
-        setMotion2Notice(note);
-        setMessages((m) => [...m, { id: mid(), role: "assistant", content: note }]);
-        return;
-      }
-      const spawnErr = longformGenerateClientError(j);
-      if (spawnErr) throw new Error(spawnErr);
-      started += 1;
-      setActiveJobId(j.child!.id);
-      setMotion2Notice(`fal running… beat ${j.child!.id}`);
-      setStage(`fal running… beat ${j.child!.id}`);
-      try {
-        await waitForLongformChild(j.child!.id);
-      } catch (err) {
-        await refreshLongformQueue();
-        const held = longformQueueRef.current.beats.find((b) => b.job_id === j.child!.id);
-        throw new Error(
-          formatLongformFalError(held?.error || (err instanceof Error ? err.message : String(err))),
-        );
-      }
-      await refreshLongformQueue();
-      if (!nextGeneratableLongformBeat(longformQueueRef.current)) break;
-    }
-    if (!started) {
-      throw new Error("No remaining beat is ready to generate. Plan a new take or generate the previous beat first.");
-    }
-    setStage(null);
-    setMotion2Notice("Queue finished or waiting on last-frame. Review below, or Run remaining.");
+    const estimate = remainingRenderEstimate(queue);
+    if (!window.confirm(`Start background rendering? Estimated fal generation: $${estimate.toFixed(2)} for remaining clips. Retries need a new approval. Modal credits do not cover fal.`)) return;
+    setStage("Saving background run…");
+    try {
+      if (!backgroundRunRef.current || !isRunActive(backgroundRunRef.current.status)) await longformAction("save");
+      await longformAction("start-background", { confirmSpend: true, budgetUsd: estimate });
+      setMotion2Notice("Rendering in the background. You can close this page and return to review your clips.");
+    } finally { setStage(null); }
   }
 
   async function uploadLongformStill(file: File) {
@@ -1642,7 +1589,9 @@ export default function GenerateStudio() {
   }
 
   async function resumeMotion2InFlight() {
+    if (backgroundRunRef.current) return;
     await refreshLongformQueue();
+    if (backgroundRunRef.current) return;
     const live = inFlightLongformBeats(longformQueueRef.current).find((b) => b.job_id);
     const jobId = live?.job_id;
     if (!jobId) return;
@@ -1962,6 +1911,14 @@ export default function GenerateStudio() {
     }
   }
 
+  useEffect(() => {
+    if (mode !== "motion2") return;
+    void refreshLongformQueue();
+    const timer = setInterval(() => { if (isRunActive(backgroundRunRef.current?.status)) void refreshLongformQueue(); }, 6000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, longformJobId]);
+
   const motion2InFlightKey = longformQueue.beats
     .filter((b) => b.status === "generating" && b.job_id)
     .map((b) => b.job_id)
@@ -1980,7 +1937,7 @@ export default function GenerateStudio() {
         : stage !== null;
 
   useEffect(() => {
-    if (!motion2InFlightKey) return;
+    if (!motion2InFlightKey || backgroundRunRef.current) return;
     void resumeMotion2InFlight();
     // resumeMotion2InFlight is stable enough: single-flight waiter per child id.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2083,7 +2040,7 @@ export default function GenerateStudio() {
         </div>
       </header>
 
-      <div className="gen-grid">
+      <div className={`gen-grid${mode === "motion2" ? " gen-grid-longform" : ""}`}>
         <section className="gen-panel gen-chat" aria-label="Director chat">
           <div className="gen-panel-head">
             <p className="gen-label">Chat · director</p>
@@ -2790,8 +2747,11 @@ export default function GenerateStudio() {
           ) : mode === "motion2" ? (
             <LongformPanel
               queue={longformQueue}
+              run={backgroundRun}
+              workerOnline={backgroundWorkerOnline}
+              onPause={() => { longformAction("pause-background").catch(err => setError(String(err))); }}
               estimate={longformEstimate}
-              busy={busy}
+              busy={busy || isRunActive(backgroundRun?.status)}
               selectedId={selectedLongformBeatId}
               dryRun={dryRun}
               ripple={longformRipple}
@@ -2813,11 +2773,6 @@ export default function GenerateStudio() {
               onEndStill={(url) => commitLongformLocal({ ...longformQueueRef.current, end_image_url: url })}
               onDryRun={setDryRun}
               onRipple={setLongformRipple}
-              autoAdvance={longformAutoAdvance}
-              onAutoAdvance={(on) => {
-                setLongformAutoAdvance(on);
-                commitLongformLocal({ ...longformQueueRef.current, auto_advance: on });
-              }}
               notice={motion2Notice}
               stage={motion2Stage}
               onLoadLady2={() => {
@@ -2907,7 +2862,7 @@ export default function GenerateStudio() {
               onStitch={() => {
                 setError(null);
                 setStage("stitching longform…");
-                longformAction("stitch")
+                longformAction("export-background")
                   .catch((err) => setError(err instanceof Error ? err.message : String(err)))
                   .finally(() => setStage(null));
               }}

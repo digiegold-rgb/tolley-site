@@ -5,4 +5,7 @@
  * `<video src>` is obviously a media URL. Serves video/mp4 with Range.
  */
 
-export { GET, dynamic, maxDuration, runtime } from "../image/route";
+export { GET } from "../image/route";
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+export const runtime = "nodejs";

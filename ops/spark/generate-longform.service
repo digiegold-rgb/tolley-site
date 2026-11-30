@@ -1,0 +1,14 @@
+[Unit]
+Description=Continue approved longform renders and exports
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/jelly/tolley-generate-live
+ExecStart=/usr/bin/node --env-file=/home/jelly/.config/tolley-generate/worker.env --import /home/jelly/.npm-global/lib/node_modules/tsx/dist/loader.mjs ops/spark/generate-longform-worker.ts
+TimeoutStartSec=240
+UMask=0077
+Nice=10
+
+[Install]
+WantedBy=default.target
