@@ -495,6 +495,8 @@ export function markLongformBeatFromChildJob(
   const beat = longformBeatByJobId(queue, jobId);
   if (!beat) return queue;
   if (child.status === "done") {
+    // A provider completion cannot replace the operator’s saved review decision.
+    if (beat.status === "approved" || (beat.status === "rejected" && !beat.error)) return queue;
     return patchLongformBeat(queue, beat.id, { status: "ready", error: "" });
   }
   if (child.status === "failed") {
@@ -607,6 +609,8 @@ export function bindLongformQueueToJobs(
     const queueId = typeof rec.queue_id === "string" ? rec.queue_id.trim() : "";
     if (parentId && queueId && queueId !== parentId) continue;
     if (!beatId || !findLongformBeat(next, beatId)) continue;
+    const boundBeat = findLongformBeat(next, beatId);
+    if (boundBeat?.job_id && boundBeat.job_id !== job.id) continue;
     if (isInFlightJobStatus(job.status)) {
       const beat = findLongformBeat(next, beatId);
       if (beat && (beat.status !== "generating" || beat.job_id !== job.id)) {
