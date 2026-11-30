@@ -387,3 +387,11 @@ describe("saved clip review", () => {
     }
   });
 });
+
+it("does not replace the reviewed take with an older completed generation", () => {
+  const queue = planLongformQueue({ targetSeconds: 15, sourceImageUrl: STILL, script: "Garden" });
+  queue.beats[0] = { ...queue.beats[0], job_id: "new-take", status: "approved" };
+  const restored = bindLongformQueueToJobs(queue, [{ id: "old-take", status: "done", card: { queue_id: "parent", beat_id: queue.beats[0].id } }], "parent");
+  assert.equal(restored.beats[0].job_id, "new-take");
+  assert.equal(restored.beats[0].status, "approved");
+});

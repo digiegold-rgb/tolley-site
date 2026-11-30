@@ -609,6 +609,8 @@ export function bindLongformQueueToJobs(
     const queueId = typeof rec.queue_id === "string" ? rec.queue_id.trim() : "";
     if (parentId && queueId && queueId !== parentId) continue;
     if (!beatId || !findLongformBeat(next, beatId)) continue;
+    const boundBeat = findLongformBeat(next, beatId);
+    if (boundBeat?.job_id && boundBeat.job_id !== job.id) continue;
     if (isInFlightJobStatus(job.status)) {
       const beat = findLongformBeat(next, beatId);
       if (beat && (beat.status !== "generating" || beat.job_id !== job.id)) {
