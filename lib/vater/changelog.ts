@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.77.1';
+export const APP_VERSION = '1.78';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.78', date: '2026-11-30', title: 'Evidence-first property research', items: ['The owner research desk separates seller and investor briefings, source gaps, contact candidates and financial assumptions.', 'County selection and full-address matching improve research targeting while preserving existing records.', 'Source health distinguishes saved evidence from successful link-only research steps. Outreach stays in review-only drafts.'] },
   { version: '1.77.1', date: '2026-11-30', title: 'Portal Hoppers gets serious', items: ['Super Hopper now has three hearts, narrow platforms, more guards and faster hazards across all ten worlds.', 'Dodge armored guards before striking and jump multiple boss rings to earn a short attack opening.', 'Falls cost health, defeats reset local threats, and the selected difficulty now applies when continuing a saved adventure.'] },
   { version: '1.77', date: '2026-11-29', title: 'A cozier Heat dashboard', items: ['The private Heat page has rounded type, softer cards and a simpler chart-led overview.', 'Monthly Spire guesses stay saved for comparison with uploaded bills; confirmed charges help refine future estimates.'] },
   { version: '1.76', date: '2026-11-28', title: 'Marketplace inbox in HQ', items: ['Review Marketplace conversation history, pause item replies, and send personal responses from the owner inbox.', 'Keep private notes, customer links and follow-up dates beside each conversation; connector health and queued actions stay visible.'] },

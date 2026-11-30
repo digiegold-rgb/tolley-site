@@ -1,3 +1,4 @@
+import { inTerritory } from "./territory";
 import { z } from "zod";
 import { scoreListing } from "@/lib/lead-scoring";
 
@@ -11,6 +12,7 @@ export const mlsCaptureSchema = z.object({
   daysOnMarket: z.number().int().min(0).max(10000).nullable().default(null), listPrice: amount, originalListPrice: amount,
   beds: amount, baths: amount, sqft: amount, estimatedValue: amount, equity: amount,
   ownershipYears: amount, sellScore: z.enum(["High", "Medium", "Low"]).nullable().default(null),
+  county: z.string().max(80).nullable().optional(),
   ownerName: z.string().trim().max(200).nullable().default(null),
   remarks: z.string().max(12000).default(""), detailText: z.string().min(100).max(24000),
   detailVerified: z.literal(true), plan: z.string().max(100).default("Available account access"),
@@ -23,8 +25,8 @@ export const mlsSweepSchema = z.object({
   if (v.status !== "ready" && v.captures.length) ctx.addIssue({code:"custom",message:"Only a successful sweep can include captures",path:["captures"]});
   if (v.status === "ready" && !v.captures.length) ctx.addIssue({code:"custom",message:"Use empty for a sweep without matches",path:["status"]});
 });
-export function inMlsFarm(c: Pick<MlsCapture, "city" | "state">) {
-  return (c.city.toLowerCase() === "independence" && c.state === "MO") || (c.city.toLowerCase() === "kansas city" && ["MO", "KS"].includes(c.state));
+export function inMlsFarm(c: Pick<MlsCapture, "city" | "state"> & {county?:string|null}) {
+  return inTerritory(c);
 }
 export function scoreMlsCapture(c: MlsCapture) {
   if (!inMlsFarm(c) || !["Active", "Expired", "Withdrawn", "Canceled", "Off Market"].includes(c.status)) return {score:0,reasons:["Outside current target criteria"]};

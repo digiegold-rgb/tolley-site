@@ -1,3 +1,5 @@
+import {buildEvidence,evidenceSummary} from "./property-evidence";
+import { inTerritory, selectedCounties } from "./territory";
 import { prisma } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/sms-optout";
 import { readSellerDraft, sellerDraftBody, WEEKDAY_MIN_SCORE, WEEKDAY_TARGET_LIMIT, weekdayDropClock, type SellerDraft } from "./weekday-plan";
@@ -15,11 +17,12 @@ export async function createWeekdayDrop(subscriberId: string, now = new Date()) 
     if (previous) return { alreadySaved: true, report: previous.metadata };
     const subscriber = await tx.leadSubscriber.findFirst({ where: { id: subscriberId, status: "active" } });
     if (!subscriber) throw new Error("Active owner workspace required");
+    const territory = selectedCounties((await tx.crmActivity.findUnique({where:{id:`research-settings:${subscriberId}`}}))?.metadata);
     const cutoff = new Date(now.getTime() - 14 * 86400000);
     const jobs = await tx.dossierJob.findMany({
       where: { status: { in: ["complete", "done", "partial"] }, completedAt: { gte: cutoff, lte: now },
         result: { motivationScore: { gte: WEEKDAY_MIN_SCORE, lte: 100 } },
-        listing: { state: { in: ["MO", "KS"] }, OR: [{ state: "MO", city: { equals: "Independence", mode: "insensitive" } }, { city: { equals: "Kansas City", mode: "insensitive" } }], NOT: { status: { in: ["closed", "sold", "pending"], mode: "insensitive" } } } },
+        listing: { state: { in: ["MO", "KS"] }, NOT: { status: { in: ["closed", "sold", "pending"], mode: "insensitive" } } } },
       include: { result: true, listing: { include: { leads: { include: { customerState: { where: { subscriberId } } } } } } },
       orderBy: [{ result: { motivationScore: "desc" } }, { completedAt: "desc" }, { id: "asc" }], take: 500,
     });
@@ -43,6 +46,7 @@ export async function createWeekdayDrop(subscriberId: string, now = new Date()) 
       const parsed = privateMlsResearchSchema.safeParse(row.metadata);
       if (!parsed.success || parsed.data.score < WEEKDAY_MIN_SCORE || !row.Lead || row.Lead.ownerSubscriberId !== subscriberId) return [];
       if (sweep?.status !== "ready" || sweep.runId !== parsed.data.runId) return [];
+      if (!inTerritory(parsed.data.capture, territory)) return [];
       const state = row.Lead.customerState[0];
       if (row.Lead.status !== "new" || row.Lead.contactedAt || row.Lead.closedAt || (state && (state.status !== "new" || state.contactedAt || state.closedAt))) return [];
       if (history.some(t=>t.leadId===row.leadId) || suppressedPhones.has(normalizePhone(state?.ownerPhone ?? row.Lead.ownerPhone))) return [];
@@ -54,6 +58,7 @@ export async function createWeekdayDrop(subscriberId: string, now = new Date()) 
       if (taskIds.length === WEEKDAY_TARGET_LIMIT) break;
       if (candidate.kind === "mls") {
         const {capture,score,reasons} = candidate.research;
+        reasons.push("MLS evidence only: verify ownership, contact identity, payoff and tax payments before outreach.");
         if (usedAddresses.has(propertyKey(capture))) continue;
         const address = `${capture.address}, ${capture.city}, ${capture.state}`;
         const draft: SellerDraft = {version:1,researchKind:"mls",score,dossierId:candidate.row.id,researchedAt:capture.observedAt,address,reasons,body:sellerDraftBody(address)};
@@ -63,6 +68,8 @@ export async function createWeekdayDrop(subscriberId: string, now = new Date()) 
       }
       const job = candidate.job;
       const listing = job.listing;
+      const completeness = evidenceSummary(buildEvidence(job.result,job.completedAt?.toISOString()));
+      if (!inTerritory(listing, territory)) continue;
       if (used.has(listing.id) || usedAddresses.has(propertyKey(listing))) continue;
       used.add(listing.id);
       // Never derive a private owner's contact from a shared dossier or lead.
@@ -88,7 +95,7 @@ export async function createWeekdayDrop(subscriberId: string, now = new Date()) 
       } });
       const address = `${listing.address}, ${listing.city}, ${listing.state}`;
       const draft: SellerDraft = { version: 1, score: job.result!.motivationScore!, dossierId: job.id, researchedAt: job.completedAt!.toISOString(), address,
-        reasons: job.result!.motivationFlags, body: sellerDraftBody(address) };
+        reasons: [...job.result!.motivationFlags, ...completeness.missing.map(v=>`Verify: ${v}`)], body: sellerDraftBody(address) };
       const taskId = `${runId}:${taskIds.length + 1}`;
       await tx.crmTask.create({ data: { id: taskId, subscriberId, leadId: lead.id, type: "seller_draft", title: `${draft.score}/100 · ${address}`,
         description: JSON.stringify(draft), dueDate: now, priority: "high" } });

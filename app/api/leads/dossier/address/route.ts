@@ -1,3 +1,4 @@
+import { z } from "zod";
 /**
  * POST /api/leads/dossier/address — Run dossier research on a raw address
  *
@@ -7,40 +8,71 @@
 
 import { NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { auth as getSession } from "@/auth";
+import { ownerToolSession } from "@/lib/leads/owner-tool-auth";
+import { propertyIdentity } from "@/lib/leads/property-evidence";
 import { runDossierPipeline } from "@/lib/dossier/pipeline";
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session?.user?.id) {
+  const session = await ownerToolSession();
+  if (
+    !session?.user?.id ||
+    req.headers.get("origin") !== new URL(req.url).origin
+  ) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json();
-  const { address, city, state, zip, ownerName } = body as {
-    address?: string;
-    city?: string;
-    state?: string;
-    zip?: string;
-    ownerName?: string;
-  };
+  const parsed = z
+    .object({
+      address: z.string().trim().min(3).max(250),
+      city: z.string().trim().min(2).max(80),
+      state: z.enum(["MO", "KS"]),
+      zip: z.string().regex(/^\d{5}(?:-\d{4})?$/),
+      ownerName: z.string().trim().max(200).optional(),
+    })
+    .safeParse(await req.json().catch(() => null));
+  if (!parsed.success)
+    return NextResponse.json(
+      { error: "Provide a full MO/KS address, city and ZIP" },
+      { status: 400 },
+    );
+  const { address, city, state, zip, ownerName } = parsed.data;
 
   if (!address?.trim()) {
     return NextResponse.json({ error: "Address is required" }, { status: 400 });
   }
 
+  if (!propertyIdentity({ address: address.trim(), city, state, zip }))
+    return NextResponse.json(
+      {
+        error:
+          "Full address, city, state and ZIP are required to avoid matching the wrong property",
+      },
+      { status: 400 },
+    );
   const cleanAddress = address.trim();
   const cleanCity = city?.trim() || "";
   const cleanState = state?.trim() || "MO";
   const cleanZip = zip?.trim() || "";
 
   // Check if a listing already exists for this address
-  let listing = await prisma.listing.findFirst({
+  const matches = await prisma.listing.findMany({
     where: {
       address: { equals: cleanAddress, mode: "insensitive" },
-      ...(cleanZip ? { zip: cleanZip } : {}),
+      zip: cleanZip,
+      city: { equals: cleanCity, mode: "insensitive" },
+      state: { equals: cleanState, mode: "insensitive" },
     },
+    take: 2,
   });
+  if (matches.length > 1)
+    return NextResponse.json(
+      {
+        error:
+          "Multiple listing records match this address. Open the specific listing dossier to avoid merging different listing histories.",
+      },
+      { status: 409 },
+    );
+  let listing = matches[0];
 
   const cleanOwnerName = ownerName?.trim() || "";
 
@@ -147,7 +179,7 @@ export async function POST(req: NextRequest) {
     } catch (err) {
       console.error(
         `[dossier-address] Pipeline failed for job ${job.id}:`,
-        err
+        err,
       );
     }
   });

@@ -22,7 +22,7 @@ export default async function DossierDetailPage({
   const { key } = await searchParams;
   const hasKeyAuth = secretEquals(key, process.env.SYNC_SECRET);
   const session = await auth();
-  const canEdit = hasKeyAuth || Boolean(session?.user?.id && isAdminEmail(session.user.email) && !session.impersonatedBy);
+  const canEdit = hasKeyAuth || Boolean(session?.user?.id && !session.mfaRequired && isAdminEmail(session.user.email) && !session.impersonatedBy);
 
   if (!hasKeyAuth) {
     if (!session?.user?.id) {

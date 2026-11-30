@@ -134,7 +134,7 @@ async function main() {
   const header = ["Lead Id", "First Name", "Last Name", "Property Address", "Property City", "Property State", "Property Zip"];
   const csv = [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
   writeFileSync(csvPath, csv);
-  writeFileSync(manifestPath, JSON.stringify({ exportedAt: new Date().toISOString(), rows: manifest }, null, 2));
+  writeFileSync(manifestPath, JSON.stringify({ exportedAt: new Date().toISOString(), rows: manifest.map((m,i)=>({...m,property:{address:rows[i][3],city:rows[i][4],state:rows[i][5],zip:rows[i][6]}})) }, null, 2));
 
   console.log(`Exported ${rows.length} leads (${manifest.filter((m) => m.signalModel === "probate").length} probate, ${manifest.filter((m) => m.signalModel === "distress").length} distress)`);
   console.log(`CSV:      ${csvPath}`);

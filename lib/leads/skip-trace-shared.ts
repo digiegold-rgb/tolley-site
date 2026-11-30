@@ -11,9 +11,9 @@
 export const streetLine = (address: string) => address.split(",")[0].trim();
 
 export const normalizeAddress = (address: string) =>
-  streetLine(address)
+  address
     .toLowerCase()
-    .replace(/[.,#]/g, "")
+    .replace(/[.,]/g, "")
     .replace(/\b(northeast)\b/g, "ne")
     .replace(/\b(northwest)\b/g, "nw")
     .replace(/\b(southeast)\b/g, "se")
@@ -46,4 +46,17 @@ export function splitName(fullName: string): { first: string; last: string } {
     .filter((t) => !TITLES.test(t) && !SUFFIXES.test(t));
   if (tokens.length === 0) return { first: "", last: "" };
   return { first: tokens[0], last: tokens[tokens.length - 1] };
+}
+
+export type ContactProperty = {address:string;city?:string|null;state?:string|null;zip?:string|null};
+export function fullContactAddress(p:ContactProperty):string|null {
+ if(!p.address||!p.city||!p.state||!/^\d{5}(?:-\d{4})?$/.test(p.zip||''))return null;
+ return normalizeAddress(`${p.address}|${p.city}|${p.state}|${p.zip}`);
+}
+export function matchContactImport<T extends {leadId:string;property?:ContactProperty}>(manifest:T[],input:{leadId?:string;property:ContactProperty}):T|null{
+ const key=fullContactAddress(input.property);
+ if(input.leadId){const matches=manifest.filter(r=>r.leadId===input.leadId);if(matches.length!==1)return null;const existing=matches[0].property&&fullContactAddress(matches[0].property);return key&&existing&&key!==existing?null:matches[0];}
+ if(!key)return null;
+ const matches=manifest.filter(r=>r.property&&fullContactAddress(r.property)===key);
+ return matches.length===1?matches[0]:null;
 }
