@@ -495,6 +495,8 @@ export function markLongformBeatFromChildJob(
   const beat = longformBeatByJobId(queue, jobId);
   if (!beat) return queue;
   if (child.status === "done") {
+    // A provider completion cannot replace the operator’s saved review decision.
+    if (beat.status === "approved" || (beat.status === "rejected" && !beat.error)) return queue;
     return patchLongformBeat(queue, beat.id, { status: "ready", error: "" });
   }
   if (child.status === "failed") {

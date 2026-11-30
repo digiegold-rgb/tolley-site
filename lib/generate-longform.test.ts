@@ -374,3 +374,16 @@ describe("longform generate 200 body", () => {
     assert.equal(isBlockedStudioRequest(DEFAULT_MOTION_PROMPT).blocked, false);
   });
 });
+
+
+describe("saved clip review", () => {
+  it("preserves approval and rejection when completed jobs are rebound on reopen", () => {
+    for (const status of ["approved", "rejected"] as const) {
+      const queue = planLongformQueue({ targetSeconds: 15, sourceImageUrl: STILL, script: "Garden" });
+      queue.beats[0] = { ...queue.beats[0], job_id: "reviewed-child", status, error: "" };
+      const restored = bindLongformQueueToJobs(queue, [{ id: "reviewed-child", status: "done", card: { queue_id: "parent", beat_id: queue.beats[0].id } }], "parent");
+      assert.equal(restored.beats[0].status, status);
+      assert.equal(canStitchLongform(restored).ok, status === "approved");
+    }
+  });
+});
