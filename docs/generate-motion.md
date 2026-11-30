@@ -18,7 +18,7 @@ This is **not** ByteDance Seedance on the Motion tabs. This is **not** LatentSyn
 | Inline player | **Shipped.** Result well + Motion / engine galleries use `<video controls>` against the HQ-gated job route (`video/mp4` + Range). Not download-only. |
 | 0.5× slow-mo | **Shipped.** Chip on Motion (and I2V / T2V). After fal returns, Vercel remuxes with ffmpeg `setpts=2*PTS` when `ffmpeg` is on the runtime. Same frames, ~10s wall clock — **not** a longer Wan call. If remux fails, the in-page player uses `playbackRate=0.5` and is labeled. |
 | Beat queue | **Shipped.** Ordered scenes on the Motion tab as a **left-to-right filmstrip**. The Motion form **is Beat 1**. Generate **one beat at a time** (Go = Beat 1). Review / reject / regenerate independently. **Stitch approved beats** only when every beat is `approved`. No auto-stitch on Go. |
-| Stitch | **Vercel Node + ffmpeg concat** (optional 0.25s xfade when two clips + `crossfade: true`). Not Spark. Parent job recipe `fal-wan-beats`; stitch job `fal-wan-stitch`. |
+| Stitch | **Vercel Node + ffmpeg concat** with audio kept. Optional crossfade (`crossfade: true`, 0.25s) chains `xfade` / `acrossfade` for N clips; offsets come from each clip’s duration. A fade that does not fit the shortest clip falls back to concat. A clip with no audio gets `anullsrc` (matching rate and channels) first. Parent job recipe `fal-wan-beats`; stitch job `fal-wan-stitch`. |
 | HQ / admin gate | Same as Modal stills: HQ PIN, shop admin PIN, or `ADMIN_ALLOWLIST_EMAILS`. Creating motion jobs uses that gate. The prior-clip library / stills gallery also needs `GENERATE_LIBRARY_PIN`. |
 | Dry run | Persists a queued `GenerateJob`, returns fal kwargs, spends nothing. |
 | Upload | `POST /api/generate/upload` → Vercel Blob HTTPS URL (`BLOB_READ_WRITE_TOKEN`). |
@@ -45,8 +45,8 @@ Those inputs are not accepted. The form says so.
 | Piece | Honest status |
 |---|---|
 | LatentSync / extra face-lock pass | **Not in this repo’s generate/ops path.** Keyframe I2V is the lock. Follow-up: optional LatentSync (or equivalent) from the same identity still after the clip lands. |
-| Last-frame extract from a clip | **Motion 1:** Beat “use previous still” still copies the previous **end pose still or source still**. **Motion 2 · Longform** (separate tab) extracts the last MP4 frame with ffmpeg and chains it — see `docs/generate-motion2.md`. |
-| N-clip crossfade | Simple concat is the default. Two-clip 0.25s xfade only when requested. |
+| Last-frame extract from a clip | **Motion 1:** “Use previous clip’s last frame” extracts the previous MP4’s last frame with the same ffmpeg helper as Motion 2 and uses that PNG as the source still. **Motion 2 · Longform** still does this for every beat — see `docs/generate-motion2.md`. |
+| N-clip crossfade | Shipped on Motion 1 when stitch is called with `crossfade: true`. Offsets are computed. Concat (with audio) is the default and the fallback when a fade is longer than the clips. |
 | Skeleton video drive | **Not supported** on Wan I2V / FLF2V. Do not fake it. |
 | Seedance | **No access claimed.** |
 

@@ -17,6 +17,7 @@ import {
   formatCinemaFalError,
   isFalPartnerOrPolicyError,
   estateProofBeats,
+  applyCinemaLastFrame,
   loadEstateProofTemplate,
   nextGeneratableCinemaBeat,
   parseCinemaQueue,
@@ -132,6 +133,18 @@ describe("cinema estate template + queue", () => {
     });
     assert.equal(planned.model, "kling");
     assert.equal(planned.beats[0].seconds, 3);
+  });
+
+  it("hands each clip’s last frame to the next beat’s start image", () => {
+    let q = loadEstateProofTemplate({ imageUrls: [FRONT] });
+    const frame = "/api/generate/jobs/c01job/image?i=1";
+    q = applyCinemaLastFrame(q, 0, frame);
+    assert.equal(q.beats[0].last_frame_url, frame);
+    assert.equal(q.beats[1].start_image_url, frame);
+    assert.equal(q.beats[2].start_image_url, "");
+    assert.equal(q.continuity_error, "");
+    const parsed = parseCinemaQueue(q);
+    assert.equal(parsed.beats[1].start_image_url, frame);
   });
 
   it("parses a shotlist JSON import", () => {

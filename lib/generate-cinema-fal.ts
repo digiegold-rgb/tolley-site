@@ -36,6 +36,7 @@ export async function spawnCinemaBeat(
     generate_audio: boolean;
     video_ref_url?: string;
     negative_prompt?: string;
+    start_image_url?: string;
   },
 ): Promise<{
   callId: string;
@@ -53,6 +54,9 @@ export async function spawnCinemaBeat(
       ? await resolveMotionStillForFal(queue.prior_video_url.trim())
       : "";
   const resolvedAudio = queue.audio_url.trim() ? await resolveMotionStillForFal(queue.audio_url.trim()) : "";
+  const resolvedStart = beat.start_image_url?.trim()
+    ? await resolveMotionStillForFal(beat.start_image_url.trim())
+    : "";
 
   const resolvedQueue: CinemaQueue = {
     ...queue,
@@ -63,6 +67,7 @@ export async function spawnCinemaBeat(
   const input = cinemaSpawnInput(resolvedQueue, {
     ...beat,
     video_ref_url: resolvedVideo,
+    start_image_url: resolvedStart,
   }).input;
 
   try {

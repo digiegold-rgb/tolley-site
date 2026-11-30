@@ -7,7 +7,7 @@
  *
  * Persisted on a parent GenerateJob (recipe fal-wan-longform) as cardJson.
  * Child clips reuse fal-wan-i2v / flf2v. Stitch reuses fal-wan-stitch.
- * Motion 1 (fal-wan-beats filmstrip) is unchanged.
+ * Motion 1 (fal-wan-beats filmstrip) can opt into the same last-frame extract.
  */
 
 import {
@@ -26,6 +26,7 @@ import {
   type MotionAspect,
 } from "./generate-motion-card";
 import { needsSpendConfirm, SPEND_CONFIRM_USD } from "./generate-queue-binding";
+import { scriptHasLady2Identity, withLady2Identity, withLady2IdentityNote } from "./generate-lady2-refs";
 import {
   BEAT_STATUSES,
   STITCH_RECIPE,
@@ -347,9 +348,10 @@ export function planLongformQueue(opts: {
     script: opts.script,
   });
   const prompts = promptsForPlan(opts.script || "", estimate.beat_count, opts.fallbackPrompt || "");
+  const stamp = scriptHasLady2Identity(opts.script || "");
   const beats = prompts.map((prompt, i) =>
     emptyLongformBeat({
-      prompt,
+      prompt: stamp ? withLady2Identity(prompt) : prompt,
       source_image_url: i === 0 ? source : "",
       from_prev_last: i > 0,
       aspect: opts.aspect,
@@ -362,11 +364,26 @@ export function planLongformQueue(opts: {
     target_seconds: estimate.target_seconds,
     beat_seconds: estimate.beat_seconds,
     source_image_url: source,
-    script: opts.script || "",
+    script: stamp ? withLady2IdentityNote(opts.script || "") : opts.script || "",
     aspect: opts.aspect,
     end_image_url: opts.endImageUrl,
     beats,
   });
+}
+
+export function applyLady2LongformStill(queue: LongformQueue, stillUrl: string): LongformQueue {
+  const url = stillUrl.trim();
+  const script = withLady2IdentityNote(queue.script);
+  return {
+    ...queue,
+    source_image_url: url,
+    script,
+    beats: queue.beats.map((b, i) => ({
+      ...b,
+      prompt: withLady2Identity(b.prompt),
+      source_image_url: i === 0 ? url : b.source_image_url,
+    })),
+  };
 }
 
 export function motionCardFromLongformBeat(beat: LongformBeat): GenerateMotionCard {
@@ -618,7 +635,7 @@ export function motion2PrimaryBusy(
 
 /**
  * Wire beat k’s extracted last frame into beat k+1’s source.
- * This is the continuity Motion 1 does not do (it copies the previous still).
+ * Motion 1 does the same extract when a beat opts into “previous clip’s last frame”.
  */
 export function applyLastFrameToNext(
   queue: LongformQueue,

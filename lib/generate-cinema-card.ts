@@ -72,12 +72,25 @@ export function seedanceRefInput(opts: {
   generateAudio?: boolean;
   aspect?: "9:16" | "16:9" | "1:1" | "auto";
   resolution?: "480p" | "720p" | "1080p";
+  /** Previous clip’s last frame. Appended so @Image1–3 stay the identity pack. */
+  startImageUrl?: string;
 }): SeedanceRefInput {
-  const image_urls = (opts.imageUrls || []).map((u) => u.trim()).filter(Boolean).slice(0, 9);
+  let image_urls = (opts.imageUrls || []).map((u) => u.trim()).filter(Boolean);
+  let prompt = (opts.prompt || "").trim();
+  const start = (opts.startImageUrl || "").trim();
+  if (start) {
+    const without = image_urls.filter((u) => u !== start);
+    image_urls = [...without.slice(0, 8), start];
+    const n = image_urls.length;
+    const line = `Open on @Image${n}, the exact last frame of the previous clip.`;
+    if (!prompt.includes(line)) prompt = `${prompt} ${line}`.trim();
+  } else {
+    image_urls = image_urls.slice(0, 9);
+  }
   const video_urls = (opts.videoUrls || []).map((u) => u.trim()).filter(Boolean).slice(0, 3);
   const audio_urls = (opts.audioUrls || []).map((u) => u.trim()).filter(Boolean).slice(0, 3);
   const input: SeedanceRefInput = {
-    prompt: (opts.prompt || "").trim(),
+    prompt,
     image_urls,
     aspect_ratio: opts.aspect || "9:16",
     resolution: opts.resolution || "720p",
@@ -95,15 +108,23 @@ export function kling3ElementsInput(opts: {
   seconds?: unknown;
   generateAudio?: boolean;
   negativePrompt?: string;
+  /** Previous clip’s last frame. Identity refs stay on the element, not the start. */
+  startImageUrl?: string;
 }): Kling3ElementsInput {
   const images = (opts.imageUrls || []).map((u) => u.trim()).filter(Boolean).slice(0, 9);
-  const start = images[0] || "";
+  const start = (opts.startImageUrl || "").trim() || images[0] || "";
   const frontal = images[1] || images[0] || "";
   let refs = images.slice(images[1] ? 2 : 1).slice(0, 3);
   // fal requires (frontal_image_url AND reference_image_urls) OR video_url.
   // 1–2 stills still need at least one reference URL — duplicate frontal/start.
   if (!refs.length && (frontal || start)) {
-    refs = [start && start !== frontal ? start : frontal];
+    if ((opts.startImageUrl || "").trim() && images[0] && images[0] !== frontal) {
+      refs = [images[0]];
+    } else if ((opts.startImageUrl || "").trim() && frontal) {
+      refs = [frontal];
+    } else {
+      refs = [start && start !== frontal ? start : frontal];
+    }
   }
   const element: Kling3Element = { frontal_image_url: frontal };
   if (refs.length) element.reference_image_urls = refs;
@@ -120,7 +141,14 @@ export function kling3ElementsInput(opts: {
 
 export function cinemaSpawnInput(
   queue: CinemaQueue,
-  beat: { prompt: string; seconds: number; generate_audio: boolean; video_ref_url?: string; negative_prompt?: string },
+  beat: {
+    prompt: string;
+    seconds: number;
+    generate_audio: boolean;
+    video_ref_url?: string;
+    negative_prompt?: string;
+    start_image_url?: string;
+  },
 ): {
   model: CinemaModel;
   falModelId: typeof CINEMA_FAL_SEEDANCE | typeof CINEMA_FAL_KLING;
@@ -140,6 +168,7 @@ export function cinemaSpawnInput(
         seconds: beat.seconds,
         generateAudio: beat.generate_audio,
         negativePrompt: beat.negative_prompt,
+        startImageUrl: beat.start_image_url,
       }),
     };
   }
@@ -156,6 +185,7 @@ export function cinemaSpawnInput(
       generateAudio: beat.generate_audio,
       aspect: queue.aspect,
       resolution: queue.resolution === "1080p" || queue.resolution === "480p" ? queue.resolution : "720p",
+      startImageUrl: beat.start_image_url,
     }),
   };
 }

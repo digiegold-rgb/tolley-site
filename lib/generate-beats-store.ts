@@ -6,12 +6,15 @@
 import {
   BEATS_RECIPE,
   STITCH_RECIPE,
+  applyExtractedLastFrame,
   beatByJobId,
   emptyBeatQueue,
   markBeatFromChildJob,
   parseBeatQueue,
   type BeatQueue,
 } from "./generate-beats";
+import { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX } from "./generate-last-frame";
+import { parseGatedJobImagePath } from "./generate-output";
 import { serializeJob } from "./generate-job-store";
 import { prisma } from "./prisma";
 
@@ -57,11 +60,42 @@ export async function saveBeatQueue(opts: {
   return { row, queue: parseBeatQueue(row.cardJson) };
 }
 
+async function chainNextBeatLastFrame(
+  queue: BeatQueue,
+  child: { id: string; status: string; outputUrls?: string[] },
+): Promise<BeatQueue> {
+  if (child.status !== "done" || !child.outputUrls?.[0]) return queue;
+  const idx = queue.beats.findIndex((b) => b.job_id === child.id);
+  const nextBeat = idx >= 0 ? queue.beats[idx + 1] : null;
+  if (!nextBeat?.from_prev_last) return queue;
+  const already = parseGatedJobImagePath(nextBeat.source_image_url);
+  if (already?.jobId === child.id && already.index === LAST_FRAME_OUTPUT_INDEX) return queue;
+  try {
+    const extracted = await extractAndPersistLastFrame({
+      jobId: child.id,
+      storedMp4: child.outputUrls[0],
+      existingUrls: child.outputUrls,
+    });
+    return applyExtractedLastFrame(queue, nextBeat.id, extracted.url);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return {
+      ...queue,
+      beats: queue.beats.map((b) =>
+        b.id === nextBeat.id
+          ? { ...b, error: `Last-frame extract failed: ${detail}`.slice(0, 500) }
+          : b,
+      ),
+    };
+  }
+}
+
 export async function syncBeatQueueFromChild(child: {
   id: string;
   status: string;
   error?: string | null;
   cardJson: unknown;
+  outputUrls?: string[];
 }): Promise<void> {
   const rec =
     child.cardJson && typeof child.cardJson === "object" && !Array.isArray(child.cardJson)
@@ -72,7 +106,8 @@ export async function syncBeatQueueFromChild(child: {
     const loaded = await loadBeatQueueJob(queueId);
     if (!loaded) return;
     if (!beatByJobId(loaded.queue, child.id)) return;
-    const next = markBeatFromChildJob(loaded.queue, child.id, child);
+    const marked = markBeatFromChildJob(loaded.queue, child.id, child);
+    const next = await chainNextBeatLastFrame(marked, child);
     await prisma.generateJob.update({
       where: { id: loaded.row.id },
       data: { cardJson: next },
@@ -87,7 +122,8 @@ export async function syncBeatQueueFromChild(child: {
   for (const row of recent) {
     const queue = parseBeatQueue(row.cardJson);
     if (!beatByJobId(queue, child.id)) continue;
-    const next = markBeatFromChildJob(queue, child.id, child);
+    const marked = markBeatFromChildJob(queue, child.id, child);
+    const next = await chainNextBeatLastFrame(marked, child);
     await prisma.generateJob.update({ where: { id: row.id }, data: { cardJson: next } });
     return;
   }

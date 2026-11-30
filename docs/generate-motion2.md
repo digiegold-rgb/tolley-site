@@ -10,14 +10,14 @@ Motion 2 is a **separate tab** next to Motion. It is purpose-built for a continu
 |---|---|---|
 | UI | Beat filmstrip on the Motion tab | Own tab: `Motion 2 · Longform` (vertical review list) |
 | Parent recipe | `fal-wan-beats` | `fal-wan-longform` |
-| Continuity | “Use previous still” copies the previous **end pose still or source still** | After each beat, **ffmpeg extracts the last frame of the MP4** and that PNG becomes the next beat’s `source_image_url` |
+| Continuity | “Use previous clip’s last frame” extracts the previous MP4’s last frame (same helper) | After each beat, **ffmpeg extracts the last frame of the MP4** and that PNG becomes the next beat’s `source_image_url` |
 | Default length | You add beats by hand (5s default) | Target duration (default **180s / 3 min**) → N beats (`12 × 15s` or `6 × 30s`) |
 | Engine | Legacy `fal-ai/wan-i2v` / `wan-flf2v` (~5s / 81 frames) | Wan 3.0 I2V (`alibaba/wan-3.0/image-to-video`) |
 | Generate | One beat at a time (Go = Beat 1) | Sequential generate remaining (last-frame chain forbids safe parallel) |
 | Stitch | Vercel ffmpeg **re-encode** concat (mixed slow-mo) | Vercel ffmpeg **concat demuxer / stream copy** (36 clips would blow 120s if re-encoded) |
 | Spark stitch | Not used | Not used — stream-copy concat of already-encoded H.264 finishes in seconds on Node |
 
-Motion 1 is unchanged. Do not generate Motion 2 jobs through the filmstrip.
+Motion 1’s filmstrip is still a separate queue. Its optional last-frame checkbox uses this same extract. Do not generate Motion 2 jobs through the filmstrip.
 
 ## Pipeline
 
@@ -28,7 +28,9 @@ Motion 1 is unchanged. Do not generate Motion 2 jobs through the filmstrip.
 5. **Queue id** is persisted in `localStorage` + `?queue=`. GET/POST always use that parent id. Latest-among-operators (`shop-admin` / `hq:*`) is only used when there is no bound id — never a silent swap to someone else’s test queue.
 6. **Stuck unlock:** a child `generating`/`running` with no fal progress past ~11 min (or fal Completed while the parent stayed generating) is reconciled to done/failed, Generate unlocks, and the UI offers Retry / Dismiss / Continue queue.
 7. **Review** each clip. Regenerate a bad beat. **Ripple continuity** (opt-in) re-chains the new last frame into beat k+1 and resets later beats to draft. Without ripple, later clips stay (expect a cut).
-8. **Approve** every beat, then **Stitch approved beats**. Concat is `ffmpeg -f concat -c copy` on **Vercel Node** (`maxDuration` 120). Not Spark. Crossfade is not on this path (Motion 1 still has optional two-clip xfade).
+8. **Approve** every beat, then **Stitch approved beats**. Concat is `ffmpeg -f concat -c copy` on **Vercel Node** (`maxDuration` 120). Not Spark. Clips with no audio get a silent AAC track before that copy so the demuxer keeps one audio stream. Crossfade stays on Motion 1 (N-clip, duration-based offsets).
+
+**Load Lady 2 still** sets the keep still to her estate-front ref through the owner route (`docs/generate-cinema.md`) and adds the identity note to the script. It does not load the bust or identity-front stills — those are Cinema `@Image2` / `@Image3`.
 
 The estate-lady cinema short is **Cinema** (`docs/generate-cinema.md`), not Motion 2.
 

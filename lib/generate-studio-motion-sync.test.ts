@@ -156,7 +156,9 @@ describe("studio motionCard ↔ beats[0]", () => {
     assert.match(studio, /<CinemaPanel/);
     assert.match(studio, /\/api\/generate\/cinema/);
     assert.match(studio, /Load estate proof template|onLoadEstate/);
+    assert.match(studio, /Load Lady 2 refs|onLoadLady2/);
     assert.match(cinemaUi, /data-testid="cinema-load-estate"/);
+    assert.match(cinemaUi, /data-testid="cinema-load-lady2"/);
     assert.match(cinemaUi, /Seedance/);
     assert.match(cinemaUi, /Kling/);
     assert.match(cinemaUi, /data-testid="cinema-run-remaining"/);

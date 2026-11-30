@@ -1,9 +1,10 @@
 /**
- * Cinema beat advance: previous clip MP4 becomes the next beat's @Video ref.
- * No last-frame extract (that's Motion 2 / Wan).
+ * Cinema beat advance: ffmpeg last frame of the finished MP4 becomes the next
+ * beat’s start image (Kling and Seedance). Optional @Video ref stays separate.
  */
 
 import {
+  applyCinemaLastFrame,
   applyPrevClipToNext,
   cinemaBeatByJobId,
   cinemaParentJobStatus,
@@ -16,6 +17,7 @@ import {
 } from "./generate-cinema";
 import { cardBeatId, cardQueueId, findCinemaParentForChild, loadCinemaJob } from "./generate-cinema-store";
 import { formatStuckQueueError, isStuckInFlightChild } from "./generate-queue-binding";
+import { extractAndPersistLastFrame } from "./generate-last-frame";
 import { gatedJobImagePath } from "./generate-output";
 import { prisma } from "./prisma";
 import { persistMotionVideo, pollFalMotion, falModelIdFromCard } from "./generate-motion";
@@ -38,6 +40,26 @@ export async function syncCinemaFromChild(child: {
 
   let next = markCinemaBeatFromChildJob(parent.queue, child.id, child);
   if (child.status === "done" && child.outputUrls[0]) {
+    const idx = next.beats.findIndex((b) => b.job_id === child.id);
+    const beat = idx >= 0 ? next.beats[idx] : null;
+    if (beat && !beat.last_frame_url) {
+      try {
+        const extracted = await extractAndPersistLastFrame({
+          jobId: child.id,
+          storedMp4: child.outputUrls[0],
+          existingUrls: child.outputUrls,
+        });
+        next = applyCinemaLastFrame(next, idx, extracted.url);
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        next = {
+          ...next,
+          continuity_error: `Last-frame extract failed after ${child.id}: ${detail}`.slice(0, 500),
+        };
+      }
+    } else if (beat?.last_frame_url) {
+      next = applyCinemaLastFrame(next, idx, beat.last_frame_url);
+    }
     next = applyCinemaContinuity(next, child.id, gatedJobImagePath(child.id, 0));
   }
 

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireGenerateAdmin } from "@/lib/generate-auth";
 import {
   addBeat,
-  applyPrevLastSource,
+  applyExtractedLastFrame,
   approvedBeatJobIds,
   canGenerateBeat,
   canStitchBeats,
@@ -27,6 +27,8 @@ import {
   STITCH_RECIPE,
 } from "@/lib/generate-beats-store";
 import { concatMp4s } from "@/lib/generate-ffmpeg";
+import { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX } from "@/lib/generate-last-frame";
+import { parseGatedJobImagePath } from "@/lib/generate-output";
 import { isBlockedStudioRequest } from "@/lib/generate-director";
 import { serializeJob } from "@/lib/generate-job-store";
 import { falPublicStatus, isFalConfigured, spawnFalMotion } from "@/lib/generate-motion";
@@ -95,7 +97,7 @@ export async function POST(req: NextRequest) {
   const action = typeof body.action === "string" ? body.action.trim() : "save";
   const queueId = typeof body.queueId === "string" ? body.queueId.trim() : "";
 
-  let loaded = queueId ? await loadBeatQueueJob(queueId) : await latestBeatQueueJob(gate.createdBy);
+  const loaded = queueId ? await loadBeatQueueJob(queueId) : await latestBeatQueueJob(gate.createdBy);
   let queue: BeatQueue = loaded ? loaded.queue : emptyBeatQueue();
   if (!loaded && body.queue) {
     try {
@@ -120,8 +122,6 @@ export async function POST(req: NextRequest) {
     } else if (action === "patch") {
       const patch = (body.patch && typeof body.patch === "object" ? body.patch : {}) as Record<string, unknown>;
       queue = patchBeat(queue, String(body.beatId || ""), patch);
-      const beat = queue.beats.find((b) => b.id === String(body.beatId || ""));
-      if (beat?.from_prev_last) queue = applyPrevLastSource(queue, beat.id);
     } else if (action === "generate") {
       return await generateBeat(gate.createdBy, queue, loaded?.row.id, String(body.beatId || ""));
     } else if (action === "approve" || action === "reject" || action === "reset") {
@@ -144,14 +144,54 @@ export async function POST(req: NextRequest) {
   });
 }
 
+async function chainMotionLastFrame(
+  queue: BeatQueue,
+  beatId: string,
+): Promise<{ ok: true; queue: BeatQueue; beat: BeatQueue["beats"][number] } | { ok: false; reason: string }> {
+  const idx = queue.beats.findIndex((b) => b.id === beatId);
+  const beat = idx >= 0 ? queue.beats[idx] : null;
+  if (!beat) return { ok: false, reason: "Beat not found" };
+  if (idx <= 0) return { ok: false, reason: "Beat 1 has no previous clip" };
+  const prev = queue.beats[idx - 1];
+  if (!prev?.job_id) return { ok: false, reason: "Generate the previous beat first" };
+  const already = parseGatedJobImagePath(beat.source_image_url);
+  if (already?.jobId === prev.job_id && already.index === LAST_FRAME_OUTPUT_INDEX) {
+    return { ok: true, queue, beat };
+  }
+  const prevRow = await prisma.generateJob.findUnique({ where: { id: prev.job_id } });
+  if (!prevRow || prevRow.status !== "done" || !prevRow.outputUrls[0]) {
+    return { ok: false, reason: "Previous clip is not finished, so its last frame is not ready." };
+  }
+  try {
+    const extracted = await extractAndPersistLastFrame({
+      jobId: prev.job_id,
+      storedMp4: prevRow.outputUrls[0],
+      existingUrls: prevRow.outputUrls,
+    });
+    const next = applyExtractedLastFrame(queue, beat.id, extracted.url);
+    const updated = next.beats.find((b) => b.id === beat.id);
+    if (!updated) return { ok: false, reason: "Beat not found" };
+    return { ok: true, queue: next, beat: updated };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return { ok: false, reason: `Last-frame extract failed: ${detail}`.slice(0, 500) };
+  }
+}
+
 async function generateBeat(
   createdBy: string,
   queue: BeatQueue,
   queueJobId: string | undefined,
   beatId: string,
 ) {
-  const beat = queue.beats.find((b) => b.id === beatId);
+  let beat = queue.beats.find((b) => b.id === beatId);
   if (!beat) return jsonError("Beat not found", 404);
+  if (beat.from_prev_last) {
+    const chained = await chainMotionLastFrame(queue, beat.id);
+    if (!chained.ok) return jsonError(chained.reason, 400);
+    queue = chained.queue;
+    beat = chained.beat;
+  }
   const ready = canGenerateBeat(beat);
   if (!ready.ok) return jsonError(ready.reason || "Cannot generate this beat", 400);
 

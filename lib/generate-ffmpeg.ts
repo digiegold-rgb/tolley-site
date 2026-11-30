@@ -1,6 +1,6 @@
 /**
  * Vercel-side ffmpeg for /generate Motion: 0.5× remux, concat stitch, and
- * Motion 2 last-frame extract.
+ * last-frame extract (Motion 1, Motion 2, and Cinema).
  *
  * Vercel Node has no system ffmpeg. Remux, stitch, and extract share one
  * resolver — do not spawn a bare `ffmpeg` first:
@@ -208,8 +208,9 @@ export async function remuxSlowMo(
 }
 
 /**
- * Last video frame of an MP4 as a PNG. Used by Motion 2 to chain beat k → k+1
- * (`source_image_url` of the next Wan I2V call). Motion 1 does not use this.
+ * Last video frame of an MP4 as a PNG.
+ * Motion 2, Cinema (Kling and Seedance), and Motion 1’s “previous clip’s last
+ * frame” option all call this — do not add a second extractor.
  */
 export async function extractLastFrame(
   input: Buffer,
@@ -251,10 +252,231 @@ export async function extractLastFrame(
   });
 }
 
+export type ClipAudioProbe = {
+  durationSec: number;
+  hasAudio: boolean;
+  sampleRate: number;
+  channels: number;
+};
+
+export const STITCH_AUDIO_FALLBACK = { sampleRate: 48000, channels: 2 } as const;
+
+/** Parse `ffmpeg -i` stderr. Returns null when duration is missing. */
+export function parseFfmpegProbe(stderr: string): ClipAudioProbe | null {
+  const dur = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr);
+  if (!dur) return null;
+  const durationSec = Number(dur[1]) * 3600 + Number(dur[2]) * 60 + Number(dur[3]);
+  if (!Number.isFinite(durationSec) || durationSec <= 0) return null;
+  const audio =
+    /Stream\s+#\d+:\d+(?:\[[^\]]+\])?(?:\([^)]+\))?:\s*Audio:\s*[^,\n]+,\s*(\d+)\s*Hz,\s*([^,\n]+)/.exec(
+      stderr,
+    );
+  if (!audio) return { durationSec, hasAudio: false, sampleRate: 0, channels: 0 };
+  const sampleRate = Number(audio[1]);
+  const layout = audio[2].trim().toLowerCase();
+  let channels = 2;
+  if (layout.startsWith("mono")) channels = 1;
+  else if (layout.startsWith("stereo")) channels = 2;
+  else if (layout.includes("5.1")) channels = 6;
+  else {
+    const n = /(\d+)\s+channels?/.exec(layout);
+    if (n) channels = Number(n[1]);
+  }
+  return {
+    durationSec,
+    hasAudio: true,
+    sampleRate: Number.isFinite(sampleRate) && sampleRate > 0 ? sampleRate : 0,
+    channels: Number.isFinite(channels) && channels > 0 ? channels : 2,
+  };
+}
+
+export function stitchAudioTarget(clips: ClipAudioProbe[]): { sampleRate: number; channels: number } {
+  const hit = clips.find((c) => c.hasAudio && c.sampleRate > 0 && c.channels > 0);
+  return {
+    sampleRate: hit?.sampleRate || STITCH_AUDIO_FALLBACK.sampleRate,
+    channels: hit?.channels || STITCH_AUDIO_FALLBACK.channels,
+  };
+}
+
+/** True when concat-demuxer stream copy would drop or mismatch audio. */
+export function clipsNeedAudioNormalize(clips: ClipAudioProbe[]): boolean {
+  if (clips.length < 2) return false;
+  const target = stitchAudioTarget(clips);
+  return clips.some(
+    (c) => !c.hasAudio || c.sampleRate !== target.sampleRate || c.channels !== target.channels,
+  );
+}
+
+export function channelLayoutName(channels: number): string {
+  if (channels <= 1) return "mono";
+  if (channels === 6) return "5.1";
+  return "stereo";
+}
+
+/**
+ * Fade that fits every clip. A requested fade longer than the shortest clip
+ * (minus a small tail) cannot produce a positive xfade offset, so callers
+ * concat instead of emitting a broken graph.
+ */
+export function effectiveCrossfadeSec(durationsSec: number[], requested: number): number {
+  if (!(requested > 0) || durationsSec.length < 2) return 0;
+  const shortest = Math.min(...durationsSec);
+  if (!Number.isFinite(shortest) || shortest <= 0) return 0;
+  const max = shortest - 0.04;
+  if (requested > max) return 0;
+  return requested;
+}
+
+/**
+ * xfade offset for each join, from real durations.
+ * offset_k = sum(d[0..k]) − (k+1)×fade.
+ */
+export function xfadeOffsets(durationsSec: number[], fadeSec: number): number[] {
+  const offsets: number[] = [];
+  let sum = 0;
+  for (let k = 0; k < durationsSec.length - 1; k++) {
+    sum += durationsSec[k];
+    offsets.push(sum - (k + 1) * fadeSec);
+  }
+  return offsets;
+}
+
+function secLabel(n: number): string {
+  const s = n.toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+  return s || "0";
+}
+
+export type StitchFilterGraph = {
+  filter: string;
+  fadeSec: number;
+  videoLabel: "[v]";
+  audioLabel: "[a]";
+};
+
+/**
+ * Re-encode stitch graph with one video and one audio output.
+ * A clip with no audio stream gets anullsrc at the shared rate and layout
+ * before concat or acrossfade. N clips chain xfade/acrossfade; N=1 is null
+ * (the caller returns the single buffer).
+ */
+export function buildStitchFilterGraph(
+  clips: ClipAudioProbe[],
+  requestedFadeSec = 0,
+): StitchFilterGraph | null {
+  if (clips.length < 2) return null;
+  const target = stitchAudioTarget(clips);
+  const layout = channelLayoutName(target.channels);
+  const fade = effectiveCrossfadeSec(
+    clips.map((c) => c.durationSec),
+    requestedFadeSec,
+  );
+  const parts: string[] = [];
+  for (let i = 0; i < clips.length; i++) {
+    parts.push(`[${i}:v:0]format=yuv420p,setsar=1[v${i}]`);
+    if (clips[i].hasAudio) {
+      parts.push(
+        `[${i}:a:0]aformat=sample_rates=${target.sampleRate}:channel_layouts=${layout},asetpts=PTS-STARTPTS[a${i}]`,
+      );
+    } else {
+      parts.push(
+        `anullsrc=channel_layout=${layout}:sample_rate=${target.sampleRate},atrim=duration=${secLabel(clips[i].durationSec)},asetpts=PTS-STARTPTS[a${i}]`,
+      );
+    }
+  }
+  if (fade > 0) {
+    const offsets = xfadeOffsets(
+      clips.map((c) => c.durationSec),
+      fade,
+    );
+    let vPrev = "v0";
+    let aPrev = "a0";
+    for (let k = 0; k < clips.length - 1; k++) {
+      const vOut = k === clips.length - 2 ? "v" : `vx${k + 1}`;
+      const aOut = k === clips.length - 2 ? "a" : `ax${k + 1}`;
+      parts.push(
+        `[${vPrev}][v${k + 1}]xfade=transition=fade:duration=${secLabel(fade)}:offset=${secLabel(offsets[k])}[${vOut}]`,
+      );
+      parts.push(`[${aPrev}][a${k + 1}]acrossfade=d=${secLabel(fade)}:c1=tri:c2=tri[${aOut}]`);
+      vPrev = vOut;
+      aPrev = aOut;
+    }
+  } else {
+    parts.push(
+      clips.map((_, i) => `[v${i}][a${i}]`).join("") + `concat=n=${clips.length}:v=1:a=1[v][a]`,
+    );
+  }
+  return { filter: parts.join(";"), fadeSec: fade, videoLabel: "[v]", audioLabel: "[a]" };
+}
+
+async function probeClipFile(bin: string, file: string): Promise<ClipAudioProbe> {
+  const { stdout, stderr } = await run(bin, ["-hide_banner", "-i", file], { timeoutMs: 20_000 });
+  const parsed = parseFfmpegProbe(`${stdout}\n${stderr}`);
+  if (!parsed) {
+    throw new Error(`ffmpeg could not read clip duration (${stderr.slice(-300) || "no duration"})`);
+  }
+  return parsed;
+}
+
+async function remuxNormalizedAudio(
+  bin: string,
+  src: string,
+  probe: ClipAudioProbe,
+  target: { sampleRate: number; channels: number },
+  dest: string,
+): Promise<void> {
+  const layout = channelLayoutName(target.channels);
+  const args = probe.hasAudio
+    ? [
+        "-y",
+        "-i",
+        src,
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-ar",
+        String(target.sampleRate),
+        "-ac",
+        String(target.channels),
+        dest,
+      ]
+    : [
+        "-y",
+        "-i",
+        src,
+        "-f",
+        "lavfi",
+        "-t",
+        secLabel(probe.durationSec),
+        "-i",
+        `anullsrc=channel_layout=${layout}:sample_rate=${target.sampleRate}`,
+        "-map",
+        "0:v:0",
+        "-map",
+        "1:a:0",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-shortest",
+        dest,
+      ];
+  const { code, stderr } = await run(bin, args, { timeoutMs: 60_000 });
+  if (code !== 0) {
+    throw new Error(`ffmpeg silent-audio remux failed: ${stderr.slice(-400)}`);
+  }
+}
+
 /**
  * Concat many already-encoded H.264 clips via the concat demuxer (stream copy).
- * This is the Motion 2 stitch path — 36×5s clips would blow Vercel 120s if we
- * re-encoded. Motion 1 keeps concatMp4s (re-encode) for mixed slow-mo files.
+ * This is the Motion 2 / Cinema stitch path — 36×5s clips would blow Vercel
+ * 120s if we re-encoded video. Clips missing audio (or with a mismatched
+ * rate/layout) get a silent or normalized AAC track first so the demuxer
+ * keeps one audio stream. Motion 1 uses concatMp4s (re-encode) for mixed slow-mo.
  */
 export async function concatMp4sCopy(
   clips: Buffer[],
@@ -271,12 +493,25 @@ export async function concatMp4sCopy(
   return withTempDir(async (dir) => {
     const listPath = join(dir, "list.txt");
     const dest = join(dir, "out.mp4");
-    const lines: string[] = [];
+    const paths: string[] = [];
     for (let i = 0; i < clips.length; i++) {
       const p = join(dir, `c${i}.mp4`);
       await writeFile(p, clips[i]);
-      lines.push(`file '${p.replace(/'/g, "'\\''")}'`);
+      paths.push(p);
     }
+    const probes: ClipAudioProbe[] = [];
+    for (const p of paths) probes.push(await probeClipFile(avail.bin, p));
+    let listPaths = paths;
+    if (clipsNeedAudioNormalize(probes)) {
+      const target = stitchAudioTarget(probes);
+      listPaths = [];
+      for (let i = 0; i < paths.length; i++) {
+        const normalized = join(dir, `n${i}.mp4`);
+        await remuxNormalizedAudio(avail.bin, paths[i], probes[i], target, normalized);
+        listPaths.push(normalized);
+      }
+    }
+    const lines = listPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`);
     await writeFile(listPath, lines.join("\n") + "\n");
     const { code, stderr } = await run(
       avail.bin,
@@ -295,8 +530,12 @@ export async function concatMp4sCopy(
 }
 
 /**
- * Simple concat (no crossfade). Clips are re-encoded to one H.264 stream so
- * mixed Wan I2V / remuxed slow-mo files stitch cleanly.
+ * Re-encode concat, with optional chained crossfade. Mixed Wan I2V / remuxed
+ * slow-mo files become one H.264 + AAC stream. Audio is always mapped.
+ * A clip with no audio gets anullsrc before concat or acrossfade.
+ * Crossfade offsets come from ffprobe-equivalent durations (`ffmpeg -i`) and
+ * chain for N clips. A fade that does not fit the shortest clip falls back
+ * to concat so the offset cannot be the old hardcoded 4s.
  */
 export async function concatMp4s(
   clips: Buffer[],
@@ -311,7 +550,7 @@ export async function concatMp4s(
       `ffmpeg not available for stitch on this runtime (${avail.error || "not on PATH"}). Stitch runs on Vercel Node, not Spark.`,
     );
   }
-  const fade = opts?.crossfadeSec && opts.crossfadeSec > 0 ? opts.crossfadeSec : 0;
+  const requested = opts?.crossfadeSec && opts.crossfadeSec > 0 ? opts.crossfadeSec : 0;
   return withTempDir(async (dir) => {
     const paths: string[] = [];
     for (let i = 0; i < clips.length; i++) {
@@ -319,11 +558,39 @@ export async function concatMp4s(
       await writeFile(p, clips[i]);
       paths.push(p);
     }
+    const probes: ClipAudioProbe[] = [];
+    for (const p of paths) probes.push(await probeClipFile(avail.bin, p));
+    const graph = buildStitchFilterGraph(probes, requested);
+    if (!graph) throw new Error("Need at least two clips to stitch");
     const dest = join(dir, "out.mp4");
-    const args = fade > 0 && clips.length === 2
-      ? xfadeArgs(paths, dest, fade)
-      : concatCopyArgs(paths, dest);
-    const { code, stderr } = await run(avail.bin, args, { timeoutMs: 120_000 });
+    const inputs = paths.flatMap((p) => ["-i", p]);
+    const { code, stderr } = await run(
+      avail.bin,
+      [
+        "-y",
+        ...inputs,
+        "-filter_complex",
+        graph.filter,
+        "-map",
+        graph.videoLabel,
+        "-map",
+        graph.audioLabel,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "20",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "128k",
+        "-movflags",
+        "+faststart",
+        dest,
+      ],
+      { timeoutMs: 120_000 },
+    );
     if (code !== 0) {
       throw new Error(`ffmpeg stitch failed: ${stderr.slice(-400)}`);
     }
@@ -331,52 +598,4 @@ export async function concatMp4s(
     if (!out.length) throw new Error("ffmpeg stitch produced an empty file");
     return out;
   });
-}
-
-function concatCopyArgs(paths: string[], dest: string): string[] {
-  const inputs = paths.flatMap((p) => ["-i", p]);
-  const n = paths.length;
-  const concat = paths.map((_, i) => `[${i}:v:0]`).join("") + `concat=n=${n}:v=1:a=0[v]`;
-  return [
-    "-y",
-    ...inputs,
-    "-filter_complex",
-    concat,
-    "-map",
-    "[v]",
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "20",
-    "-movflags",
-    "+faststart",
-    dest,
-  ];
-}
-
-function xfadeArgs(paths: string[], dest: string, fadeSec: number): string[] {
-  // Two-clip fade only (easy path). Offset is applied after the first clip;
-  // callers who want fade on N>2 should concat first.
-  return [
-    "-y",
-    "-i",
-    paths[0],
-    "-i",
-    paths[1],
-    "-filter_complex",
-    `[0:v][1:v]xfade=transition=fade:duration=${fadeSec}:offset=4[v]`,
-    "-map",
-    "[v]",
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "20",
-    "-movflags",
-    "+faststart",
-    dest,
-  ];
 }

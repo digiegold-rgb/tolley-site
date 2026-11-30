@@ -3,10 +3,9 @@
  * → next beat source_image_url.
  *
  * Called from the job poll route after a longform child clip lands.
- * Motion 1 syncBeatQueueFromChild does not extract frames.
+ * Motion 1 and Cinema call the same extractAndPersistLastFrame helper.
  */
 
-import { extractLastFrame } from "./generate-ffmpeg";
 import {
   applyLastFrameToNext,
   findLongformBeat,
@@ -21,34 +20,11 @@ import {
 } from "./generate-longform";
 import { cardBeatId, cardQueueId, findLongformParentForChild, loadLongformJob } from "./generate-longform-store";
 import { formatStuckQueueError, isStuckInFlightChild } from "./generate-queue-binding";
-import { readableToBuffer } from "./generate-media";
-import { gatedJobImagePath } from "./generate-output";
-import { fetchStoredJobImage, persistJobPngBuffers } from "./generate-output-persist";
 import { falModelIdFromCard, persistMotionVideo, pollFalMotion } from "./generate-motion";
+import { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX } from "./generate-last-frame";
 import { prisma } from "./prisma";
 
-export const LAST_FRAME_OUTPUT_INDEX = 1;
-
-export async function extractAndPersistLastFrame(opts: {
-  jobId: string;
-  storedMp4: string;
-  existingUrls: string[];
-}): Promise<{ url: string; refs: string[] }> {
-  const fetched = await fetchStoredJobImage(opts.jobId, opts.storedMp4);
-  const mp4 = await readableToBuffer(fetched.body);
-  const png = await extractLastFrame(mp4);
-  const refs = await persistJobPngBuffers(opts.jobId, [png], process.env, fetch, LAST_FRAME_OUTPUT_INDEX);
-  const frameRef = refs[0];
-  if (!frameRef) throw new Error("Last-frame persist returned no ref");
-  const urls = opts.existingUrls.slice();
-  urls[LAST_FRAME_OUTPUT_INDEX] = frameRef;
-  if (!urls[0]) urls[0] = opts.storedMp4;
-  await prisma.generateJob.update({
-    where: { id: opts.jobId },
-    data: { outputUrls: urls },
-  });
-  return { url: gatedJobImagePath(opts.jobId, LAST_FRAME_OUTPUT_INDEX), refs: urls };
-}
+export { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX };
 
 export function applyContinuityAdvance(
   queue: LongformQueue,

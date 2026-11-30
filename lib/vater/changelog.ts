@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.78';
+export const APP_VERSION = '1.79';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.79', date: '2026-11-30', title: 'Generate clips chain and keep their sound', items: ['Cinema, Motion, and Motion 2 hand each clip’s last frame to the next clip.', 'Stitch keeps audio, including a silent track when a clip has none, and Motion crossfades follow the real clip lengths.', 'Cinema can load a private identity reference pack. The pictures stay off the public site until the server is pointed at them.'] },
   { version: '1.78', date: '2026-11-30', title: 'Evidence-first property research', items: ['The owner research desk separates seller and investor briefings, source gaps, contact candidates and financial assumptions.', 'County selection and full-address matching improve research targeting while preserving existing records.', 'Source health distinguishes saved evidence from successful link-only research steps. Outreach stays in review-only drafts.'] },
   { version: '1.77.1', date: '2026-11-30', title: 'Portal Hoppers gets serious', items: ['Super Hopper now has three hearts, narrow platforms, more guards and faster hazards across all ten worlds.', 'Dodge armored guards before striking and jump multiple boss rings to earn a short attack opening.', 'Falls cost health, defeats reset local threats, and the selected difficulty now applies when continuing a saved adventure.'] },
   { version: '1.77', date: '2026-11-29', title: 'A cozier Heat dashboard', items: ['The private Heat page has rounded type, softer cards and a simpler chart-led overview.', 'Monthly Spire guesses stay saved for comparison with uploaded bills; confirmed charges help refine future estimates.'] },
