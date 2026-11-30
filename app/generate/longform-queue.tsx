@@ -13,6 +13,7 @@ import {
   type LongformEstimate,
   type LongformQueue,
 } from "@/lib/generate-longform";
+import { lady2SlotFromPath } from "@/lib/generate-lady2-refs";
 import { DurationChips, GatedClip, wan30PriceHint } from "./beat-queue";
 
 function mediaSrc(jobId: string, index = 0): string {
@@ -21,7 +22,7 @@ function mediaSrc(jobId: string, index = 0): string {
 
 function stillLooksUsable(url: string): boolean {
   const u = url.trim();
-  return /^https:\/\//i.test(u) || /^\/api\/generate\/jobs\/[^/]+\/image\?i=\d+$/.test(u);
+  return /^https:\/\//i.test(u) || /^\/api\/generate\/jobs\/[^/]+\/image\?i=\d+$/.test(u) || Boolean(lady2SlotFromPath(u));
 }
 
 export function LongformPanel({
@@ -42,6 +43,7 @@ export function LongformPanel({
   onDryRun,
   onRipple,
   onPlan,
+  onLoadLady2,
   onPatch,
   onGenerate,
   onGo,
@@ -75,6 +77,7 @@ export function LongformPanel({
   onDryRun: (on: boolean) => void;
   onRipple: (on: boolean) => void;
   onPlan: () => void;
+  onLoadLady2: () => void;
   onPatch: (id: string, patch: Partial<LongformBeat>) => void;
   onGenerate: (id: string) => void;
   onGo: () => void;
@@ -124,6 +127,15 @@ export function LongformPanel({
         call, and it is not the Motion 1 filmstrip. Go / Run remaining walks every remaining draft
         (last-frame chain) — not Beat 1 only. This is not the estate-lady Cinema path.
       </p>
+      <button
+        type="button"
+        className="gen-seed-random"
+        data-testid="motion2-load-lady2"
+        disabled={primaryBusy}
+        onClick={onLoadLady2}
+      >
+        Load Lady 2 still
+      </button>
 
       <label className="gen-field gen-field-wide">
         Keep still (gallery still, HTTPS URL, or upload)

@@ -351,6 +351,8 @@
   {"file":"app/api/generate/jobs/route.ts","path":"/api/generate/jobs","audience":"endpoint"},
   {"file":"app/api/generate/library/route.ts","path":"/api/generate/library","audience":"endpoint"},
   {"file":"app/api/generate/longform/route.ts","path":"/api/generate/longform","audience":"endpoint"},
+  {"file":"app/api/generate/refs/lady2/[slot]/route.ts","path":"/api/generate/refs/lady2/[slot]","audience":"endpoint"},
+  {"file":"app/api/generate/refs/lady2/route.ts","path":"/api/generate/refs/lady2","audience":"endpoint"},
   {"file":"app/api/generate/upload/route.ts","path":"/api/generate/upload","audience":"endpoint"},
   {"file":"app/api/generate/webhook/route.ts","path":"/api/generate/webhook","audience":"endpoint"},
   {"file":"app/api/heat/bills/route.ts","path":"/api/heat/bills","audience":"endpoint"},

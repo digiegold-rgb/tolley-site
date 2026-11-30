@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  buildStitchFilterGraph,
+  clipsNeedAudioNormalize,
   concatMp4s,
   concatMp4sCopy,
+  effectiveCrossfadeSec,
   extractLastFrame,
   ffmpegBin,
   isFfmpegAvailable,
+  parseFfmpegProbe,
   playbackRateForSlowMo,
   remuxSlowMo,
   resolveFfmpegPath,
   slowMoLabel,
+  xfadeOffsets,
+  type ClipAudioProbe,
 } from "./generate-ffmpeg.ts";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -63,6 +69,124 @@ describe("last-frame extract errors", () => {
   });
 });
 
+describe("stitch filter graph", () => {
+  const clip = (partial: Partial<ClipAudioProbe> & Pick<ClipAudioProbe, "durationSec">): ClipAudioProbe => ({
+    hasAudio: true,
+    sampleRate: 48000,
+    channels: 2,
+    ...partial,
+  });
+
+  it("builds nothing for a single clip", () => {
+    assert.equal(buildStitchFilterGraph([clip({ durationSec: 5 })], 0.25), null);
+    assert.deepEqual(xfadeOffsets([5], 0.25), []);
+  });
+
+  it("concats two clips and keeps audio, including a silent pad", () => {
+    const graph = buildStitchFilterGraph(
+      [clip({ durationSec: 5 }), clip({ durationSec: 4.5, hasAudio: false, sampleRate: 0, channels: 0 })],
+      0,
+    );
+    assert.ok(graph);
+    assert.equal(graph.fadeSec, 0);
+    assert.match(graph.filter, /concat=n=2:v=1:a=1\[v\]\[a\]/);
+    assert.match(graph.filter, /anullsrc=channel_layout=stereo:sample_rate=48000/);
+    assert.match(graph.filter, /atrim=duration=4\.5/);
+    assert.doesNotMatch(graph.filter, /a=0/);
+    assert.equal(clipsNeedAudioNormalize(graph ? [
+      clip({ durationSec: 5 }),
+      clip({ durationSec: 4.5, hasAudio: false, sampleRate: 0, channels: 0 }),
+    ] : []), true);
+  });
+
+  it("offsets a two-clip crossfade from the real duration", () => {
+    assert.deepEqual(xfadeOffsets([5], 0.25), []);
+    assert.deepEqual(xfadeOffsets([5, 8], 0.25), [4.75]);
+    const graph = buildStitchFilterGraph(
+      [clip({ durationSec: 5, sampleRate: 44100 }), clip({ durationSec: 8, sampleRate: 44100 })],
+      0.25,
+    );
+    assert.ok(graph);
+    assert.equal(graph.fadeSec, 0.25);
+    assert.match(graph.filter, /xfade=transition=fade:duration=0\.25:offset=4\.75\[v\]/);
+    assert.match(graph.filter, /acrossfade=d=0\.25/);
+    assert.match(graph.filter, /sample_rates=44100/);
+    assert.doesNotMatch(graph.filter, /offset=4\[/);
+    assert.doesNotMatch(graph.filter, /a=0/);
+  });
+
+  it("chains xfade for 3+ clips and mixes audio with silence", () => {
+    const clips: ClipAudioProbe[] = [
+      clip({ durationSec: 5, sampleRate: 48000, channels: 2 }),
+      clip({ durationSec: 6, hasAudio: false, sampleRate: 0, channels: 0 }),
+      clip({ durationSec: 4, sampleRate: 48000, channels: 1 }),
+    ];
+    assert.deepEqual(xfadeOffsets([5, 6, 4], 0.5), [4.5, 10]);
+    const graph = buildStitchFilterGraph(clips, 0.5);
+    assert.ok(graph);
+    assert.equal(graph.fadeSec, 0.5);
+    assert.match(graph.filter, /offset=4\.5\[vx1\]/);
+    assert.match(graph.filter, /offset=10\[v\]/);
+    assert.match(graph.filter, /\[ax1\]\[a2\]acrossfade/);
+    assert.match(graph.filter, /anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration=6/);
+    assert.equal(graph.filter.split("xfade=").length - 1, 2);
+    assert.equal(graph.filter.split("acrossfade=").length - 1, 2);
+    assert.equal(clipsNeedAudioNormalize(clips), true);
+    assert.equal(
+      clipsNeedAudioNormalize([
+        clip({ durationSec: 5 }),
+        clip({ durationSec: 5 }),
+      ]),
+      false,
+    );
+  });
+
+  it("drops a crossfade that does not fit the shortest clip", () => {
+    assert.equal(effectiveCrossfadeSec([0.2, 0.3], 0.25), 0);
+    assert.equal(effectiveCrossfadeSec([5, 4, 6], 0.25), 0.25);
+    const graph = buildStitchFilterGraph(
+      [
+        clip({ durationSec: 0.2, hasAudio: false, sampleRate: 0, channels: 0 }),
+        clip({ durationSec: 0.3, hasAudio: false, sampleRate: 0, channels: 0 }),
+        clip({ durationSec: 0.4, hasAudio: false, sampleRate: 0, channels: 0 }),
+      ],
+      0.25,
+    );
+    assert.ok(graph);
+    assert.equal(graph.fadeSec, 0);
+    assert.match(graph.filter, /concat=n=3:v=1:a=1/);
+    assert.equal(graph.filter.split("anullsrc=").length - 1, 3);
+    assert.match(graph.filter, /sample_rate=48000/);
+  });
+
+  it("parses ffmpeg -i banners for duration and audio", () => {
+    const mixed = parseFfmpegProbe(`
+Input #0, mov,mp4, from 'a.mp4':
+  Duration: 00:00:05.04, start: 0.000000, bitrate: 400 kb/s
+  Stream #0:0(und): Video: h264 (High), yuv420p, 720x1280, 24 fps
+  Stream #0:1(und): Audio: aac (LC), 44100 Hz, stereo, fltp, 128 kb/s
+`);
+    assert.ok(mixed);
+    assert.equal(mixed.durationSec, 5.04);
+    assert.equal(mixed.hasAudio, true);
+    assert.equal(mixed.sampleRate, 44100);
+    assert.equal(mixed.channels, 2);
+    const silent = parseFfmpegProbe(`
+  Duration: 00:01:02.50, start: 0.000000
+  Stream #0:0: Video: h264, yuv420p, 64x64
+`);
+    assert.ok(silent);
+    assert.equal(silent.hasAudio, false);
+    assert.equal(silent.durationSec, 62.5);
+    const mono = parseFfmpegProbe(`
+  Duration: 00:00:04.00, start: 0.000000
+  Stream #0:1: Audio: aac, 48000 Hz, mono, fltp
+`);
+    assert.equal(mono?.channels, 1);
+    assert.equal(parseFfmpegProbe("no duration here"), null);
+  });
+});
+
 describe("slow-mo labels", () => {
   it("uses playbackRate 0.5 only when remux did not land", () => {
     assert.equal(slowMoLabel(true), "0.5× slow-mo");
@@ -109,6 +233,69 @@ describe("ffmpeg remux + concat", () => {
       assert.ok(stitched.length > 100);
       const copied = await concatMp4sCopy([await readFile(a), await readFile(b)]);
       assert.ok(copied.length > 100);
+      const withAudio = join(dir, "tone.mp4");
+      const silent = join(dir, "silent.mp4");
+      const third = join(dir, "third.mp4");
+      await run(avail.bin, [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=red:s=64x64:d=0.6",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:sample_rate=48000:duration=0.6",
+        "-shortest",
+        "-pix_fmt",
+        "yuv420p",
+        withAudio,
+      ]);
+      await run(avail.bin, [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=blue:s=64x64:d=0.8",
+        "-pix_fmt",
+        "yuv420p",
+        silent,
+      ]);
+      await run(avail.bin, [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=green:s=64x64:d=0.5",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=880:sample_rate=44100:duration=0.5",
+        "-shortest",
+        "-pix_fmt",
+        "yuv420p",
+        third,
+      ]);
+      const buffers = [await readFile(withAudio), await readFile(silent), await readFile(third)];
+      const faded = await concatMp4s(buffers, { crossfadeSec: 0.1 });
+      const plain = await concatMp4s(buffers);
+      const copiedMix = await concatMp4sCopy(buffers);
+      for (const out of [faded, plain, copiedMix]) {
+        assert.ok(out.length > 100);
+        const probed = join(dir, `probe-${out.length}.mp4`);
+        await writeFile(probed, out);
+        const info = await new Promise<string>((resolve, reject) => {
+          const child = spawn(avail.bin, ["-hide_banner", "-i", probed], { stdio: ["ignore", "pipe", "pipe"] });
+          let err = "";
+          child.stderr.on("data", (d: Buffer) => {
+            err += d.toString("utf8");
+          });
+          child.on("error", reject);
+          child.on("close", () => resolve(err));
+        });
+        assert.match(info, /Audio:/, "stitched clip should keep an audio stream");
+        assert.match(info, /Duration:/);
+      }
       const last = await extractLastFrame(await readFile(b));
       assert.ok(last.length >= 8);
       assert.equal(last[0], 0x89);

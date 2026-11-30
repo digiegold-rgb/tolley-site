@@ -232,11 +232,16 @@ export function applyLocalBeatPatch(
   if (idx < 0) throw new Error("Beat not found");
   const beats = queue.beats.slice();
   beats[idx] = { ...beats[idx], ...patch, id: beats[idx].id };
-  const next = { ...queue, beats };
-  if (next.beats[idx].from_prev_last && patch.from_prev_last === true) {
-    return applyPrevLastSource(next, beatId);
+  if (patch.from_prev_last === true) {
+    beats[idx] = {
+      ...beats[idx],
+      ...patch,
+      id: beats[idx].id,
+      from_prev_last: true,
+      source_image_url: "",
+    };
   }
-  return next;
+  return { ...queue, beats };
 }
 
 /** Debounce window for persisting beat prompt / still edits. */
@@ -283,27 +288,28 @@ export function beatByJobId(queue: BeatQueue, jobId: string): MotionBeat | null 
   return queue.beats.find((b) => b.job_id && b.job_id === jobId) || null;
 }
 
-/** Source still for a new beat: last-frame intent uses previous end still, else previous source. */
-export function sourceStillFromPrevious(queue: BeatQueue, beatIndex: number): string {
-  if (beatIndex <= 0) return "";
-  const prev = queue.beats[beatIndex - 1];
-  if (!prev) return "";
-  return (prev.end_image_url || prev.source_image_url || "").trim();
-}
-
-export function applyPrevLastSource(queue: BeatQueue, beatId: string): BeatQueue {
+/** Write the extracted last-frame PNG onto a beat that opted into continuity. */
+export function applyExtractedLastFrame(queue: BeatQueue, beatId: string, lastFrameUrl: string): BeatQueue {
+  const url = lastFrameUrl.trim();
+  if (!url) throw new Error("Last frame URL is empty");
   const idx = queue.beats.findIndex((b) => b.id === beatId);
   if (idx < 0) throw new Error("Beat not found");
-  const src = sourceStillFromPrevious(queue, idx);
   const beats = queue.beats.slice();
-  beats[idx] = { ...beats[idx], source_image_url: src, from_prev_last: true };
+  beats[idx] = { ...beats[idx], source_image_url: url, from_prev_last: true };
   return { ...queue, beats };
 }
 
 export function canGenerateBeat(beat: MotionBeat): { ok: boolean; reason?: string } {
   if (beat.status === "generating") return { ok: false, reason: "Beat is already generating" };
   if (!beat.prompt.trim()) return { ok: false, reason: "Beat needs a motion prompt" };
-  if (!beat.source_image_url.trim()) return { ok: false, reason: "Beat needs a source still" };
+  if (!beat.source_image_url.trim()) {
+    return {
+      ok: false,
+      reason: beat.from_prev_last
+        ? "Previous clip's last frame is not ready yet"
+        : "Beat needs a source still",
+    };
+  }
   return { ok: true };
 }
 

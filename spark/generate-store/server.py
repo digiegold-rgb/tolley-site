@@ -14,6 +14,8 @@ MP4s here; HQ loads them through GET /api/generate/jobs/:id/image.
 Auth: Authorization: Bearer <key>  or  x-api-key: <key>
 Paths: PUT/GET /generate-jobs/{job_id}/{index}
 PUT Content-Type image/png → {index}.png; video/mp4 → {index}.mp4
+GET /refs/{relative} — read-only identity stills placed on disk under {root}/refs/
+(no PUT). Bearer auth. Used by Lady 2 cinema refs.
 """
 
 from __future__ import annotations
@@ -27,6 +29,13 @@ from pathlib import Path
 
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 ROUTE_RE = re.compile(r"^/generate-jobs/([A-Za-z0-9_-]{1,80})/(\d+)$")
+REF_RE = re.compile(r"^/refs/([A-Za-z0-9][A-Za-z0-9._/-]{0,180})$")
+REF_TYPES = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
 
 
 def _root() -> Path:
@@ -70,6 +79,17 @@ def _existing_file(job_id: str, index: int) -> tuple[Path, str] | None:
     return None
 
 
+def _safe_ref(relative: str) -> Path:
+    parts = [p for p in relative.split("/") if p]
+    if not parts or any(p in (".", "..") for p in parts):
+        raise ValueError("invalid ref")
+    root = (_root() / "refs").resolve()
+    dest = root.joinpath(*parts).resolve()
+    if dest != root and root not in dest.parents:
+        raise ValueError("path escapes refs root")
+    return dest
+
+
 def _ext_for_content_type(content_type: str) -> str:
     raw = (content_type or "").split(";", 1)[0].strip().lower()
     if raw in ("video/mp4", "application/mp4", "video/webm"):
@@ -102,7 +122,28 @@ class Handler(BaseHTTPRequestHandler):
         if not _authorized(self):
             self._deny()
             return
-        m = ROUTE_RE.match(self.path.split("?", 1)[0])
+        path = self.path.split("?", 1)[0]
+        ref = REF_RE.match(path)
+        if ref:
+            try:
+                dest = _safe_ref(ref.group(1))
+            except ValueError as exc:
+                self._json(400, {"error": str(exc)})
+                return
+            if not dest.is_file():
+                self._json(404, {"error": "not found"})
+                return
+            ctype = REF_TYPES.get(dest.suffix.lower(), "application/octet-stream")
+            data = dest.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        m = ROUTE_RE.match(path)
         if not m:
             self._json(404, {"error": "not found"})
             return

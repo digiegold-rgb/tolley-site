@@ -16,6 +16,7 @@
 
 import { z } from "zod";
 
+import { lady2SlotFromPath } from "./generate-lady2-refs";
 import { isGatedJobImagePath } from "./generate-output";
 
 export const MOTION_RECIPE_I2V = "fal-wan-i2v" as const;
@@ -87,10 +88,10 @@ export const DEFAULT_MOTION_PROMPT = [
 export const DEFAULT_MOTION_NEGATIVE =
   "different person, identity drift, deformed face, extra limbs, child, minor, blurry, lowres, watermark, text, cartoon, illustration, still image, morph";
 
-/** fal needs HTTPS; HQ-gated job stills are resolved server-side before spawn. */
+/** fal needs HTTPS; HQ-gated job stills and Lady 2 refs are resolved server-side before spawn. */
 export function isAllowedMotionStillUrl(value: string): boolean {
   const u = (value || "").trim();
-  return /^https:\/\//i.test(u) || isGatedJobImagePath(u);
+  return /^https:\/\//i.test(u) || isGatedJobImagePath(u) || lady2SlotFromPath(u) !== null;
 }
 
 const httpsUrl = z

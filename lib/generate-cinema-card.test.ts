@@ -83,6 +83,37 @@ describe("Seedance / Kling request body shape", () => {
     assert.equal(seed.duration, "4");
   });
 
+  it("hands the previous last frame forward without moving the identity pack", () => {
+    const frame = "/api/generate/jobs/clip1/image?i=1";
+    const seed = seedanceRefInput({
+      prompt: "Shot 1: @Image1 walks. @Image2 smiles. @Image3 holds.",
+      imageUrls: [FRONT, BUST, ID],
+      startImageUrl: frame,
+      seconds: 8,
+    });
+    assert.deepEqual(seed.image_urls, [FRONT, BUST, ID, frame]);
+    assert.match(seed.prompt, /@Image1/);
+    assert.match(seed.prompt, /Open on @Image4, the exact last frame/);
+    const kling = kling3ElementsInput({
+      prompt: "Shot 1: @Image1 walks. @Image2 smiles.",
+      imageUrls: [FRONT, BUST, ID],
+      startImageUrl: frame,
+      seconds: 8,
+    });
+    assert.equal(kling.start_image_url, frame);
+    assert.equal(kling.elements[0].frontal_image_url, BUST);
+    assert.deepEqual(kling.elements[0].reference_image_urls, [ID]);
+    const one = kling3ElementsInput({
+      prompt: "Shot 1: @Image1 walks.",
+      imageUrls: [FRONT],
+      startImageUrl: frame,
+      seconds: 5,
+    });
+    assert.equal(one.start_image_url, frame);
+    assert.equal(one.elements[0].frontal_image_url, FRONT);
+    assert.deepEqual(one.elements[0].reference_image_urls, [FRONT]);
+  });
+
   it("cinemaSpawnInput picks Seedance or Kling from the queue model", () => {
     const q = emptyCinemaQueue({
       image_urls: [FRONT, BUST, ID],

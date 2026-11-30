@@ -7,6 +7,8 @@
 
 import { fal } from "@fal-ai/client";
 
+import { lady2SlotFromPath } from "./generate-lady2-refs";
+import { fetchConfiguredLady2Ref } from "./generate-lady2-refs-server";
 import { parseGatedJobImagePath } from "./generate-output";
 import { fetchStoredJobImage, persistJobMp4s } from "./generate-output-persist";
 import { remuxSlowMo } from "./generate-ffmpeg";
@@ -57,6 +59,20 @@ async function bodyToBuffer(body: ReadableStream<Uint8Array> | Buffer): Promise<
 
 /** Turn an HQ-gated gallery still into an HTTPS URL fal can fetch (fal storage, 1 day). */
 export async function resolveMotionStillForFal(url: string): Promise<string> {
+  const lady2 = lady2SlotFromPath(url);
+  if (lady2) {
+    const image = await fetchConfiguredLady2Ref(lady2);
+    const buf = await bodyToBuffer(image.body);
+    const ext = image.contentType?.includes("png")
+      ? "png"
+      : image.contentType?.includes("webp")
+        ? "webp"
+        : "jpg";
+    const file = new File([new Uint8Array(buf)], `lady2-${lady2}.${ext}`, {
+      type: image.contentType || "image/jpeg",
+    });
+    return fal.storage.upload(file, { lifecycle: { expiresIn: "1d" } });
+  }
   const gated = parseGatedJobImagePath(url);
   if (!gated) return url;
   const row = await prisma.generateJob.findUnique({ where: { id: gated.jobId } });

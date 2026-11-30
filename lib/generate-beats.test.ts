@@ -20,7 +20,7 @@ import {
   removeBeat,
   setBeatStatus,
   shouldApplyDebouncedBeatSave,
-  sourceStillFromPrevious,
+  applyExtractedLastFrame,
   stitchBlockers,
 } from "./generate-beats.ts";
 import { parseGenerateMotionCard } from "./generate-motion-card.ts";
@@ -68,11 +68,16 @@ describe("beat queue helpers", () => {
     assert.equal(back.source_image_url, STILL);
   });
 
-  it("marks generating → ready from the child job and uses previous still", () => {
+  it("marks generating → ready and does not copy the previous still", () => {
     let q = emptyBeatQueue();
     q = addBeat(q, { prompt: "one", source_image_url: STILL, end_image_url: STILL });
     q = addBeat(q, { prompt: "two", from_prev_last: true });
-    assert.equal(sourceStillFromPrevious(q, 1), STILL);
+    q = applyLocalBeatPatch(q, q.beats[1].id, { from_prev_last: true });
+    assert.equal(q.beats[1].from_prev_last, true);
+    assert.equal(q.beats[1].source_image_url, "");
+    const frame = "/api/generate/jobs/child1/image?i=1";
+    q = applyExtractedLastFrame(q, q.beats[1].id, frame);
+    assert.equal(q.beats[1].source_image_url, frame);
     q = markBeatGenerating(q, q.beats[0].id, "child1");
     assert.equal(q.beats[0].status, "generating");
     q = markBeatFromChildJob(q, "child1", { status: "done" });
@@ -117,7 +122,7 @@ describe("beat queue helpers", () => {
     q = applyLocalBeatPatch(q, id2, { prompt: "she walks then turns " });
     assert.equal(q.beats[1].prompt, "she walks then turns ");
     assert.equal(q.beats[1].from_prev_last, true);
-    assert.equal(q.beats[1].source_image_url, STILL);
+    assert.equal(q.beats[1].source_image_url, "");
   });
 
   it("drops late save responses after a newer local edit", () => {

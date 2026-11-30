@@ -36,6 +36,7 @@ terminates on Spark.
 
 - `PUT /generate-jobs/{job_id}/{index}` — raw `image/png` or `video/mp4` body (max 80MB)
 - `GET /generate-jobs/{job_id}/{index}` — PNG or MP4 (content-type from the stored file)
+- `GET /refs/{relative}` — read-only stills placed on disk at `{root}/refs/…` (no PUT). Lady 2 cinema refs use this. Bearer auth.
 - `GET /health` — liveness (no auth)
 
 HQ never hits this host from the browser. `/generate` loads

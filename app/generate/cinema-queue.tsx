@@ -73,6 +73,7 @@ export function CinemaPanel({
   onDryRun,
   onPlan,
   onLoadEstate,
+  onLoadLady2,
   onPatch,
   onGenerate,
   onGo,
@@ -105,6 +106,7 @@ export function CinemaPanel({
   onDryRun: (on: boolean) => void;
   onPlan: () => void;
   onLoadEstate: () => void;
+  onLoadLady2: () => void;
   onPatch: (id: string, patch: Partial<CinemaBeat>) => void;
   onGenerate: (id: string) => void;
   onGo: () => void;
@@ -140,18 +142,30 @@ export function CinemaPanel({
         <strong>Cinema</strong> — Seedance 2.0 reference-to-video (the estate-lady path). This is{" "}
         <em>not</em> Wan Motion 2. Native audio + multi-image refs + multi-shot prompts. Kling 3 Pro
         elements is the partner/face-filter fallback. Go / Run remaining walks the queue sequentially.
-        Stitch is Vercel ffmpeg concat-copy. ArcFace / Gemini QA stays on Spark.
+        Stitch is Vercel ffmpeg concat-copy. Each finished clip’s last frame is the next clip’s
+        start image. ArcFace / Gemini QA stays on Spark.
       </p>
 
-      <button
-        type="button"
-        className="gen-seed-random"
-        data-testid="cinema-load-estate"
-        disabled={primaryBusy}
-        onClick={onLoadEstate}
-      >
-        Load estate proof template
-      </button>
+      <div className="gen-row">
+        <button
+          type="button"
+          className="gen-seed-random"
+          data-testid="cinema-load-estate"
+          disabled={primaryBusy}
+          onClick={onLoadEstate}
+        >
+          Load estate proof template
+        </button>
+        <button
+          type="button"
+          className="gen-seed-random"
+          data-testid="cinema-load-lady2"
+          disabled={primaryBusy}
+          onClick={onLoadLady2}
+        >
+          Load Lady 2 refs
+        </button>
+      </div>
 
       <label className="gen-field gen-field-wide">
         Identity / ref image URLs (up to 9, one per line). @Image1 full body, @Image2 bust, @Image3
@@ -216,7 +230,7 @@ export function CinemaPanel({
       <div>
         <p className="gen-label gen-label-live">Script (one beat per line) or paste shotlist JSON</p>
         <p className="gen-hint">
-          Short VO lines become <code>She says exactly: "…"</code> scaffolds. Import a shotlist JSON
+          Short VO lines become <code>She says exactly: &quot;…&quot;</code> scaffolds. Import a shotlist JSON
           with id / seconds / vo / prompt.
         </p>
         <textarea
@@ -468,6 +482,7 @@ export function CinemaPanel({
             is stubbed for later.
           </p>
         )}
+        {queue.continuity_error ? <p className="gen-err">{queue.continuity_error}</p> : null}
         {queue.stitch_error ? <p className="gen-err">{queue.stitch_error}</p> : null}
         {queue.stitch_job_id ? (
           <div className="gen-beats-stitch-result">

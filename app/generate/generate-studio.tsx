@@ -51,6 +51,7 @@ import {
 import {
   emptyMotionCard,
   formatMotionCardJson,
+  isAllowedMotionStillUrl,
   parseMotionCardJson,
   type GenerateMotionCard,
 } from "@/lib/generate-motion-card";
@@ -65,6 +66,7 @@ import { GenerateLibraryGate } from "./library-gate";
 import { CinemaPanel } from "./cinema-queue";
 import { LongformPanel } from "./longform-queue";
 import {
+  applyLady2CinemaPack,
   applyLocalCinemaBeatPatch,
   bindCinemaQueueToJobs,
   cinemaGenerateClientError,
@@ -95,6 +97,7 @@ import {
 } from "@/lib/generate-queue-binding";
 import {
   LONGFORM_RECIPE,
+  applyLady2LongformStill,
   applyLocalLongformBeatPatch,
   bindLongformQueueToJobs,
   emptyLongformQueue,
@@ -1104,6 +1107,55 @@ export default function GenerateStudio() {
     }
   }
 
+  async function loadLady2Refs(target: "cinema" | "motion2") {
+    const r = await fetch("/api/generate/refs/lady2");
+    const j = (await readJson(r)) as {
+      configured?: boolean;
+      missing?: string[];
+      invalid?: string[];
+      image_urls?: string[];
+      still_url?: string;
+      help?: string;
+      error?: string;
+    };
+    if (r.status === 401 || r.status === 403) {
+      throw new Error(
+        j.error === "LIBRARY_LOCKED"
+          ? "Unlock the generate library, then load Lady 2 refs."
+          : "Not authorized — log in at /hq first, then come back.",
+      );
+    }
+    if (!r.ok) throw new Error(j.error || "Lady 2 refs unavailable");
+    const notice = (msg: string) => {
+      if (target === "cinema") setCinemaNotice(msg);
+      else setMotion2Notice(msg);
+    };
+    if (!j.configured || !j.image_urls?.length) {
+      const why = [...(j.missing || []), ...(j.invalid || [])].join(", ");
+      const msg = why
+        ? `Lady 2 refs are not ready (${why}). ${j.help || ""}`.trim()
+        : j.help || "Lady 2 refs are not configured on the server.";
+      notice(msg);
+      setError(msg);
+      return;
+    }
+    if (target === "cinema") {
+      const next = applyLady2CinemaPack(cinemaQueueRef.current, j.image_urls);
+      commitCinemaLocal(next);
+      notice(
+        "Loaded Lady 2 refs (estate front, bust, identity front) through the owner route. Identity rules are in each beat prompt.",
+      );
+      if (next.beats[0]) setSelectedCinemaBeatId(next.beats[0].id);
+      return;
+    }
+    if (!j.still_url) throw new Error("Lady 2 estate-front still was not returned.");
+    const next = applyLady2LongformStill(longformQueueRef.current, j.still_url);
+    commitLongformLocal(next);
+    notice(
+      "Loaded the Lady 2 estate-front still through the owner route. Bust and identity front stay on Cinema. Identity rules are in the script note.",
+    );
+  }
+
   function commitCinemaLocal(next: CinemaQueue) {
     cinemaQueueRef.current = next;
     setCinemaQueue(next);
@@ -1963,12 +2015,9 @@ export default function GenerateStudio() {
     mode === "modal"
       ? card.prompt.trim().length > 0
       : mode === "motion"
-        ? motionCard.prompt.trim().length > 0 &&
-          (/^https:\/\//i.test(motionCard.source_image_url.trim()) ||
-            /^\/api\/generate\/jobs\/[^/]+\/image\?i=\d+$/.test(motionCard.source_image_url.trim()))
+        ? motionCard.prompt.trim().length > 0 && isAllowedMotionStillUrl(motionCard.source_image_url)
         : mode === "motion2"
-          ? (/^https:\/\//i.test(longformQueue.source_image_url.trim()) ||
-              /^\/api\/generate\/jobs\/[^/]+\/image\?i=\d+$/.test(longformQueue.source_image_url.trim())) &&
+          ? isAllowedMotionStillUrl(longformQueue.source_image_url) &&
             Boolean(nextGeneratableLongformBeat(longformQueue))
         : mode === "cinema"
           ? cinemaQueue.image_urls.length > 0 && Boolean(nextGeneratableCinemaBeat(cinemaQueue))
@@ -2771,15 +2820,16 @@ export default function GenerateStudio() {
               }}
               notice={motion2Notice}
               stage={motion2Stage}
+              onLoadLady2={() => {
+                setError(null);
+                loadLady2Refs("motion2").catch((err) =>
+                  setError(err instanceof Error ? err.message : String(err)),
+                );
+              }}
               onPlan={() => {
                 setError(null);
                 setMotion2Notice(null);
-                if (
-                  !/^https:\/\//i.test(longformQueueRef.current.source_image_url.trim()) &&
-                  !/^\/api\/generate\/jobs\/[^/]+\/image\?i=\d+$/.test(
-                    longformQueueRef.current.source_image_url.trim(),
-                  )
-                ) {
+                if (!isAllowedMotionStillUrl(longformQueueRef.current.source_image_url)) {
                   setError("Keep still required to plan beats.");
                   return;
                 }
@@ -2919,6 +2969,12 @@ export default function GenerateStudio() {
                   })
                   .catch((err) => setError(err instanceof Error ? err.message : String(err)))
                   .finally(() => setStage(null));
+              }}
+              onLoadLady2={() => {
+                setError(null);
+                loadLady2Refs("cinema").catch((err) =>
+                  setError(err instanceof Error ? err.message : String(err)),
+                );
               }}
               onLoadEstate={() => {
                 const next = loadEstateProofTemplate({

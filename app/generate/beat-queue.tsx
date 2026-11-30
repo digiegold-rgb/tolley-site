@@ -82,7 +82,7 @@ export function wan30PriceHint(seconds: number): string {
 
 function stillSummary(beat: MotionBeat, index: number): string {
   const bits: string[] = [];
-  if (index > 0 && beat.from_prev_last) bits.push("prev still");
+  if (index > 0 && beat.from_prev_last) bits.push("last frame");
   else if (beat.source_image_url.trim()) bits.push("source still");
   else bits.push("no source");
   if (beat.end_image_url.trim()) bits.push("end still");
@@ -173,6 +173,7 @@ function BeatStillFields({
         <input
           value={beat.source_image_url}
           disabled={busy || beat.status === "generating"}
+          placeholder={beat.from_prev_last ? "Filled from the previous clip’s last frame" : undefined}
           onChange={(e) => onPatch(beat.id, { source_image_url: e.target.value, from_prev_last: false })}
         />
       </label>
@@ -184,7 +185,7 @@ function BeatStillFields({
             disabled={busy || beat.status === "generating"}
             onChange={(e) => onPatch(beat.id, { from_prev_last: e.target.checked })}
           />
-          Use previous beat still (end pose, or source)
+          Use previous clip&apos;s last frame
         </label>
       )}
       <label className="gen-field gen-field-wide">

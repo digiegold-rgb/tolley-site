@@ -27,6 +27,13 @@ import {
 } from "./generate-cinema-estate";
 export type { EstateProofBeat };
 import { needsSpendConfirm, SPEND_CONFIRM_USD } from "./generate-queue-binding";
+import {
+  lady2SlotFromPath,
+  queueUsesLady2Refs,
+  scriptHasLady2Identity,
+  withLady2Identity,
+  withLady2IdentityNote,
+} from "./generate-lady2-refs";
 
 export const CINEMA_RECIPE = "fal-cinema" as const;
 export const CINEMA_CHILD_SEEDANCE = "fal-seedance-ref" as const;
@@ -100,6 +107,10 @@ export type CinemaBeat = {
   seconds: number;
   generate_audio: boolean;
   video_ref_url: string;
+  /** Gated PNG of this clip’s last frame, filled after the clip lands. */
+  last_frame_url: string;
+  /** Previous clip’s last frame, used as this beat’s start image. */
+  start_image_url: string;
   job_id: string;
   error: string;
 };
@@ -120,6 +131,7 @@ export type CinemaQueue = {
   beats: CinemaBeat[];
   stitch_job_id: string;
   stitch_error: string;
+  continuity_error: string;
 };
 
 export type CinemaEstimate = {
@@ -143,7 +155,13 @@ export function parseHttpsUrlList(raw: unknown, max = CINEMA_IMAGE_MAX): string[
   for (const item of list) {
     const u = String(item || "").trim();
     if (!u) continue;
-    if (!/^https:\/\//i.test(u) && !/^\/api\/generate\/jobs\/[^/]+\/(image|media)\?/.test(u)) continue;
+    if (
+      !/^https:\/\//i.test(u) &&
+      !/^\/api\/generate\/jobs\/[^/]+\/(image|media)\?/.test(u) &&
+      !lady2SlotFromPath(u)
+    ) {
+      continue;
+    }
     out.push(u);
     if (out.length >= max) break;
   }
@@ -174,6 +192,8 @@ export function emptyCinemaBeat(partial?: Partial<CinemaBeat>, model?: CinemaMod
     seconds: clampCinemaSeconds(partial?.seconds, CINEMA_SECONDS_DEFAULT, model),
     generate_audio: partial?.generate_audio !== false,
     video_ref_url: (partial?.video_ref_url || "").trim(),
+    last_frame_url: (partial?.last_frame_url || "").trim(),
+    start_image_url: (partial?.start_image_url || "").trim(),
     job_id: (partial?.job_id || "").trim(),
     error: (partial?.error || "").trim(),
   };
@@ -203,6 +223,7 @@ export function emptyCinemaQueue(partial?: Partial<CinemaQueue>): CinemaQueue {
     beats: Array.isArray(partial?.beats) ? partial.beats.map((b) => emptyCinemaBeat(b, model)) : [],
     stitch_job_id: (partial?.stitch_job_id || "").trim(),
     stitch_error: (partial?.stitch_error || "").trim(),
+    continuity_error: (partial?.continuity_error || "").trim(),
   };
 }
 
@@ -230,6 +251,18 @@ export function parseCinemaBeat(raw: unknown, model?: CinemaModel): CinemaBeat {
         ? rec.video_ref_url
         : typeof rec.videoRefUrl === "string"
           ? rec.videoRefUrl
+          : undefined,
+    last_frame_url:
+      typeof rec.last_frame_url === "string"
+        ? rec.last_frame_url
+        : typeof rec.lastFrameUrl === "string"
+          ? rec.lastFrameUrl
+          : undefined,
+    start_image_url:
+      typeof rec.start_image_url === "string"
+        ? rec.start_image_url
+        : typeof rec.startImageUrl === "string"
+          ? rec.startImageUrl
           : undefined,
     job_id: typeof rec.job_id === "string" ? rec.job_id : typeof rec.jobId === "string" ? rec.jobId : undefined,
     error: typeof rec.error === "string" ? rec.error : undefined,
@@ -268,6 +301,12 @@ export function parseCinemaQueue(raw: unknown): CinemaQueue {
           ? rec.stitchJobId
           : undefined,
     stitch_error: typeof rec.stitch_error === "string" ? rec.stitch_error : undefined,
+    continuity_error:
+      typeof rec.continuity_error === "string"
+        ? rec.continuity_error
+        : typeof rec.continuityError === "string"
+          ? rec.continuityError
+          : undefined,
   });
 }
 
@@ -376,17 +415,30 @@ export function planCinemaQueue(opts: {
           generate_audio: opts.generateAudio !== false,
         }, model),
       ];
+  const imageUrls = opts.imageUrls?.length ? opts.imageUrls : imported?.image_urls;
+  const script = opts.script || beats.map((b) => b.vo_line || b.prompt).join("\n");
+  const stamp = scriptHasLady2Identity(script) || queueUsesLady2Refs(imageUrls || []);
+  const stamped = stamp ? beats.map((b) => ({ ...b, prompt: withLady2Identity(b.prompt) })) : beats;
   return emptyCinemaQueue({
     title: opts.title || imported?.title,
-    script: opts.script || beats.map((b) => b.vo_line || b.prompt).join("\n"),
-    image_urls: opts.imageUrls?.length ? opts.imageUrls : imported?.image_urls,
+    script: stamp ? withLady2IdentityNote(script) : script,
+    image_urls: imageUrls,
     audio_url: opts.audioUrl || imported?.audio_url,
     prior_video_url: opts.priorVideoUrl || imported?.prior_video_url,
     model: opts.model || imported?.model,
     generate_audio: opts.generateAudio !== false,
     pass_prev_video: opts.passPrevVideo !== false,
-    beats,
+    beats: stamped,
   });
+}
+
+export function applyLady2CinemaPack(queue: CinemaQueue, imageUrls: string[]): CinemaQueue {
+  return {
+    ...queue,
+    image_urls: parseHttpsUrlList(imageUrls),
+    script: withLady2IdentityNote(queue.script),
+    beats: queue.beats.map((b) => ({ ...b, prompt: withLady2Identity(b.prompt) })),
+  };
 }
 
 export function loadEstateProofTemplate(opts?: {
@@ -620,6 +672,23 @@ export function bindCinemaQueueToJobs(
     }
   }
   return next;
+}
+
+/**
+ * Always hand beat k’s last frame to beat k+1 as its start image.
+ * Kling uses it as start_image_url. Seedance appends it as the opening @Image.
+ */
+export function applyCinemaLastFrame(queue: CinemaQueue, beatIndex: number, lastFrameUrl: string): CinemaQueue {
+  const url = lastFrameUrl.trim();
+  if (!url) return queue;
+  const beats = queue.beats.slice();
+  if (!beats[beatIndex]) return queue;
+  beats[beatIndex] = { ...beats[beatIndex], last_frame_url: url };
+  const next = beats[beatIndex + 1];
+  if (next) {
+    beats[beatIndex + 1] = { ...next, start_image_url: url };
+  }
+  return { ...queue, beats, continuity_error: "" };
 }
 
 export function applyPrevClipToNext(queue: CinemaQueue, beatIndex: number, videoUrl: string): CinemaQueue {
