@@ -40,7 +40,7 @@ async function access(target: z.infer<typeof targetSchema>) {
       : await prisma.dossierJob.findFirst({
           where: {
             id: target.id,
-            OR: [{ requestedBy: session.user!.id! }, { requestedBy: null }],
+            OR: [{ requestedBy: session.user!.id! }, { requestedBy: null }, {requestedBy:{in:["admin","system","cron"]}}],
           },
           select: { id: true },
         });
