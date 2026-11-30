@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.77';
+export const APP_VERSION = '1.77.1';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.77.1', date: '2026-11-30', title: 'Portal Hoppers gets serious', items: ['Super Hopper now has three hearts, narrow platforms, more guards and faster hazards across all ten worlds.', 'Dodge armored guards before striking and jump multiple boss rings to earn a short attack opening.', 'Falls cost health, defeats reset local threats, and the selected difficulty now applies when continuing a saved adventure.'] },
   { version: '1.77', date: '2026-11-29', title: 'A cozier Heat dashboard', items: ['The private Heat page has rounded type, softer cards and a simpler chart-led overview.', 'Monthly Spire guesses stay saved for comparison with uploaded bills; confirmed charges help refine future estimates.'] },
   { version: '1.76', date: '2026-11-28', title: 'Marketplace inbox in HQ', items: ['Review Marketplace conversation history, pause item replies, and send personal responses from the owner inbox.', 'Keep private notes, customer links and follow-up dates beside each conversation; connector health and queued actions stay visible.'] },
   { version: '1.75', date: '2026-11-27', title: 'Practical software for businesses worldwide', items: ['Explore custom business software and workflow automation with Jared, remotely worldwide.', 'See example workflows for job paperwork, inventory, and orders, then send a project inquiry with your tools, country, and time zone.', 'The new business offering is included in Tolley’s service directory and public search and AI discovery information.'] },

@@ -243,6 +243,7 @@ export default function PortalShell() {
         continuing && saved
           ? structuredClone(saved)
           : newSave(hero, difficulty);
+      p.difficulty = difficulty;
       p.settings = { ...settings };
       if (world) {
         p.world = world;
@@ -433,14 +434,14 @@ export default function PortalShell() {
                   value={difficulty}
                   onChange={(e) => setDifficulty(e.target.value as Difficulty)}
                 >
-                  <option value="challenge">Super Hopper</option>
+                  <option value="challenge">Super Hopper — Hard</option>
                   <option value="adventure">Adventure</option>
                 </select>
               </label>
               <small>
                 {difficulty === "challenge"
-                  ? "4 hearts · quicker hazards · tighter timing"
-                  : "6 hearts · more time to learn"}
+                  ? "3 hearts · narrow jumps · armored guards · falls cost health"
+                  : "6 hearts · wider platforms · forgiving practice"}
               </small>
             </div>
             <div className="ph-play-buttons">
@@ -595,7 +596,7 @@ export default function PortalShell() {
                   : game.world.boss === "sultan"
                     ? "Sugar Sultan"
                     : "The Whistler"}{" "}
-                · Jump the ring, then bash!
+                · Jump every ring, then bash!
               </span>
               <meter
                 min={0}
@@ -714,8 +715,12 @@ export default function PortalShell() {
                 </div>
                 <p>
                   Jump on baddies to bounce off them. Amber rings warn you
-                  before an attack. Checkpoint stars save your spot and refill
-                  your hearts.
+                  before an attack. In Super Hopper, dodge their charge and bash
+                  when their ring turns green. Falls and checkpoint returns cost
+                  one heart. Losing all hearts resets guards, bosses and orb
+                  progress; rescued friends stay safe. Checkpoint stars refill
+                  your hearts once. Land to recharge your short glide or launch
+                  another Cubo boost.
                 </p>
                 <button className="ph-primary" onClick={() => setHelp(false)}>
                   Got it! ➜
@@ -811,7 +816,9 @@ export default function PortalShell() {
                       resume();
                     }}
                   >
-                    Return to checkpoint
+                    {game?.hard
+                      ? "Return to checkpoint (lose 1 heart)"
+                      : "Return to checkpoint"}
                   </button>
                   <button onClick={() => setHelp(true)}>Controls</button>
                   <button onClick={quit}>Save & title</button>

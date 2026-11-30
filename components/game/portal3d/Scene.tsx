@@ -869,6 +869,11 @@ function Enemies({ game }: { game: PortalGame }) {
       g.scale.y = e.phase === "warn" ? 1 + Math.sin(game.time * 25) * 0.08 : 1;
       const warn = g.getObjectByName("warning");
       if (warn) warn.visible = e.phase === "warn";
+      const armor = g.getObjectByName("armor");
+      if (armor) armor.visible = game.hard && e.phase !== "rest" && e.stun <= 0;
+      const opening = g.getObjectByName("opening");
+      if (opening)
+        opening.visible = game.hard && (e.phase === "rest" || e.stun > 0);
     });
   });
   return (
@@ -911,6 +916,23 @@ function Enemies({ game }: { game: PortalGame }) {
             position={[0, 0.55, 0]}
             rotation={[Math.PI / 2, 0, 0]}
           />
+          <mesh name="armor">
+            <sphereGeometry args={[0.78, 12, 8]} />
+            <meshBasicMaterial
+              color="#a6caff"
+              wireframe
+              transparent
+              opacity={0.28}
+            />
+          </mesh>
+          <mesh
+            name="opening"
+            rotation={[-Math.PI / 2, 0, 0]}
+            position={[0, -0.44, 0]}
+          >
+            <ringGeometry args={[0.8, 1.15, 32]} />
+            <meshBasicMaterial color="#70ffb0" transparent opacity={0.9} />
+          </mesh>
           <mesh
             name="warning"
             rotation={[-Math.PI / 2, 0, 0]}
@@ -1041,7 +1063,9 @@ function World({ game }: { game: PortalGame }) {
   useFrame(() => {
     hazards.current.forEach((g, i) => {
       if (!g) return;
-      const live = Math.sin(game.speedTime * 2 + world.hazards[i].phase) > 0.25;
+      const live = game.hazardLive(world.hazards[i]);
+      const at = game.hazardPosition(world.hazards[i]);
+      g.position.set(at.x, at.y, at.z);
       g.scale.y = live ? 1 : 0.12;
     });
     if (pillar.current) {
