@@ -1,3 +1,4 @@
+import { connectResearchBrowser } from "./leads-mls-connection.mjs";
 import { chromium } from "playwright";
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, unlink, writeFile } from "node:fs/promises";
@@ -7,7 +8,7 @@ import { mlsCaptureSchema, scoreMlsCapture } from "../../lib/leads/mls-research.
 
 const stateDir=process.env.MLS_DESK_STATE_DIR||"/home/jelly/.local/state/leads-mls";
 const publish=process.argv.includes("--publish");
-const regions=[{south:38.98,north:39.16,west:-94.47,east:-94.26},{south:38.88,north:39.4,west:-94.85,east:-94.40}];
+const regions=[{south:38.2,north:39.0,west:-94.61,east:-93.8},{south:39.0,north:39.65,west:-94.9,east:-93.8},{south:38.2,north:39.0,west:-95.2,east:-94.60},{south:39.0,north:39.65,west:-95.2,east:-94.60}];
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 class LoginRequired extends Error {}
 
@@ -44,11 +45,12 @@ async function main() {
   catch(e){if(e.code!=="EEXIST")throw e;const pid=Number(await readFile(lockPath,"utf8"));try{process.kill(pid,0);console.log("MLS sweep already running");return;}catch(err){if(err.code!=="ESRCH")throw err;}await unlink(lockPath);return main();}
   const payload={runId:randomUUID(),observedAt:new Date().toISOString(),status:"error",message:"MLS research did not complete.",captures:[]};
   let page;
+  let connection;
   try {
     const health=await fetch("http://127.0.0.1:8900/health",{signal:AbortSignal.timeout(5000)}).then(r=>r.json());
     if(health.activeJobs>0)throw new Error("Research worker busy");
-    const browser=await chromium.connectOverCDP(process.env.MLS_CDP_URL||"http://127.0.0.1:9223",{timeout:10000});
-    page=await browser.contexts()[0].newPage();page.setDefaultTimeout(12000);
+    connection=await connectResearchBrowser(chromium,stateDir);
+    page=await connection.context.newPage();page.setDefaultTimeout(12000);
     let captured=null;
     const observe=async response=>{
       try{const url=new URL(response.url());if(url.hostname!=="relax-production.remine.com"||url.pathname!=="/api/v3.1/properties"||response.request().method()!=="POST"||!response.ok())return;
@@ -59,6 +61,7 @@ async function main() {
     };
     page.on("response",observe);
     await authenticate(page);
+    if(await page.getByRole("heading",{name:"Updated Terms of Service"}).isVisible().catch(()=>false))throw new LoginRequired("terms");
     // A normal browser search establishes the exact authenticated read request.
     await page.goto("https://hmls.remine.com/discover",{waitUntil:"domcontentloaded"});
     for(let n=0;n<30&&!captured;n++)await delay(500);
@@ -95,10 +98,10 @@ async function main() {
   } catch(e) {
     if(/(?:Search|Detail) HTTP (?:401|403)/.test(String(e.message)))e=new LoginRequired();
     payload.captures=[];payload.observedAt=new Date().toISOString();payload.status=e instanceof LoginRequired?"reauth_required":"error";
-    payload.message=e instanceof LoginRequired?"Sign into Heartland in the research browser on Spark; collection is paused.":"MLS search or property verification failed. Collection is paused; check Spark and retry.";
+    payload.message=e instanceof LoginRequired?(e.message==="terms"?"Review the updated Remine Terms of Service in your account. Collection is paused until the owner accepts.":"Sign into Heartland in the research browser on Spark; collection is paused."):"MLS search or property verification failed. Collection is paused; check Spark and retry.";
     console.error(`MLS sweep: ${e instanceof LoginRequired?"login required":e.name}`);
   } finally {
-    try{if(page)await page.close();await report(payload);console.log(JSON.stringify({status:payload.status,count:payload.captures.length,message:payload.message,published:publish}));}
+    try{if(page)await page.close();if(connection)await connection.close();await report(payload);console.log(JSON.stringify({status:payload.status,count:payload.captures.length,message:payload.message,published:publish}));}
     finally{await unlink(lockPath);}
   }
   if(["error","reauth_required"].includes(payload.status))process.exitCode=1;

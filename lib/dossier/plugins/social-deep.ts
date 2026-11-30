@@ -87,11 +87,7 @@ export const socialDeepPlugin: DossierPlugin = {
       const lastName = nameParts[nameParts.length - 1];
 
       // Find matching skip-trace contact for email/phone
-      const matchingContact = skipTraceContacts.find(
-        (c) =>
-          c.name &&
-          c.name.toLowerCase().includes(lastName.toLowerCase())
-      );
+      const matchingContact = skipTraceContacts.find(c => c.name?.trim().toLowerCase() === owner.name.trim().toLowerCase());
       const email = owner.email || matchingContact?.email;
       const phone = owner.phone || matchingContact?.phone;
 
@@ -289,7 +285,7 @@ export const socialDeepPlugin: DossierPlugin = {
         backgroundSearchLinks,
       },
       sources,
-      confidence: knownOwners.length > 0 ? 0.4 : 0,
+      confidence: 0,
       warnings,
       durationMs: Date.now() - start,
     };

@@ -1,8 +1,6 @@
+import { inTerritory } from "../../lib/leads/territory.ts";
 const num = value => value === null || value === undefined || value === "" || typeof value === "boolean" ? null : Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
-export function farmProperty(row) {
-  const city=String(row.address?.city||row.city||"").toLowerCase(), state=row.address?.state;
-  return (city==="independence"&&state==="MO") || (city==="kansas city"&&["MO","KS"].includes(state));
-}
+export function farmProperty(row) {return inTerritory({city:row.address?.city||row.city,state:row.address?.state,county:row.address?.county||row.county});}
 export function normalizeMlsStatus(value) {
   const status=String(value||"").toLowerCase();
   return ({active:"Active",expired:"Expired",withdrawn:"Withdrawn",canceled:"Canceled",cancelled:"Canceled",closed:"Sold",sold:"Sold",pending:"Pending",contingent:"Pending","active under contract":"Pending","off market":"Off Market","off-market":"Off Market"})[status] || "Unknown";
@@ -29,5 +27,5 @@ export function captureRemineProperty(row, detail, observedAt, plan) {
   const address=String(row.address.street||row.address.street2||"").trim();
   const facts={mlsNumber:String(current.ListingId),status,listPrice:num(current.ListPrice),originalListPrice:num(current.OriginalListPrice),daysOnMarket:num(current.DaysOnMarket),beds:num(current.BedroomsTotal),baths:num(current.BathroomsTotalInteger??current.BathroomsTotal),sqft:num(current.LivingArea),ownerName,estimatedValue,equity:num(detail.mEquity)};
   const detailText=[`Authenticated Remine MLS property research — ${address}, ${city}, ${state} ${currentZip}`,`Observed: ${observedAt}`,`Source record: ${row.remineid}`, ...Object.entries(facts).map(([k,v])=>`${k}: ${v??"not available"}`),`Listing date: ${current.ListingContractDate}`,`Status changed: ${current.StatusChangeTimestamp||"not available"}`,`Listing agent: ${current.ListAgentFullName||"not available"}`,`Listing office: ${current.ListOfficeName||"not available"}`,`Public remarks:\n${remarks}`,`Agent-only remarks:\n${String(current.PrivateRemarks||"").slice(0,8000)}`].join("\n").slice(0,24000);
-  return {provider:"remine",recordId:row.remineid,observedAt,sourceUrl:"https://hmls.remine.com/discover",address,city,state,zip:currentZip,...facts,sellScore:["High","Medium","Low"].includes(detail.sellScore)?detail.sellScore:null,ownershipYears:null,remarks,detailText,detailVerified:true,plan};
+  return {county:typeof (row.address?.county||row.county)==="string"?(row.address?.county||row.county):null,provider:"remine",recordId:row.remineid,observedAt,sourceUrl:"https://hmls.remine.com/discover",address,city,state,zip:currentZip,...facts,sellScore:["High","Medium","Low"].includes(detail.sellScore)?detail.sellScore:null,ownershipYears:null,remarks,detailText,detailVerified:true,plan};
 }

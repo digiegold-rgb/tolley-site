@@ -15,7 +15,7 @@ export default function AddressSearch() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!address.trim()) return;
+    if (!address.trim() || !city.trim() || !state.trim() || !zip.trim()) return;
 
     setStatus("loading");
     setErrorMsg("");
@@ -62,6 +62,8 @@ export default function AddressSearch() {
         />
         <input
           type="text"
+          required
+          aria-label="City"
           value={city}
           onChange={(e) => setCity(e.target.value)}
           placeholder="City"
@@ -76,6 +78,8 @@ export default function AddressSearch() {
         />
         <input
           type="text"
+          required pattern="[0-9]{5}(-[0-9]{4})?"
+          aria-label="ZIP code"
           value={zip}
           onChange={(e) => setZip(e.target.value)}
           placeholder="Zip"

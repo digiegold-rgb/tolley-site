@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
+import PropertyBriefing from "./PropertyBriefing";
 import NarrprRichForm from "./NarrprRichForm";
 
 // ── Types ───────────────────────────────────────────────────
@@ -497,6 +498,8 @@ export default function DossierView({
           </p>
         </div>
       )}
+
+      {canEdit && r && <><PropertyBriefing listing={l} result={r} observed={job.completedAt} address={job.listing.address} id={job.id} kind="dossier" /></>}
 
       {/* ── Synthesis Narrative (OpenManus) ── */}
       {r?.narrativeReport ? (

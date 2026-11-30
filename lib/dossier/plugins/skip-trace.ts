@@ -163,9 +163,9 @@ export const skipTracePlugin: DossierPlugin = {
     return {
       pluginName: "skip-trace",
       success: true,
-      data: { updatedOwners },
+      data: { updatedOwners, resultKind: sources.some(s=>s.fetchedAt) ? "provider-reported" : "search-links-only" },
       sources,
-      confidence: hasBatchSkip || hasPropStream ? 0.8 : 0.2,
+      confidence: sources.some(s => s.fetchedAt) ? 0.5 : 0,
       warnings,
       durationMs: Date.now() - start,
     };

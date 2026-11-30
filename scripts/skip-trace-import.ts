@@ -1,3 +1,4 @@
+import {matchContactImport, type ContactProperty} from "../lib/leads/skip-trace-shared";
 /**
  * scripts/skip-trace-import.ts
  *
@@ -7,7 +8,7 @@
  *
  * Matching order per row:
  *   1. a "Lead Id" column, if PropStream preserved our extra column
- *   2. normalized street address against the export manifest
+ *   Otherwise require a unique full-address match including unit, city, state and ZIP.
  *
  * Column names are matched fuzzily because PropStream export headers vary
  * ("Phone 1", "Mobile Phone", "Landline 2", "Email1", ...). All phones found
@@ -25,7 +26,6 @@ import { join } from "node:path";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { probateLeadScore, type ProbateScoreFactors } from "../lib/leads/probate-score";
 // Reuse the exact normalizer the export used to build the manifest.
-import { normalizeAddress } from "../lib/leads/skip-trace-shared";
 
 const prisma = new PrismaClient();
 const STAGED_DIR = "/home/jelly/business-os/staged/skip-trace";
@@ -92,13 +92,14 @@ interface ManifestRow {
   name: string;
   address: string;
   normAddress: string;
+  property?: ContactProperty;
 }
 
 async function main() {
   const manifestPath = manifestArg ?? latestManifest();
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { rows: ManifestRow[] };
-  const byLeadId = new Map<string, ManifestRow>(manifest.rows.map((r) => [r.leadId, r]));
-  const byAddress = new Map<string, ManifestRow>(manifest.rows.map((r) => [r.normAddress, r]));
+
+  // Provider exports must retain the stable Lead Id. Street-only legacy matches are ambiguous.
   console.log(`Manifest: ${manifestPath} (${manifest.rows.length} rows)`);
 
   const table = parseCsv(readFileSync(resultsCsvPath, "utf8"));
@@ -118,6 +119,9 @@ async function main() {
     ...findCols(/(property|street|site).*address/i),
     ...findCols(/^address/i, /mail/i),
   ];
+  const cityCol = findCols(/^(property )?city$/i)[0] ?? null;
+  const stateCol = findCols(/^(property )?state$/i)[0] ?? null;
+  const zipCol = findCols(/^(property )?(zip|zipcode|zip code|postal code)$/i)[0] ?? null;
   const phoneCols = findCols(/phone|mobile|cell|landline/i, /type|dnc|carrier|score|status/i);
   const emailCols = findCols(/e-?mail/i, /type|status/i);
 
@@ -139,17 +143,7 @@ async function main() {
     const cell = (i: number | null) => (i != null && row[i] != null ? row[i].trim() : "");
 
     // Match the row to a lead.
-    let match: ManifestRow | undefined;
-    if (leadIdCol != null && byLeadId.has(cell(leadIdCol))) match = byLeadId.get(cell(leadIdCol));
-    if (!match) {
-      for (const i of addressCols) {
-        const addr = cell(i);
-        if (addr && byAddress.has(normalizeAddress(addr))) {
-          match = byAddress.get(normalizeAddress(addr));
-          break;
-        }
-      }
-    }
+    const match = matchContactImport(manifest.rows,{leadId:cell(leadIdCol)||undefined,property:{address:cell(addressCols[0]??null),city:cell(cityCol),state:cell(stateCol),zip:cell(zipCol)}});
     if (!match) {
       unmatched.push(row.slice(0, 6).join(", "));
       continue;
