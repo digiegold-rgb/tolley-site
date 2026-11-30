@@ -22,6 +22,14 @@ Music starts on a user gesture, as browsers require. Every world uses its origin
 
 The versioned save key is `tolley-portal-hoppers-3d-v2`; no original or Whisperwood progress is overwritten or misinterpreted. Saved fields are validated and bounded. Hero, rescued powers, unlocked worlds, coins, secret stars, checkpoint, difficulty and audio mix persist. Saved worlds can be revisited from the title screen. The original game's two-player mode remains in Classic; the 3D adaptation currently has an AI Cubo companion.
 
+## Difficulty
+
+Super Hopper is the default for new and continued runs. The title selector applies to Continue and world revisits as well as new games; progress is preserved. Adventure remains available for practice.
+
+Super Hopper has three hearts, narrower main/rescue islands, six to eight armored guards per world, nine timed hazards, faster moving platforms, and no Pipe World shortcut. Guards telegraph faster charges as worlds advance; normal bashes work during their brief recovery (or while frozen), and stomps still work. Bosses chain two rings (three for Clank or low health), then offer a 1.1-second recovery with one attack allowed. Powers and Cubo have longer cooldowns. Cubo boosts require solid ground, and glide lasts 1.25 seconds of descent before landing to recharge.
+
+Falls and manual checkpoint returns consume one heart. Losing the last heart refills health and resets guards, boss, orb and unfinished cage hits; rescued friends and earned powers persist. First checkpoint activation heals; rescuing a friend restores one heart. Hazard rendering and damage use the same timing and moving-platform position.
+
 ## Verification
 
 - `node --import /home/jelly/.npm-global/lib/node_modules/tsx/dist/loader.mjs --test components/game/portal3d/model.test.ts`

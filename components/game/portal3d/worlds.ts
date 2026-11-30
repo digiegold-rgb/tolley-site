@@ -118,7 +118,11 @@ const CUBO_3D_HINTS: Record<number, string> = {
   8: "Watch the Sugar Sultan's glowing ring. Jump over it, then bash while the Sultan rests!",
   10: "One last rescue mission! Outsmart Captain Clank, wake the orb, and we'll all hop home together.",
 };
-export function buildWorld(n: number) {
+export function buildWorld(
+  n: number,
+  difficulty: "adventure" | "challenge" = "adventure",
+) {
+  const hard = difficulty === "challenge";
   const source = LEVELS[Math.max(0, Math.min(9, n - 1))];
   const theme = THEMES[source.id - 1];
   const friends = source.entities
@@ -138,9 +142,25 @@ export function buildWorld(n: number) {
           ? 0
           : [0, 0.4, 1.1, 0.5][i % 4],
     z: 8 - i * (source.id === 6 ? 8 : 7.2),
-    w: i === 0 ? 15 : i === 12 ? 17 : i % 4 === 0 ? 10 : 7.6,
-    d: i === 0 ? 13 : i === 12 ? 14 : source.id === 6 ? 5.6 : 6.5,
-    moving: i > 1 && i < 11 && (i === 6 || (source.id > 4 && i === 10)),
+    w:
+      i === 0
+        ? 15
+        : i === 12
+          ? 17
+          : hard
+            ? i === 7
+              ? 7
+              : 5.6
+            : i % 4 === 0
+              ? 10
+              : 7.6,
+    d: i === 0 ? 13 : i === 12 ? 14 : hard ? 4.4 : source.id === 6 ? 5.6 : 6.5,
+    moving:
+      i > 1 &&
+      i < 11 &&
+      (i === 6 ||
+        (source.id > 4 && i === 10) ||
+        (hard && source.id >= 3 && i === 4)),
     spring: source.id === 6 && i > 0 && i < 11,
     phase: i * 1.7,
   }));
@@ -154,31 +174,33 @@ export function buildWorld(n: number) {
       x: p.x + side * 6.2,
       y: p.y + 0.9,
       z: p.z - 1,
-      w: 5,
-      d: 5,
+      w: hard ? 3.8 : 5,
+      d: hard ? 3.8 : 5,
       phase: 0,
     };
     platforms.push(ledge);
     return { friend, x: ledge.x, y: ledge.y, z: ledge.z };
   });
-  const coins = platforms
-    .slice(1, 12)
-    .flatMap((p, i) =>
-      Array.from({ length: 3 }, (_, j) => ({
-        id: `coin-${i}-${j}`,
-        x: p.x + (j - 1) * 1.05,
-        y: p.y + 0.9,
-        z: p.z + 0.2,
-      })),
-    );
-  const enemies = [3, 5, 8, 10].map((i, j) => {
+  const coins = platforms.slice(1, 12).flatMap((p, i) =>
+    Array.from({ length: 3 }, (_, j) => ({
+      id: `coin-${i}-${j}`,
+      x: p.x + (j - 1) * 1.05,
+      y: p.y + 0.9,
+      z: p.z + 0.2,
+    })),
+  );
+  const enemyIslands = hard
+    ? [2, 3, 5, 8, 9, 11, ...cages.map((_, i) => 13 + i)]
+    : [3, 5, 8, 10];
+  const enemies = enemyIslands.map((i, j) => {
     const p = platforms[i];
     return {
       id: `foe-${j}`,
       x: p.x,
       y: p.y,
       z: p.z,
-      hp: source.id > 6 ? 3 : 2,
+      hp: hard ? (source.id > 6 ? 4 : 3) : source.id > 6 ? 3 : 2,
+      platformId: p.id,
       homeX: p.x,
       homeZ: p.z,
       phase: "patrol" as "patrol" | "warn" | "dash" | "rest",
@@ -203,12 +225,19 @@ export function buildWorld(n: number) {
   return {
     id: source.id,
     name: source.name,
-    intro: ({
-      3: "A sky full of floating ledges! Hop down carefully and find the portal orb below.",
-      5: "A tangle of green pipes. That shiny entrance looks like a shortcut!",
-      10: "Captain Clank's last hideout. Stop the cage machine and bring every friend home.",
-    } as Record<number, string>)[source.id] ?? source.introLine,
-    cuboLine: CUBO_3D_HINTS[source.id] ?? source.cuboLine,
+    intro:
+      (
+        {
+          3: "A sky full of floating ledges! Hop down carefully and find the portal orb below.",
+          5: hard
+            ? "The pipe express is closed. Time your jumps through the guarded islands!"
+            : "A tangle of green pipes. That shiny entrance looks like a shortcut!",
+          10: "Captain Clank's last hideout. Stop the cage machine and bring every friend home.",
+        } as Record<number, string>
+      )[source.id] ?? source.introLine,
+    cuboLine: hard
+      ? "Cubo: Narrow landings ahead! Dodge a charge, then bash while the guard rests. Falls cost a heart."
+      : (CUBO_3D_HINTS[source.id] ?? source.cuboLine),
     music: source.music,
     theme,
     platforms,
@@ -220,10 +249,24 @@ export function buildWorld(n: number) {
     boss,
     start: { x: 0, y: platforms[0].y, z: 11 },
     checkpoint: platforms[7],
-    hazards: (source.id === 7 ? [3, 4, 5, 6, 8, 9, 10] : [3, 9])
+    hazards: (hard
+      ? [2, 3, 4, 5, 6, 8, 9, 10, 11]
+      : source.id === 7
+        ? [3, 4, 5, 6, 8, 9, 10]
+        : [3, 9]
+    )
       .map((i) => platforms[i])
-      .map((p, i) => ({ x: p.x - 1.5, y: p.y, z: p.z + 1.5, phase: i * 2.1 })),
-    pipes: source.id === 5 ? [{ ...platforms[2] }, { ...platforms[9] }] : [],
+      .map((p, i) => ({
+        x: p.x + (hard ? (i % 2 ? 0.9 : -0.9) : -1.5),
+        y: p.y,
+        z: p.z + (hard ? 0.3 : 1.5),
+        phase: i * 2.1,
+        platformId: p.id,
+      })),
+    pipes:
+      source.id === 5 && !hard
+        ? [{ ...platforms[2] }, { ...platforms[9] }]
+        : [],
     stars: [
       {
         id: `star-${n}-1`,

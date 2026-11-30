@@ -154,6 +154,7 @@ export class PortalGame {
   pillar: Point | null = null;
   pillarTime = 0;
   boostCooldown = 0;
+  glideRemaining = 1.25;
   cubo: Point;
   worldVersion = 0;
   saveFailed = false;
@@ -161,6 +162,7 @@ export class PortalGame {
   bossPhase: "idle" | "warn" | "wave" | "rest" = "idle";
   bossTimer = 2;
   waveRadius = 0;
+  bossWaves = 0;
   bossHit = 0;
   effects: {
     id: number;
@@ -180,7 +182,7 @@ export class PortalGame {
   private charging = false;
   sound: ((s: SfxName) => void) | null = null;
   constructor(public saveData: Save) {
-    this.world = buildWorld(saveData.world);
+    this.world = buildWorld(saveData.world, saveData.difficulty);
     this.position = { ...this.world.start };
     this.checkpoint = saveData.checkpoint
       ? {
@@ -207,8 +209,11 @@ export class PortalGame {
   configure(settings: Save["settings"]) {
     this.saveData.settings = { ...settings };
   }
+  get hard() {
+    return this.saveData.difficulty === "challenge";
+  }
   get maxHearts() {
-    return this.saveData.difficulty === "challenge" ? 4 : 6;
+    return this.hard ? 3 : 6;
   }
   get powers() {
     return this.saveData.rescued.map((f) => FRIEND_BY_ID[f].power);
@@ -220,9 +225,7 @@ export class PortalGame {
     return this.saveData.world >= 2;
   }
   get speedTime() {
-    return (
-      this.worldTime * (this.saveData.difficulty === "challenge" ? 1.3 : 1)
-    );
+    return this.worldTime * (this.hard ? 1.5 + this.world.id * 0.04 : 1);
   }
   get portalOpen() {
     return (
@@ -258,6 +261,8 @@ export class PortalGame {
     this.bossPhase = "idle";
     this.bossTimer = 2;
     this.waveRadius = 0;
+    this.bossWaves = 0;
+    this.bossHit = 0;
   }
   start() {
     this.paused = false;
@@ -273,10 +278,29 @@ export class PortalGame {
     this.save();
   }
   resetCheckpoint() {
+    // Falls and the pause-menu return share the same cost; neither is a free heal.
+    if (this.hard && this.hearts > 0) this.hearts--;
+    const defeated = this.hearts <= 0;
+    if (!this.hard || defeated) this.hearts = this.maxHearts;
+    if (this.hard && defeated) {
+      const fresh = buildWorld(this.world.id, this.saveData.difficulty);
+      this.world.enemies = fresh.enemies;
+      this.resetBoss();
+      this.orbHits = 0;
+      this.cageHits = {};
+    }
     this.position = { ...this.checkpoint };
     this.velocity = { x: 0, y: 0, z: 0 };
-    this.hearts = this.maxHearts;
-    this.invulnerable = 2;
+    this.invulnerable = this.hard ? 1 : 2;
+    this.attack = 0;
+    this.attackCooldown = 0;
+    this.powerTime = 0;
+    this.pillar = null;
+    this.pillarTime = 0;
+    this.lastPlatform = null;
+    this.glideRemaining = 1.25;
+    this.coyote = 0;
+    this.jumpBuffer = 0;
     this.grounded = true;
     this.jumps = 0;
     this.charging = false;
@@ -287,7 +311,14 @@ export class PortalGame {
       z: this.position.z + 1,
     };
     this.sfx("respawn");
-    this.say("Cubo saved your spot. Take a breath and try again!");
+    this.say(
+      this.hard
+        ? defeated
+          ? "Out of hearts! Guards, boss and orb reset. Rescued friends stay safe."
+          : "Lost a heart. Back to your checkpoint — make the next jump count!"
+        : "Cubo saved your spot. Take a breath and try again!",
+    );
+    this.save();
   }
   damage() {
     if (
@@ -302,7 +333,7 @@ export class PortalGame {
       return;
     }
     this.hearts--;
-    this.invulnerable = 1.5;
+    this.invulnerable = this.hard ? 0.75 : 1.5;
     this.effect("hurt");
     this.sfx("hit");
     if (this.hearts <= 0) this.resetCheckpoint();
@@ -328,8 +359,8 @@ export class PortalGame {
       return;
     }
     if (this.powerCooldown > 0) return;
-    this.powerCooldown = 5;
-    this.powerTime = 3;
+    this.powerCooldown = this.hard ? 9 : 5;
+    this.powerTime = this.hard ? 2 : 3;
     this.sfx("powerup");
     if (this.active === "rocket") {
       this.velocity.y = 18;
@@ -344,7 +375,7 @@ export class PortalGame {
     if (this.active === "megaPunch") this.bash(5, 3);
     if (this.active === "freeze") {
       for (const e of this.world.enemies)
-        if (distance(e, this.position) < 9) e.stun = 5;
+        if (distance(e, this.position) < 9) e.stun = this.hard ? 2 : 5;
       this.sfx("freeze");
     }
     if (this.active === "bubble") {
@@ -359,8 +390,12 @@ export class PortalGame {
       this.say("You’ll meet Cubo in Star World!");
       return;
     }
+    if (this.hard && !this.grounded) {
+      this.say("Cubo needs solid ground. Land before boosting again!");
+      return;
+    }
     if (this.boostCooldown > 0) return;
-    this.boostCooldown = 6;
+    this.boostCooldown = this.hard ? 10 : 6;
     this.pillar = {
       x: this.position.x,
       y: this.position.y,
@@ -372,10 +407,10 @@ export class PortalGame {
     this.sfx("boost");
     this.say("Cubo: Up you go! Aim for that high ledge!");
   }
-  bash(radius = 2.65, hits = 1) {
+  bash(radius = this.hard ? 1.85 : 2.65, hits = 1) {
     if (this.attackCooldown > 0) return;
     this.attack = 0.42;
-    this.attackCooldown = 0.42;
+    this.attackCooldown = this.hard ? 0.55 : 0.42;
     this.sfx("bash");
     this.effect("bash");
     for (const c of this.world.cages) {
@@ -395,7 +430,9 @@ export class PortalGame {
         this.effect("rescue", c);
         this.rescue = c.friend;
         this.paused = true;
-        this.hearts = this.maxHearts;
+        this.hearts = this.hard
+          ? Math.min(this.maxHearts, this.hearts + 1)
+          : this.maxHearts;
         this.save();
       } else
         this.say(
@@ -421,8 +458,18 @@ export class PortalGame {
         distance(this.position, e) < radius &&
         Math.abs(this.position.y - e.y) < 2.4
       ) {
+        if (this.hard && (e.flash > 0 || (e.phase !== "rest" && e.stun <= 0))) {
+          this.say(
+            "Guard up! Dodge the charge, then bash during recovery — or stomp from above.",
+          );
+          continue;
+        }
         e.hp -= hits;
-        e.stun = 1;
+        e.stun = this.hard ? 0.15 : 1;
+        if (this.hard) {
+          e.phase = "patrol";
+          e.timer = 0;
+        }
         e.flash = 0.3;
         this.sfx("stomp");
         if (e.hp <= 0) {
@@ -435,11 +482,12 @@ export class PortalGame {
     if (
       this.bossHP > 0 &&
       distance(this.position, { ...boss, z: boss.z + 1 }) < 4 &&
+      Math.abs(this.position.y - boss.y) < 2.8 &&
       this.bossPhase === "rest" &&
       this.bossHit <= 0
     ) {
       this.bossHP = Math.max(0, this.bossHP - hits);
-      this.bossHit = 0.65;
+      this.bossHit = this.hard ? this.bossTimer + 0.1 : 0.65;
       this.sfx("stomp");
       if (!this.bossHP) {
         this.sfx("victory");
@@ -456,7 +504,7 @@ export class PortalGame {
     if (!this.portalOpen) {
       this.say(
         this.bossHP
-          ? "Dodge the glowing rings. Bonk the boss while it’s resting!"
+          ? "Dodge every glowing ring. Bonk the boss while it’s resting!"
           : this.world.cages.some(
                 (c) => !this.saveData.rescued.includes(c.friend),
               )
@@ -483,13 +531,24 @@ export class PortalGame {
     return true;
   }
   loadWorld() {
-    this.world = buildWorld(this.saveData.world);
+    this.world = buildWorld(this.saveData.world, this.saveData.difficulty);
     this.worldVersion++;
     this.position = { ...this.world.start };
     this.checkpoint = { ...this.position };
     this.velocity = { x: 0, y: 0, z: 0 };
     this.hearts = this.maxHearts;
     this.grounded = true;
+    this.jumps = 0;
+    this.lastPlatform = null;
+    this.glideRemaining = 1.25;
+    this.charging = false;
+    this.jumpCharge = 0;
+    this.coyote = 0;
+    this.jumpBuffer = 0;
+    this.invulnerable = 0;
+    this.powerTime = 0;
+    this.pillar = null;
+    this.pillarTime = 0;
     this.orbHits = 0;
     this.cageHits = {};
     this.collected.clear();
@@ -603,8 +662,20 @@ export class PortalGame {
     this.position.z += this.velocity.z * dt;
     const gravity = PHYS.gravity / 55;
     this.velocity.y -= gravity * dt;
-    if (this.has("glide") && c.heldJump && this.velocity.y < 0)
+    if (this.grounded) this.glideRemaining = 1.25;
+    if (
+      this.has("glide") &&
+      c.heldJump &&
+      this.velocity.y < 0 &&
+      (!this.hard || this.glideRemaining > 0)
+    ) {
       this.velocity.y = Math.max(-2.3, this.velocity.y);
+      if (this.hard) {
+        this.glideRemaining = Math.max(0, this.glideRemaining - dt);
+        if (this.glideRemaining === 0)
+          this.say("Glide spent — land to recharge!");
+      }
+    }
     if (this.powerTime > 0 && this.active === "bubble")
       this.velocity.y = Math.max(-1.5, this.velocity.y);
     this.position.y += this.velocity.y * dt;
@@ -713,11 +784,12 @@ export class PortalGame {
       this.save();
     }
     for (const h of this.world.hazards) {
-      const live = Math.sin(this.speedTime * 2 + h.phase) > 0.25;
+      const live = this.hazardLive(h);
+      const at = this.hazardPosition(h);
       if (
         live &&
-        distance(this.position, h) < 1 &&
-        Math.abs(this.position.y - h.y) < 0.5
+        distance(this.position, at) < (this.hard ? 1.15 : 1) &&
+        Math.abs(this.position.y - at.y) < (this.hard ? 0.8 : 0.5)
       )
         this.damage();
     }
@@ -725,14 +797,18 @@ export class PortalGame {
       e.stun = Math.max(0, e.stun - dt);
       e.flash = Math.max(0, e.flash - dt);
       if (e.hp <= 0 || e.stun > 0) continue;
-      e.timer -=
-        dt * slow * (this.saveData.difficulty === "challenge" ? 1.35 : 1);
+      e.timer -= dt * slow;
       const d = distance(this.position, e);
       if (e.phase === "patrol") {
-        e.x = e.homeX + Math.sin(this.worldTime + e.homeZ) * 1.4;
-        if (d < 4.5 && Math.abs(this.position.y - e.y) < 2.2) {
+        e.x =
+          e.homeX +
+          Math.sin(this.speedTime + e.homeZ) * (this.hard ? 0.75 : 1.4);
+        if (
+          d < (this.hard ? 6.5 : 4.5) &&
+          Math.abs(this.position.y - e.y) < 2.2
+        ) {
           e.phase = "warn";
-          e.timer = 0.85;
+          e.timer = this.hard ? 0.5 - this.world.id * 0.015 : 0.85;
           e.dx = (this.position.x - e.x) / Math.max(0.01, d);
           e.dz = (this.position.z - e.z) / Math.max(0.01, d);
         }
@@ -741,29 +817,39 @@ export class PortalGame {
         e.timer = 0.45;
         this.sfx("roar");
       } else if (e.phase === "dash") {
-        e.x += e.dx * 6 * dt * slow;
-        e.z += e.dz * 6 * dt * slow;
+        const speed = this.hard ? 9 + this.world.id * 0.25 : 6;
+        e.x += e.dx * speed * dt * slow;
+        e.z += e.dz * speed * dt * slow;
+        // Guards stay on their island instead of charging harmlessly into the void.
+        if (this.hard) {
+          const p = this.world.platforms.find((p) => p.id === e.platformId)!;
+          e.x = clamp(e.x, p.x - p.w / 2 + 0.8, p.x + p.w / 2 - 0.8);
+          e.z = clamp(e.z, p.z - p.d / 2 + 0.8, p.z + p.d / 2 - 0.8);
+        }
         if (e.timer <= 0) {
           e.phase = "rest";
-          e.timer = 1.4;
+          e.timer = this.hard ? 0.7 : 1.4;
         }
       } else if (e.phase === "rest" && e.timer <= 0) {
         e.phase = "patrol";
         e.x = e.homeX;
         e.z = e.homeZ;
       }
+      const contact = distance(this.position, e);
       if (
-        d < 1 &&
+        contact < 1 &&
         this.position.y > e.y + 0.6 &&
         this.position.y < e.y + 1.6 &&
         this.velocity.y < 0
       ) {
         e.hp--;
-        e.stun = 1;
+        e.stun = this.hard ? 0.35 : 1;
+        if (this.hard) e.phase = "patrol";
         this.velocity.y = 9;
         this.sfx("stomp");
         this.effect("bash", e);
-      } else if (d < 1 && Math.abs(this.position.y - e.y) < 0.6) this.damage();
+      } else if (contact < 1 && Math.abs(this.position.y - e.y) < 0.6)
+        this.damage();
     }
     this.tickBoss(dt * slow);
     const target = {
@@ -779,34 +865,59 @@ export class PortalGame {
       this.save();
     }
   }
+  hazardLive(h: World3D["hazards"][number]) {
+    return Math.sin(this.speedTime * 2 + h.phase) > (this.hard ? -0.3 : 0.25);
+  }
+  hazardPosition(h: World3D["hazards"][number]): Point {
+    const p = this.world.platforms.find((p) => p.id === h.platformId)!;
+    return { x: h.x + platformAt(p, this.speedTime).x - p.x, y: h.y, z: h.z };
+  }
   tickBoss(dt: number) {
     if (!this.bossHP) return;
     const arena = this.world.platforms[12];
     if (distance(this.position, arena) > 14) return;
-    this.bossTimer -= dt * (this.saveData.difficulty === "challenge" ? 1.2 : 1);
+    this.bossTimer -= dt;
     if (this.bossPhase === "idle" && this.bossTimer <= 0) {
       this.bossPhase = "warn";
-      this.bossTimer = 1.2;
-      this.say("Glowing ring! Jump over it, then bash while the boss rests.");
+      this.bossTimer = this.hard ? 0.7 : 1.2;
+      this.bossWaves = this.hard
+        ? this.world.id === 10 || this.bossHP < 5
+          ? 3
+          : 2
+        : 1;
+      this.say(
+        this.hard
+          ? `${this.bossWaves} rings incoming! Jump each one, then land ONE bash during recovery.`
+          : "Glowing ring! Jump over it, then bash while the boss rests.",
+      );
       this.sfx(this.world.boss === "whistler" ? "whistle" : "roar");
     } else if (this.bossPhase === "warn" && this.bossTimer <= 0) {
       this.bossPhase = "wave";
       this.bossTimer = 2;
       this.waveRadius = 0;
     } else if (this.bossPhase === "wave") {
-      this.waveRadius += dt * (this.bossHP < 5 ? 9 : 7);
+      this.waveRadius +=
+        dt *
+        (this.hard ? (this.bossHP < 5 ? 12 : 10) : this.bossHP < 5 ? 9 : 7);
       if (
         Math.abs(distance(this.position, arena) - this.waveRadius) < 0.7 &&
         this.position.y < arena.y + 0.8
       )
         this.damage();
       if (this.bossTimer <= 0) {
-        this.bossPhase = "rest";
-        this.bossTimer = this.saveData.difficulty === "challenge" ? 2.6 : 4;
+        this.bossWaves--;
+        if (this.bossWaves > 0) {
+          this.waveRadius = 0;
+          this.bossTimer = 1.35;
+        } else {
+          this.bossPhase = "rest";
+          this.bossTimer = this.hard ? 1.1 : 4;
+          this.say("Boss recovering — bash now!");
+        }
       }
     } else if (this.bossPhase === "rest" && this.bossTimer <= 0) {
       this.bossPhase = "idle";
-      this.bossTimer = 0.8;
+      this.bossTimer = this.hard ? 0.4 : 0.8;
     }
   }
   objective() {

@@ -30,6 +30,7 @@ try {
   await page.waitForTimeout(800);
   await page.screenshot({ path: screenshots + "/portal-hoppers-title.png" });
   await page.getByRole("button", { name: /Let’s play!/ }).click();
+  assert.equal(await page.evaluate(() => window.__portal3d.game.maxHearts), 3);
   await page.waitForFunction(() => window.__portal3d.game.time > 0.3);
   assert.equal(await page.evaluate(() => window.__portal3d.game.paused), false);
   await page.keyboard.down("KeyW");
@@ -144,6 +145,38 @@ try {
     "fox",
   );
   console.log("PASS pause, separate audio mix, save and reload");
+  await page.getByRole("button", { name: "Pause game" }).click();
+  await page
+    .getByRole("button", { name: "Return to checkpoint (lose 1 heart)" })
+    .click();
+  assert.equal(await page.evaluate(() => window.__portal3d.game.hearts), 2);
+  await page.getByRole("button", { name: "Pause game" }).click();
+  await page.getByRole("button", { name: "Save & title" }).click();
+  await page
+    .getByRole("combobox", { name: "Challenge" })
+    .selectOption("adventure");
+  await page.getByRole("button", { name: /Continue adventure/ }).click();
+  assert.equal(await page.evaluate(() => window.__portal3d.game.maxHearts), 6);
+  assert.equal(
+    await page.evaluate(() =>
+      window.__portal3d.game.saveData.rescued.includes("zippy"),
+    ),
+    true,
+  );
+  await page.getByRole("button", { name: "Pause game" }).click();
+  await page.getByRole("button", { name: "Save & title" }).click();
+  await page
+    .getByRole("combobox", { name: "Challenge" })
+    .selectOption("challenge");
+  await page.getByRole("button", { name: /Continue adventure/ }).click();
+  assert.equal(await page.evaluate(() => window.__portal3d.game.maxHearts), 3);
+  assert.equal(
+    await page.evaluate(() => window.__portal3d.game.world.enemies.length),
+    8,
+  );
+  console.log(
+    "PASS checkpoint health cost and changing difficulty on an existing save",
+  );
   for (const world of [3, 4, 5, 6, 7, 8, 9, 10]) {
     await page.evaluate((n) => {
       const g = window.__portal3d.game;
