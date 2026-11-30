@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { chromium } from "playwright";
+
+const base = process.env.GENERATE_TEST_URL || "http://127.0.0.1:3053";
+if (new URL(base).hostname !== "127.0.0.1") throw new Error("Local isolated server only");
+const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  context.setDefaultTimeout(15000);
+  const anonymous = await context.request.get(`${base}/api/generate/longform`);
+  assert.ok([401, 403].includes(anonymous.status()));
+  await context.addCookies([{ name: "shop_admin", value: createHmac("sha256", "generate-build-test-only").update("shop-admin:generate-test-pin").digest("base64url"), url: base }]);
+  const crossOrigin = await context.request.post(`${base}/api/generate/longform`, { headers: { origin: "https://unrelated.example" }, data: { action: "plan" } });
+  assert.equal(crossOrigin.status(), 403);
+  const p = await context.newPage();
+  p.on("pageerror", e => console.error("PAGE", e.message));
+  p.on("response", async r => { if (r.url().includes("/api/generate/longform") && r.status() >= 400) console.error("Longform response", r.status(), await r.text()); });
+  const hydrated = p.waitForResponse(r => r.url().endsWith("/api/generate/jobs") && r.status() === 200);
+  await p.goto(`${base}/generate`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await hydrated;
+  await p.getByRole("button", { name: "Motion 2 · Longform", exact: true }).click();
+  await p.getByText("Background worker connected", { exact: true }).waitFor().catch(async e => { await p.screenshot({path:"/tmp/tolley-browser-failure.png",fullPage:true}); console.log((await p.locator("body").innerText()).slice(-4000)); throw e; });
+  // Use a new plan independent of the background runner unit fixtures.
+  await p.locator(".gen-longform input[placeholder*=\"Use as source\"]").fill("https://example.com/garden.png");
+  const slider = p.getByRole("slider");
+  await slider.focus(); await slider.press("Home");
+  for (let i = 0; i < 6; i++) await slider.press("ArrowRight");
+  await p.getByTestId("motion2-script").fill("A garden in sunlight.\nContinue the garden pan.\nSlow to a quiet ending.");
+  await p.getByRole("button", { name: "Plan 3 clips", exact: true }).click();
+  await p.locator(".gen-longform-beat").nth(2).waitFor();
+  const queueId = new URL(p.url()).searchParams.get("queue");
+  assert.ok(queueId);
+  const missingBudget = await context.request.post(`${base}/api/generate/longform`, { data: { action: "start-background", queueId, confirmSpend: true } });
+  assert.equal(missingBudget.status(), 402, "missing budget must not authorize generation");
+  p.on("dialog", dialog => dialog.accept());
+  await p.getByTestId("motion2-go").click();
+  await p.getByText("Rendering in the background", { exact: true }).waitFor();
+  await p.close();
+  const restored = await context.newPage();
+  const restoredHydrated = restored.waitForResponse(r => r.url().includes("/api/generate/jobs") && r.status() === 200);
+  await restored.goto(`${base}/generate?queue=${queueId}`, { waitUntil: "domcontentloaded", timeout: 60000 });
+  await restoredHydrated;
+  await restored.getByRole("button", { name: "Motion 2 · Longform", exact: true }).click();
+  await restored.getByText("Rendering in the background", { exact: true }).waitFor();
+  await restored.getByRole("button", { name: "Pause rendering", exact: true }).click();
+  await restored.getByText("Rendering paused", { exact: true }).waitFor();
+  await restored.screenshot({ path: "/tmp/tolley-generate-background-desktop.png", fullPage: true });
+  await restored.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await restored.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await restored.screenshot({ path: "/tmp/tolley-generate-background-mobile.png", fullPage: true });
+  console.log("PASS: auth, origin protection, plan, spending approval, persisted background run, close/reopen, pause, mobile layout");
+} finally { await browser.close(); }

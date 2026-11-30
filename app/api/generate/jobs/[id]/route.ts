@@ -1,3 +1,5 @@
+import { activeLongformRun } from "@/lib/generate-longform-run-store";
+import { cardQueueId } from "@/lib/generate-longform-store";
 import { NextRequest, NextResponse } from "next/server";
 
 import { requireGenerateAdmin } from "@/lib/generate-auth";
@@ -50,6 +52,9 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const { id } = await ctx.params;
   const row = await prisma.generateJob.findUnique({ where: { id } });
   if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
+
+  const queueId = cardQueueId(row.cardJson);
+  if (queueId && await activeLongformRun(queueId)) return NextResponse.json({ job: serializeJob(row) });
 
   if (row.status === "running" && row.modalCallId && isFalImageRecipe(row.recipe)) {
     try {

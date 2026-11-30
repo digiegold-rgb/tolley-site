@@ -1,0 +1,11 @@
+[Unit]
+Description=Check approved longform video work every 20 seconds
+
+[Timer]
+OnBootSec=30
+OnUnitInactiveSec=20
+AccuracySec=2
+Unit=generate-longform.service
+
+[Install]
+WantedBy=timers.target

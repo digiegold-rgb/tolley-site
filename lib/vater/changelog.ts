@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.79';
+export const APP_VERSION = '1.80';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.80', date: '2026-11-30', title: 'Long videos render in the background', items: ['Plan connected clips, approve an estimated generation budget, and let the background worker continue after closing the page.', 'Pause and resume a video, review individual clips, and export a downloadable MP4 after approval.', 'Video storage accepts larger MP4 exports and preserves existing clips. Modal credits and fal generation costs are shown separately.'] },
   { version: '1.79', date: '2026-11-30', title: 'Generate clips chain and keep their sound', items: ['Cinema, Motion, and Motion 2 hand each clip’s last frame to the next clip.', 'Stitch keeps audio, including a silent track when a clip has none, and Motion crossfades follow the real clip lengths.', 'Cinema can load a private identity reference pack. The pictures stay off the public site until the server is pointed at them.'] },
   { version: '1.78', date: '2026-11-30', title: 'Evidence-first property research', items: ['The owner research desk separates seller and investor briefings, source gaps, contact candidates and financial assumptions.', 'County selection and full-address matching improve research targeting while preserving existing records.', 'Source health distinguishes saved evidence from successful link-only research steps. Outreach stays in review-only drafts.'] },
   { version: '1.77.1', date: '2026-11-30', title: 'Portal Hoppers gets serious', items: ['Super Hopper now has three hearts, narrow platforms, more guards and faster hazards across all ten worlds.', 'Dodge armored guards before striking and jump multiple boss rings to earn a short attack opening.', 'Falls cost health, defeats reset local threats, and the selected difficulty now applies when continuing a saved adventure.'] },

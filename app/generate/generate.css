@@ -1190,3 +1190,20 @@
 .gen-library-gate .gen-gallery {
   margin-top: 0;
 }
+.gen-video-heading h2 { margin: 0; font-size: 1.6rem; }
+.gen-video-heading p, .gen-video-status p { color: #c2c5d9; font-size: 1rem; line-height: 1.6; }
+.gen-video-steps { display: grid; grid-template-columns: repeat(4, 1fr); list-style: none; margin: 0; padding: 0; gap: .5rem; }
+.gen-video-steps li { padding: .8rem .4rem; border-bottom: 2px solid #34354b; text-align: center; font-size: .9rem; color: #b5b8ce; }
+.gen-video-steps li[aria-current] { color: white; border-color: #a6a0ff; background: #a6a0ff12; }
+.gen-video-status { padding: 1rem; border: 1px solid #73739766; border-radius: 1rem; background: #20203488; overflow-wrap: anywhere; }
+.gen-video-status strong { font-size: 1.1rem; }
+.gen-video-status progress { display: block; width: 100%; height: .65rem; margin: .8rem 0; accent-color: #aaa6ff; }
+.gen-video-status span { font-size: .9rem; color: #c2c5d9; }
+.gen-longform .gen-hint, .gen-longform .gen-label, .gen-longform .gen-longform-meta { font-size: .875rem; color: #b9bbcf; }
+.gen-longform .gen-longform-prompt { font-size: 1rem; }
+.gen-longform-estimate p { line-height: 1.6; }
+.gen-download { display: inline-flex; text-decoration: none; margin-top: 1rem; }
+@media (min-width: 1000px) {
+  .gen-grid.gen-grid-longform { grid-template-columns: minmax(260px, .65fr) minmax(580px, 1.65fr); }
+  .gen-grid-longform .gen-chat { align-self: start; position: sticky; top: 1rem; height: min(70vh, 720px); }
+}

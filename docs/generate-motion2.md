@@ -1,5 +1,7 @@
 # Motion 2 · Longform (~3 min) on `/generate`
 
+**November 30 background update:** new runs are persisted and continued by the Spark worker, including export. See [deployment and acceptance evidence](operations/generate-background-20261130.md). The historical browser/Vercel instructions below describe the legacy single-clip path; use **Generate in background** and **Export approved clips** for the current workflow.
+
 Motion 2 is a **separate tab** next to Motion. It is purpose-built for a continuous ~3-minute identity-locked take. It does **not** reuse or overload the Motion 1 filmstrip.
 
 **Honest limit:** fal Wan 3.0 I2V (`alibaba/wan-3.0/image-to-video`) is still a **segment** (5 / 15 / 30s; Motion 2 default **15s**). A “3 min take” is **N chained beats** + **ffmpeg last-frame extract** + **stitch**. There is no native 3-minute Wan call. 12×15s or 6×30s ≈ 180s.

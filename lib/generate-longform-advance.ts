@@ -1,3 +1,4 @@
+import { hasManagedLongformRun } from "./generate-longform-run-store";
 /**
  * Motion 2 beat advance: ffmpeg last frame of the finished MP4 → persist PNG
  * → next beat source_image_url.
@@ -153,6 +154,7 @@ export async function reconcileLongformParent(loaded: {
   row: { id: string; status: string; createdBy: string; startedAt: Date | null };
   queue: LongformQueue;
 }): Promise<{ queue: LongformQueue; row: { id: string; status: string } }> {
+  if (await hasManagedLongformRun(loaded.row.id)) return loaded;
   const ids = loaded.queue.beats.map((b) => b.job_id).filter(Boolean);
   const byId = ids.length
     ? await prisma.generateJob.findMany({ where: { id: { in: ids } } })

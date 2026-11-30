@@ -1,5 +1,7 @@
 "use client";
 
+import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
+
 import {
   canStitchLongform,
   estimateLongform,
@@ -27,6 +29,9 @@ function stillLooksUsable(url: string): boolean {
 
 export function LongformPanel({
   queue,
+  run,
+  workerOnline,
+  onPause,
   estimate,
   busy,
   selectedId,
@@ -48,8 +53,6 @@ export function LongformPanel({
   onGenerate,
   onGo,
   onRunRemaining,
-  autoAdvance,
-  onAutoAdvance,
   canGo,
   notice,
   stage,
@@ -61,6 +64,9 @@ export function LongformPanel({
   onStitch,
 }: {
   queue: LongformQueue;
+  run: LongformRunView | null;
+  workerOnline: boolean;
+  onPause: () => void;
   estimate?: LongformEstimate | null;
   busy: boolean;
   selectedId?: string | null;
@@ -82,8 +88,6 @@ export function LongformPanel({
   onGenerate: (id: string) => void;
   onGo: () => void;
   onRunRemaining: () => void;
-  autoAdvance: boolean;
-  onAutoAdvance: (on: boolean) => void;
   canGo: boolean;
   notice?: string | null;
   stage?: string | null;
@@ -118,15 +122,25 @@ export function LongformPanel({
 
   return (
     <div className="gen-longform" data-testid="motion2-longform">
-      <p className="gen-hint">
-        <strong>Motion 2 · Longform</strong> — a continuous ~3-minute take from a keep still +
-        scene plan. Wan 3.0 segments are <strong>5 / 15 / 30s</strong> (default 15s →{" "}
-        {liveEstimate.beat_count}×{liveEstimate.beat_seconds}s ≈ {liveEstimate.planned_seconds}s).
-        After each beat, ffmpeg extracts the last frame and that PNG becomes the next beat’s first
-        frame. Review / regenerate bad beats, then stitch. This is <em>not</em> one native 3-min Wan
-        call, and it is not the Motion 1 filmstrip. Go / Run remaining walks every remaining draft
-        (last-frame chain) — not Beat 1 only. This is not the estate-lady Cinema path.
-      </p>
+      <div className="gen-video-heading">
+        <h2>Build a longer video</h2>
+        <p>Plan your scenes, generate connected clips, then review and export one video.</p>
+      </div>
+      <ol className="gen-video-steps" aria-label="Video workflow">
+        {["Plan", "Generate", "Review", "Export"].map((label, i) => <li key={label}
+          aria-current={(queue.stitch_job_id ? i === 3 : isRunActive(run?.status) ? i === 1 : progress.ready + progress.approved > 0 ? i === 2 : i === 0) ? "step" : undefined}>{label}</li>)}
+      </ol>
+      <div className="gen-video-status" role="status">
+        <strong>{isRunActive(run?.status) ? (run?.mode === "export" ? "Exporting your video" : "Rendering in the background") : run?.status === "paused" ? "Rendering paused" : run?.status === "review" ? "Your clips are ready to review" : run?.status === "failed" ? "This run needs attention" : queue.stitch_job_id ? "Video ready" : "Ready to plan"}</strong>
+        <p>{isRunActive(run?.status) ? "You can close this page. Return here to review the results." : "Each clip starts from the previous clip’s last frame. Check every join before exporting."}</p>
+        {queue.beats.length > 0 && <><progress max={queue.beats.length} value={queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} />
+          <span>{queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} of {queue.beats.length} clips ready · {progress.approved} approved</span></>}
+        <p>{workerOnline ? "Background worker connected" : "Background worker unavailable or sign-in required"}</p>
+        {run && <p>Estimated generation reserved this run: ${run.reservedUsd.toFixed(2)} / ${run.budgetUsd.toFixed(2)}. This is not an invoice.</p>}
+        {run?.error && <p className="gen-err">{run.error}</p>}
+        {isRunActive(run?.status) && <button type="button" className="gen-seed-random" onClick={onPause}>Pause rendering</button>}
+        {run?.status === "paused" && <><p>A submitted clip may finish at the provider. Resume to collect it and continue.</p><button type="button" className="gen-go" onClick={onRunRemaining}>Resume rendering</button></>}
+      </div>
       <button
         type="button"
         className="gen-seed-random"
@@ -138,7 +152,7 @@ export function LongformPanel({
       </button>
 
       <label className="gen-field gen-field-wide">
-        Keep still (gallery still, HTTPS URL, or upload)
+        Starting image
         <input
           value={queue.source_image_url}
           disabled={busy}
@@ -162,7 +176,7 @@ export function LongformPanel({
       {stillLooksUsable(queue.source_image_url) && (
         <div className="gen-still-preview">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={queue.source_image_url} alt="Keep still" />
+          <img src={queue.source_image_url} alt="Starting image" />
         </div>
       )}
 
@@ -189,7 +203,7 @@ export function LongformPanel({
           </span>
         </label>
         <label className="gen-field gen-field-wide">
-          Optional end still / FLF2V (applied to every beat if set)
+          Optional end image (used for each clip)
           <input
             value={queue.end_image_url}
             disabled={busy}
@@ -200,10 +214,9 @@ export function LongformPanel({
       </div>
 
       <div>
-        <p className="gen-label gen-label-live">Scene plan (one motion prompt per line)</p>
+        <p className="gen-label gen-label-live">Scene plan (one scene per line)</p>
         <p className="gen-hint">
-          Empty = duplicate Beat 1 / default identity-lock prompt across all beats. Extra lines
-          raise beat count above the duration floor.
+          Describe what happens in each clip. More lines can make the video longer than your target.
         </p>
         <textarea
           data-testid="motion2-script"
@@ -218,9 +231,9 @@ export function LongformPanel({
 
       <div className="gen-longform-estimate" data-testid="motion2-estimate">
         <p>
-          <strong>Dry-run estimate:</strong> {liveEstimate.fal_calls} fal Wan 3.0 I2V calls ·{" "}
-          {liveEstimate.planned_seconds}s planned. {liveEstimate.note}
+          <strong>Generation estimate:</strong> {liveEstimate.beat_count} clips · {liveEstimate.planned_seconds}s total · ${liveEstimate.usd_720p.toFixed(2)} at 720p / ${liveEstimate.usd_1080p.toFixed(2)} at 1080p.
         </p>
+        <p>Video generation uses fal. Modal’s monthly credits apply to Modal jobs, including your scheduled market-video narration, and do not cover these clips. Regenerating clips costs extra.</p>
       </div>
 
       <div className="gen-row">
@@ -242,27 +255,8 @@ export function LongformPanel({
           />
           Ripple continuity on regenerate
         </label>
-        <label className="gen-check">
-          <input
-            type="checkbox"
-            checked={autoAdvance}
-            disabled={busy}
-            data-testid="motion2-auto-advance"
-            onChange={(e) => onAutoAdvance(e.target.checked)}
-          />
-          Auto-advance
-        </label>
         <button type="button" className="gen-seed-random" disabled={primaryBusy} onClick={onPlan}>
-          Plan {liveEstimate.beat_count} beats
-        </button>
-        <button
-          type="button"
-          className="gen-seed-random"
-          data-testid="motion2-run-remaining"
-          disabled={generateLocked || primaryBusy || (!canGo && !inFlight.length)}
-          onClick={onRunRemaining}
-        >
-          Run remaining
+          Plan {liveEstimate.beat_count} clips
         </button>
         <button
           type="button"
@@ -272,16 +266,15 @@ export function LongformPanel({
           onClick={onGo}
           style={{ marginLeft: "auto" }}
         >
-          {primaryBusy ? "Working…" : failedHold.length ? "Failed" : dryRun ? "Dry run" : "Go"}
+          {primaryBusy ? "Working…" : dryRun ? "Preview plan" : "Generate in background"}
         </button>
       </div>
       <p className="gen-hint">
-        Go = run remaining (sequential last-frame chain). Confirm when remaining spend is over ~$5
-        @720p Wan ($0.10/s).
+        Approve the estimated cost once before starting. Failed or uncertain submissions stop for review rather than automatically charging for retries.
       </p>
       {!queue.beats.length ? (
         <p className="gen-hint" data-testid="motion2-plan-first">
-          Plan beats first. Go stays off until there is a draft beat to generate.
+          Plan your clips first, then start background rendering.
         </p>
       ) : failedHold.length ? (
         <p className="gen-hint">
@@ -316,7 +309,7 @@ export function LongformPanel({
       {queue.beats.length > 0 && (
         <div className="gen-longform-review">
           <div className="gen-longform-head">
-            <p className="gen-label">Review beats</p>
+            <p className="gen-label">Review clips</p>
             <p className="gen-hint">
               {progress.ready}/{progress.total} ready · {progress.approved} approved
               {progress.generating ? " · generating" : ""}
@@ -333,7 +326,7 @@ export function LongformPanel({
                   className="gen-longform-select"
                   onClick={() => onSelect(beat.id)}
                 >
-                  <span className="gen-longform-num">Beat {i + 1}</span>
+                  <span className="gen-longform-num">Clip {i + 1}</span>
                   <span className={`gen-beat-status gen-beat-status-${beat.status}`}>
                     {failedHoldIds.has(beat.id) ? "failed" : beat.status}
                   </span>
@@ -396,7 +389,7 @@ export function LongformPanel({
                           ? `Generating… ${beat.job_id}`
                           : "Generating…"
                         : beat.status === "draft"
-                          ? "Generate this beat"
+                          ? "Generate this clip"
                           : "Regenerate"}
                     </button>
                   )}
@@ -448,19 +441,20 @@ export function LongformPanel({
       <div className="gen-longform-stitch">
         {stitchOk.ok ? (
           <button type="button" className="gen-go" disabled={busy} onClick={onStitch}>
-            Stitch approved beats
+            Export approved clips
           </button>
         ) : (
           <p className="gen-hint">
             Stitch waits until every beat is approved.
             {longformStitchBlockers(queue)[0] ? ` ${longformStitchBlockers(queue)[0]}.` : ""}
-            {" "}Concat is ffmpeg concat-demuxer (stream copy) on Vercel Node — not Spark.
+
           </p>
         )}
         {queue.stitch_error ? <p className="gen-err">{queue.stitch_error}</p> : null}
         {queue.stitch_job_id ? (
           <div className="gen-beats-stitch-result">
             <GatedClip src={mediaSrc(queue.stitch_job_id, 0)} />
+            <a className="gen-go gen-download" href={`${mediaSrc(queue.stitch_job_id, 0)}&download=1`} download="tolley-video.mp4">Download MP4</a>
           </div>
         ) : null}
       </div>

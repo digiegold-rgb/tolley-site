@@ -5,10 +5,11 @@ import { inferMediaContentType, readableToBuffer, serveMediaBytes } from "@/lib/
 import { parseJobImageIndex } from "@/lib/generate-output";
 import { fetchStoredJobImage } from "@/lib/generate-output-persist";
 import { prisma } from "@/lib/prisma";
+import { streamSparkOutput } from "@/lib/generate-video-stream";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 120;
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -38,6 +39,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   if (!stored) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   try {
+    const streamed = await streamSparkOutput(id, stored, req.headers.get("range"), req.nextUrl.searchParams.get("download") === "1");
+    if (streamed) return streamed;
     const image = await fetchStoredJobImage(id, stored);
     const buf = await readableToBuffer(image.body);
     const contentType = inferMediaContentType({
@@ -52,7 +55,7 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     });
     return new NextResponse(new Uint8Array(served.body), {
       status: served.status,
-      headers: served.headers,
+      headers: { ...served.headers, ...(req.nextUrl.searchParams.get("download") === "1" ? { "Content-Disposition": `attachment; filename="tolley-${id.replace(/[^a-zA-Z0-9_-]/g, "")}.mp4"` } : {}) },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
