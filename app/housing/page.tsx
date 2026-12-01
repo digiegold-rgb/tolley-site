@@ -1,15 +1,15 @@
 import { PublicOfferDetails } from "@/components/shared/public-offer-details";
 import type { Metadata } from "next";
 import { AskJaredForm } from "@/components/housing/ask-jared-form";
-import { MoreFromTolley } from "@/components/shared/more-from-tolley";
+import { HM_AGENT_NAME, HM_BROKERAGE, HM_COMPANY, HM_CONTACT_EMAIL, HM_CONTACT_PHONE } from "@/lib/homes";
 
 export const revalidate = 300;
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://www.tolley.io/housing" },
-  title: "KC Housing Daily — Kansas City Market Pulse | Tolley.io",
+  title: "Your KC Homes | Jared Tolley | United Real Estate Kansas City",
   description:
-    "Fresh daily Kansas City housing-market update: mortgage rates, KC metro prices, Independence hyperlocal stats, and a straight answer about your home from a local agent.",
+    "Connect with Jared Tolley of Your KC Homes LLC at United Real Estate Kansas City. Brokerage information, Kansas City housing updates, and home-buying and selling guidance. IDX preview pending approval.",
 };
 
 type StatCard = { label: string; value: string; delta: string };
@@ -28,7 +28,8 @@ type Pulse = {
 async function getPulse(): Promise<{ pulse: Pulse | null; statcardUrl: string | null }> {
   try {
     const base = process.env.NEXT_PUBLIC_SITE_URL || "https://tolley.io";
-    const res = await fetch(`${base}/api/housing/pulse`, { next: { revalidate: 300 } });
+    const res = await fetch(`${base}/api/housing/pulse`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return { pulse: null, statcardUrl: null };
     const data = await res.json();
     return data?.ready
       ? { pulse: data.pulse as Pulse, statcardUrl: data.statcardUrl ?? null }
@@ -65,20 +66,47 @@ async function HousingPage() {
     : null;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
+    <main className="mx-auto max-w-4xl px-4 py-6 sm:py-10">
+      <header style={{ backgroundColor: "#ffffff", color: "#082249" }} className="rounded-2xl border border-slate-200 p-6 shadow-sm sm:p-8">
+        <a href="https://www.unitedrealestatekansascity.com/" className="inline-block max-w-full" aria-label={HM_BROKERAGE}>
+          {/* Official brokerage artwork, hosted locally for reliable review. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/homes/united-real-estate-kansas-city.png" alt={`${HM_BROKERAGE} logo`} width={2166} height={944} className="h-auto w-80 max-w-full" />
+        </a>
+        <h1 className="mt-5 text-2xl font-bold sm:text-3xl">{HM_BROKERAGE}</h1>
+        <p className="mt-2 text-sm">Marta Grace · Broker/Owner</p>
+        <p className="mt-1 text-sm">Brokerage office: <a className="underline underline-offset-4" href="tel:+18166294494">816-629-4494</a></p>
+        <div className="mt-6 border-t border-slate-200 pt-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
+          <div>
+            <h2 className="text-xl font-semibold">{HM_AGENT_NAME} · Real Estate Agent</h2>
+            <p className="mt-1 text-base">{HM_COMPANY}</p>
+            <p className="mt-2 text-sm">Buying, selling, and investing across the Kansas City metro.</p>
+          </div>
+          <div className="mt-4 flex shrink-0 flex-col gap-2 text-sm sm:mt-0">
+            <a href={`tel:+1${HM_CONTACT_PHONE.replace(/\D/g, "")}`} className="font-semibold underline underline-offset-4">Call {HM_CONTACT_PHONE}</a>
+            <a href={`mailto:${HM_CONTACT_EMAIL}`} className="break-all underline underline-offset-4">{HM_CONTACT_EMAIL}</a>
+            <a href="#ask" className="mt-1 rounded-lg bg-[#082249] px-4 py-3 text-center font-semibold text-white">Ask Jared about a home</a>
+          </div>
+        </div>
+      </header>
+
+      <section aria-labelledby="idx-preview-title" className="my-8 rounded-xl border border-sky-200 bg-sky-50 p-5 text-slate-900">
+        <h2 id="idx-preview-title" className="text-base font-semibold">Home search preview · IDX approval pending</h2>
+        <p className="mt-2 text-sm leading-relaxed">This is the staging homepage for our planned property search. No MLS listings are displayed here. Listing search will be available only after Heartland MLS approval and license activation. For help buying or selling now, contact Jared above.</p>
+      </section>
+
       {/* Masthead */}
-      <header className="text-center">
+      <section aria-labelledby="market-update-title" className="mt-12 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">
           KC Housing Daily
         </p>
-        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
-          {pulse ? pulse.brief.headline : "The Kansas City market, explained daily."}
-        </h1>
+        <h2 id="market-update-title" className="mt-2 text-2xl font-bold sm:text-3xl">
+          {pulse ? pulse.brief.headline : "Kansas City housing updates"}
+        </h2>
         <p className="mt-3 text-sm opacity-70">
-          {dateLabel ?? "First market pulse drops tomorrow morning."} · Jared Tolley · Your KC
-          Homes · Independence, MO
+          {dateLabel ?? "Local guidance for your next move"} · {HM_AGENT_NAME} · {HM_COMPANY}
         </p>
-      </header>
+      </section>
 
       {/* Stat card */}
       {statcardUrl ? (
@@ -144,9 +172,8 @@ async function HousingPage() {
         </section>
       ) : (
         <section className="mt-10 rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-sm opacity-70 dark:border-zinc-700">
-          Every weekday morning this page updates with fresh mortgage rates, KC metro prices,
-          and hyperlocal Independence numbers — plus a 60-second video brief. Check back
-          tomorrow, or ask Jared a question right now below.
+          A market update is not available right now. Ask Jared about your home, neighborhood,
+          or buying plans using the form below.
         </section>
       )}
 
@@ -170,16 +197,16 @@ async function HousingPage() {
         </div>
       </section>
 
-      <div className="mt-14">
-        <MoreFromTolley currentSubsite="housing" />
-      </div>
-
-      <p className="mt-10 text-center text-xs opacity-50">
-        This daily engine is a tolley.io build — want one for your business?{" "}
-        <a href="/pricing" className="underline underline-offset-2">
-          See plans
-        </a>
-      </p>
+      <footer className="mt-12 border-t border-slate-300 pt-6 text-sm leading-relaxed">
+        <p className="font-semibold">{HM_BROKERAGE}</p>
+        <p>Marta Grace · Broker/Owner · Office: <a href="tel:+18166294494" className="underline">816-629-4494</a></p>
+        <p className="mt-2">{HM_AGENT_NAME} · {HM_COMPANY} · <a href={`tel:+1${HM_CONTACT_PHONE.replace(/\D/g, "")}`} className="underline">{HM_CONTACT_PHONE}</a></p>
+        <p className="mt-3">Equal Housing Opportunity</p>
+        <nav aria-label="Housing legal" className="mt-3 flex gap-5">
+          <a href="/privacy" className="underline">Privacy</a>
+          <a href="/terms" className="underline">Terms</a>
+        </nav>
+      </footer>
     </main>
   );
 }
