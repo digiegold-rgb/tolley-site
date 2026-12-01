@@ -14,17 +14,19 @@ export default function TolleyPublicFrame({
   if (pathname === "/start" || pathname === "/sales") return children;
   const theme = tolleyThemeForPath(pathname);
   if (!theme) return children;
+  // The IDX review homepage supplies prominent brokerage branding and contacts.
+  const housingHomepage = pathname === "/housing";
   return (
     <div
       className={`tolley-site${pathname === "/" || pathname === "/about" ? " tolley-flagship" : ""}`}
       data-tolley-kind={theme.kind}
       data-tolley-service={theme.service}
     >
-      <TolleyHeader />
+      {!housingHomepage && <TolleyHeader />}
       <div id="tolley-content" tabIndex={-1} className="tolley-content">
         {children}
       </div>
-      <TolleyFooter />
+      {!housingHomepage && <TolleyFooter />}
     </div>
   );
 }

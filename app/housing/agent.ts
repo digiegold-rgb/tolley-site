@@ -1,10 +1,11 @@
 import type { SubsiteManifest } from "@/lib/agent-manifest";
+import { HM_AGENT_NAME, HM_BROKERAGE, HM_COMPANY } from "@/lib/homes";
 
 export const manifest: SubsiteManifest = {
   name: "housing",
-  title: "KC Housing Daily",
+  title: "Your KC Homes — Housing & Market Updates",
   purpose:
-    "Daily Kansas City housing-market pulse — national rates + hyperlocal Independence/KC data, AI video brief, and a direct line to a local agent for home questions.",
+    `${HM_AGENT_NAME} of ${HM_COMPANY} at ${HM_BROKERAGE}: Kansas City housing updates and help buying, selling, or investing. Property-search staging homepage; IDX approval is pending and no MLS listings are displayed.`,
   url: "/housing",
   schemaType: "Service",
   jsonEndpoints: ["/api/housing/pulse"],

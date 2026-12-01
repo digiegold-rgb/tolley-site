@@ -114,7 +114,7 @@ export function AskJaredForm() {
               key={opt.value}
               className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm transition ${
                 intent === opt.value
-                  ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40"
+                  ? "border-blue-600 bg-blue-50 text-[#082249] dark:bg-blue-950/40 dark:text-white"
                   : "border-zinc-300 dark:border-zinc-700"
               }`}
             >
