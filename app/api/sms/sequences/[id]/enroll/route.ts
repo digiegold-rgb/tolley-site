@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 
+import { isProtectedPhone } from "@/lib/foreclosure/send-guard";
+
 export const runtime = "nodejs";
 
 /**
@@ -51,6 +53,10 @@ export async function POST(
   }
 
   const phone = phoneNumber.startsWith("+") ? phoneNumber : `+1${phoneNumber.replace(/\D/g, "")}`;
+
+  if (await isProtectedPhone(phone, leadId)) {
+    return NextResponse.json({ error: "Owner outreach requires individual message approval in Foreclosure to close" }, { status: 403 });
+  }
 
   // Check if already enrolled in this sequence
   const existing = await prisma.smsEnrollment.findFirst({

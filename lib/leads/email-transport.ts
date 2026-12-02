@@ -7,6 +7,7 @@
  */
 
 import nodemailer from "nodemailer";
+import { isProtectedEmail } from "@/lib/foreclosure/send-guard";
 
 const emailHost = process.env.EMAIL_SERVER_HOST || "localhost";
 const emailPort = Number(process.env.EMAIL_SERVER_PORT || 587);
@@ -39,6 +40,7 @@ export interface PlainEmail {
 
 /** One plain-text personal email from the Jared/leads identity. No HTML. */
 export async function sendPlainEmail(opts: PlainEmail): Promise<void> {
+  if (await isProtectedEmail(opts.to)) throw new Error("Owner outreach requires approval and recorded delivery in the foreclosure workspace");
   await getLeadsTransporter().sendMail({
     from: leadsEmailFrom,
     to: opts.to,

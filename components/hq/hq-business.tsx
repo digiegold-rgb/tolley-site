@@ -28,6 +28,7 @@ export function HqBusiness() {
   return <div className="panel" style={{ display: "grid", gap: 16 }}>
     <div><h2>Customers, collections, and delivery</h2><p>Source-specific totals. Past-due monthly billing is not an outstanding invoice balance.</p>
       <button className="btn" disabled={loading} onClick={refresh}>{loading ? "Loading…" : "Refresh"}</button></div>
+    <section><h3>Foreclosure to close</h3><p>Source notices, verify contacts, approve outreach and track transactions.</p><a href="/hq/foreclosure">Open foreclosure workspace</a></section>
     {error && <p role="alert">{error}</p>}
     {data && <>
       {data.stripeError && <p role="alert">{data.stripeError}</p>}

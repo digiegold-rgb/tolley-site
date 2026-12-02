@@ -47,8 +47,11 @@ export const skipTracePlugin: DossierPlugin = {
       };
     }
 
-    const hasBatchSkip = !!process.env.SKIP_TRACE_API_KEY;
-    const hasPropStream = !!process.env.PROPSTREAM_API_KEY;
+    // Background dossier work has no per-request owner spend approval.
+    // Configuring vendor keys must not silently activate paid lookup calls.
+    const hasBatchSkip = false;
+    const hasPropStream = false;
+    warnings.push("Paid skip tracing requires an approved request in Foreclosure to close; manual search links only here.");
 
     for (const owner of knownOwners) {
       // Skip entity names

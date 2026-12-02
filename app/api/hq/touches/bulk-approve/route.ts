@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
   const offer = (body.offer || "site").trim();
   const count = Math.min(Math.max(Number(body.count) || 10, 1), 25);
   const dryRun = Boolean(body.dryRun);
+  if (offer === "listing") return NextResponse.json({ error: "Owner outreach requires individual pipeline approval" }, { status: 409 });
 
   // Sender killed 8/11 — bail before ranking so nobody sees an empty "sent: []"
   // and reads it as "there was nothing to send". dryRun still works: it only

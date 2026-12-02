@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { isProtectedPhone } from "@/lib/foreclosure/send-guard";
 import { dialTwiml } from "@/lib/wd/click-to-call";
 import { authorizedBridgeTicket, twimlResponse } from "@/lib/wd/voice-request";
 
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   const gate = await authorizedBridgeTicket(request);
   if (!gate.ok) return gate.response;
+  if (await isProtectedPhone(gate.ticket.to)) return twimlResponse("<Response><Hangup/></Response>");
   return twimlResponse(dialTwiml(gate.ticket.to));
 }
 
