@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { classifySmsKeyword } from "@/lib/sms-optout";
 import { contactability, hash, PipelineError } from "./policy";
 import { validDate, validateExtraction, type NoticeFields } from "./parser";
 import { assertTouchAllowed, createDraft, event, json, transaction } from "./store";
@@ -80,7 +81,7 @@ export async function executePlugin(point:Point,input:unknown) {
    } else if("inbound_id" in c) {
      const msg=await tx.smsMessage.findUnique({where:{id:c.inbound_id},include:{conversation:true}});
      if(!msg || msg.direction!=="inbound" || !await tx.phoneContactability.findFirst({where:{pipelineId:p.id,e164:msg.conversation.phoneNumber}})) throw new PipelineError("Inbound message is not linked to this opportunity",400);
-     const stop=/^\s*(stop|stopall|unsubscribe|cancel|end|quit)\s*[.!]?\s*$/i.test(msg.body) || c.response.classification === "stop" || c.response.stop_detected;
+     const stop=classifySmsKeyword(msg.body) === "stop" || c.response.classification === "stop" || c.response.stop_detected;
      if(stop) {
        const phone=msg.conversation.phoneNumber;
        await tx.smsOptOut.upsert({where:{phone},create:{phone,optedOut:true,source:"pipeline_triage",keyword:"STOP"},update:{optedOut:true,optedOutAt:new Date(),source:"pipeline_triage"}});

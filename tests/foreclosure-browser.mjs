@@ -17,6 +17,7 @@ try {
  browser=await chromium.launch({headless:true});
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
  await context.addCookies(session.cookie.split('; ').map(pair=>{const index=pair.indexOf('=');return {name:pair.slice(0,index),value:pair.slice(index+1),url:base};}));
+ await context.route('**/*',route=>{const u=new URL(route.request().url());return u.hostname==='localhost'||u.hostname==='127.0.0.1'?route.continue():route.abort();});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/hq/foreclosure');await page.getByRole('heading',{name:'Foreclosure to close',exact:true}).waitFor();
  await page.getByText('Paste published notice',{exact:true}).click();

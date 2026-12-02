@@ -33,6 +33,8 @@ export async function assertTouchAllowed(tx: Tx, p: LeadPipeline, t: {channel:st
     const legacy = await tx.smsConversation.findFirst({ where: { phoneNumber: phone, status: "opted_out" }, select: { id:true } });
     // Any suppression on a linked record blocks this recipient across opportunities.
     const blocked = await tx.phoneContactability.findFirst({ where: { e164: phone, pipeline: { stage: "do_not_contact" } }, select:{id:true} });
+    const adverse=await tx.phoneContactability.findFirst({where:{e164:phone,OR:[{federalDnc:true},{stateDnc:true},{litigator:true}]},select:{id:true}});
+    if(adverse)throw new PipelineError("A registry flag on this number must be reconciled across its records");
     const reason = contactability(scrub, t.channel, Boolean(optout?.optedOut || legacy || blocked), now);
     if (reason) throw new PipelineError(reason);
   }

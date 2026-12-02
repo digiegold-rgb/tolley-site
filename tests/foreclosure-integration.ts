@@ -43,7 +43,11 @@ try {
  await run(scrub);await run({action:"consent",pipelineId:id,phone,sms:true,call:false,proof:"fixture permission",at:now});
  for(const key of ["federalDnc","stateDnc","litigator"]){await run({...scrub,[key]:true});await assert.rejects(()=>run({action:"approve_touch",pipelineId:id,touchId:draft.id}),/registry/);checks++;}
  await run({...scrub,registryAsOf:new Date(Date.now()-32*86400000).toISOString()});await assert.rejects(()=>run({action:"approve_touch",pipelineId:id,touchId:draft.id}),/registry date/);checks++;
- await run(scrub);await run({action:"approve_touch",pipelineId:id,touchId:draft.id});
+ await run(scrub);
+ const conflicting=await prisma.phoneContactability.create({data:{pipelineId:linked.pipelineId,e164:phone,federalDnc:true}});
+ await assert.rejects(()=>run({action:"approve_touch",pipelineId:id,touchId:draft.id}),/registry flag/);checks++;
+ await prisma.phoneContactability.update({where:{id:conflicting.id},data:{federalDnc:false}});
+ await run({action:"approve_touch",pipelineId:id,touchId:draft.id});
  await run({action:"edit_touch",pipelineId:id,touchId:draft.id,recipient:phone,subject:null,body:"Changed exact message"});
  check((await prisma.pipelineTouch.findUniqueOrThrow({where:{id:draft.id}})).status==="draft","editing clears approval");
  await run({action:"approve_touch",pipelineId:id,touchId:draft.id});
@@ -84,12 +88,16 @@ try {
  await run({action:"close",pipelineId:id,outcome:"closed_won"});
  const final=await prisma.leadPipeline.findUniqueOrThrow({where:{id},include:{deal:true,sources:true,events:true}});
  check(final.stage==="closed_won" && final.deal?.actualRevenue===1000,"closed deal records collected revenue");check(final.sources[0].refId===first.noticeId && final.events.length>15,"source-to-close trail retained");
+ const legacy=await prisma.lead.create({data:{ownerPhone:"(816) 555-0103"}});
+ await prisma.distressSignal.create({data:{kind:"foreclosure",source:"fixture",title:"Historical fixture",leadId:legacy.id}});
+ check(await isProtectedPhone("+18165550103"),"historical signal link protects phone without a source label");
+ check(!await isProtectedPhone("+442079460000"),"unrelated international number keeps existing transport behavior");
  const stopPhone="+18165550102";
  await prisma.smsOptOut.upsert({where:{phone:stopPhone},create:{phone:stopPhone,optedOut:false},update:{optedOut:false}});
  const stopLead=await prisma.growthLead.create({data:{name:"Stop fixture",offer:"listing",phone:stopPhone}});
  const imported=await run({action:"import_growth",growthLeadId:stopLead.id});
  const conversation=await prisma.smsConversation.create({data:{phoneNumber:stopPhone}});
- const inbound=await prisma.smsMessage.create({data:{conversationId:conversation.id,direction:"inbound",body:"STOP",status:"received",mediaUrls:[]}});
+ const inbound=await prisma.smsMessage.create({data:{conversationId:conversation.id,direction:"inbound",body:"STOP please",status:"received",mediaUrls:[]}});
  const triage=await executePlugin("D",{pipeline_id:imported.pipelineId,inbound_id:inbound.id,response:{contract:"reply-triage.v1",idempotency_key:randomUUID(),classification:"interested",stop_detected:false,suggested_reply_draft:"Do not send this",suggested_next_stage:"appointment_set"}}) as any;
  check(triage.stop_detected===true && (await prisma.smsOptOut.findUniqueOrThrow({where:{phone:stopPhone}})).optedOut,"literal STOP overrides agent classification");
  console.log(JSON.stringify({ok:true,checks,pipelineId:id,mockSmsSends:sends,realOutreach:0}));

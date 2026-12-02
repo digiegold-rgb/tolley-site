@@ -348,4 +348,3 @@ ALTER TABLE "public"."PipelineSource" ADD CONSTRAINT "PipelineSource_pipelineId_
 
 -- AddForeignKey
 ALTER TABLE "public"."PipelineEmailPermission" ADD CONSTRAINT "PipelineEmailPermission_pipelineId_fkey" FOREIGN KEY ("pipelineId") REFERENCES "public"."LeadPipeline"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
