@@ -62,8 +62,7 @@ export default function RootLayout({
         <StructuredData data={websiteSchema} id="ld-website" />
       </head>
       <body className={`${sora.variable} ${jetBrainsMono.variable} antialiased`}>
-        <AuthSessionProvider>
-          <TolleyPublicFrame>{children}</TolleyPublicFrame>
+        <AuthSessionProvider extras={<>
           <CompanyContactFooter />
           <MainSiteTracker />
           <AgentDiscovery />
@@ -73,6 +72,8 @@ export default function RootLayout({
           <MetaPixel />
           <XPixel />
           <SpeedInsights />
+        </>}>
+          <TolleyPublicFrame>{children}</TolleyPublicFrame>
         </AuthSessionProvider>
       </body>
     </html>

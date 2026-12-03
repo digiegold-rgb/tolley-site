@@ -1,0 +1,98 @@
+.housing-street-map {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--tolley-line);
+  border-radius: 1rem;
+  background: var(--tolley-surface);
+  color: var(--tolley-text);
+}
+
+.housing-street-heading, .housing-street-content, .housing-street-selected { padding: .9rem 1rem; }
+.housing-street-heading h3 { font-size: 1.05rem; font-weight: 700; }
+.housing-street-heading p, .housing-street-selected p, .housing-street-content { font-size: .85rem; color: var(--tolley-muted); }
+.housing-street-heading p, .housing-street-selected p { margin-top: .3rem; }
+
+.housing-street-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-block: 1px solid var(--tolley-line);
+}
+.housing-street-viewport {
+  height: clamp(18rem, 38vw, 26rem);
+  width: 100%;
+  background: var(--tolley-bg);
+}
+.housing-street-message {
+  position: absolute;
+  inset: .75rem .75rem auto auto;
+  z-index: 700;
+  max-width: calc(100% - 4.75rem);
+  border: 1px solid var(--tolley-line);
+  border-radius: .55rem;
+  padding: .5rem .7rem;
+  font-size: .82rem;
+  background: var(--tolley-surface);
+  color: var(--tolley-muted);
+  pointer-events: none;
+}
+
+.housing-street-pin > span {
+  display: block;
+  width: 100%;
+  position: relative;
+  text-align: center;
+  padding: .3rem .6rem;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px #10284165;
+  background: #102841;
+  color: #fff;
+  font: 700 .82rem/1.25 system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+.housing-street-pin > span::after {
+  content: "";
+  position: absolute;
+  inset: 100% auto auto calc(50% - 4px);
+  border: 4px solid transparent;
+  border-top-color: #102841;
+}
+.housing-street-pin:focus-visible > span, .housing-street-pin:hover > span {
+  outline: 3px solid #00695d;
+  outline-offset: 2px;
+  background: #00695d;
+  color: #fff;
+}
+
+.housing-street-map .leaflet-control-attribution { background: #fffc; color: #102841; }
+.housing-street-map .leaflet-control-attribution a { color: #004d44; }
+.housing-street-map .leaflet-bar a { color: #102841; }
+
+.housing-street-selected {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .65rem;
+  background: var(--tolley-raised);
+  border-bottom: 1px solid var(--tolley-line);
+}
+.housing-street-selected div > a { font-weight: 700; }
+.housing-street-content a, .housing-street-list button, .housing-street-selected div > a {
+  color: var(--tolley-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.housing-street-list summary { cursor: pointer; font-weight: 650; color: var(--tolley-text); }
+.housing-street-list ul { margin: .6rem 0 .3rem; padding: 0; list-style: none; max-height: 15rem; overflow: auto; }
+.housing-street-list li { padding: .55rem 0; border-bottom: 1px solid var(--tolley-line); }
+.housing-street-list small { display: block; margin-top: .2rem; }
+.housing-street-list button { margin-top: .3rem; text-align: left; }
+.housing-street-links { display: flex; flex-wrap: wrap; gap: .45rem 1rem; margin-top: .55rem; }
+
+.housing-street-frame { display: block; width: 100%; border: 0; }
+.housing-street-frame-links { display: flex; flex-wrap: wrap; gap: .55rem 1rem; border-top: 1px solid var(--tolley-line); }
+.property-portal.housing-street-document { min-height: 0; }
+.housing-street-document > .housing-street-map { border: 0; border-radius: 0; }

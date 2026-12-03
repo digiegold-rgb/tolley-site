@@ -1,7 +1,10 @@
 import { PublicOfferDetails } from "@/components/shared/public-offer-details";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
+import { SeasonalAccent } from "@/components/housing/seasonal-accent";
+import { MortgageBenchmark } from "@/components/housing/mortgage-benchmark";
+import { loadMortgagePulse } from "@/lib/housing-mortgage-store";
 import { resolveHousingArea } from "@/lib/housing-area-server";
 import { areaSearchLink } from "@/lib/housing-area";
 import { HousingAreaPicker } from "@/components/housing/area-picker";
@@ -20,7 +23,7 @@ export const metadata: Metadata = {
     "Connect with Jared Tolley of Your KC Homes LLC at United Real Estate Kansas City. Brokerage information, Kansas City housing updates, and home-buying and selling guidance. Property facts and assistant connections.",
 };
 
-async function getPulse(): Promise<unknown> {
+const getPulse = cache(async (): Promise<unknown> => {
   try {
     const base = process.env.NEXT_PUBLIC_SITE_URL || "https://tolley.io";
     const res = await fetch(`${base}/api/housing/pulse`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(5000) });
@@ -30,6 +33,10 @@ async function getPulse(): Promise<unknown> {
   } catch {
     return null;
   }
+});
+
+async function BuyerRate() {
+  return <MortgageBenchmark pulse={await loadMortgagePulse(getPulse())}/>;
 }
 
 function AreaBriefs() {
@@ -67,7 +74,7 @@ function AreaBriefs() {
 
 async function OlderMarketDetail() {
   const pulse = await getPulse();
-  return <details className="housing-panel mt-8"><summary className="cursor-pointer font-semibold">Independence ZIP detail &amp; national rate benchmark</summary><MarketUpdate pulse={pulse} sectionId="independence-zip-detail" /></details>;
+  return <details className="housing-panel mt-8"><summary className="cursor-pointer font-semibold">Independence ZIP detail</summary><MarketUpdate pulse={pulse} sectionId="independence-zip-detail" showRate={false} /></details>;
 }
 
 async function HousingPage({ searchParams }: { searchParams: Promise<{area?: string | string[]}> }) {
@@ -78,16 +85,18 @@ async function HousingPage({ searchParams }: { searchParams: Promise<{area?: str
     <main className="housing-container py-6 sm:py-10">
       <HousingAreaPicker selection={selection}/>
       <div className="grid items-stretch gap-4 lg:grid-cols-[1.7fr_1fr]">
-        <section className="housing-hero">
+        <section className="housing-hero housing-seasonal-hero">
+          <SeasonalAccent/>
+          <p className="housing-hero-eyebrow">Your KC Homes · Free local housing tools</p>
           <h1>Make your next move in {area.name}</h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed">
-            Buy with a clearer picture of the area—or sell with a plan for pricing, preparation and what you could keep after closing.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
+          <div className="mt-4 sm:mt-7 flex flex-wrap gap-3">
             <Link href={areaSearchLink(area)} className="housing-primary">Find homes in {area.name}</Link>
             <Link href={`/housing/sell?area=${area.id}`} className="housing-secondary">Sell my home</Link>
-            <Link href="/housing/compare" className="housing-link underline self-center">Compare home costs</Link>
+            <a href={`tel:+1${HM_CONTACT_PHONE.replace(/\D/g, "")}`} className="housing-hero-contact">Call Jared →</a>
           </div>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed">
+            Find homes. Know the costs. Love where you land. Explore your area with free tools and a local agent one call away.
+          </p>
         </section>
         <section className="housing-panel flex flex-col justify-center" aria-labelledby="brokerage-title">
           <a href="https://www.unitedrealestatekansascity.com/" className="housing-credit-logos w-fit" aria-label={HM_BROKERAGE}>
@@ -109,7 +118,8 @@ async function HousingPage({ searchParams }: { searchParams: Promise<{area?: str
         </section>
       </div>
 
-      <Suspense fallback={<p className="housing-muted mt-8" role="status">Loading published city trends…</p>}><AreaMarket area={area}/></Suspense>
+      <Suspense fallback={<div className="housing-rate-strip" role="status">Loading the national mortgage benchmark…</div>}><BuyerRate/></Suspense>
+      <AreaMarket area={area}/>
       {area.id === "independence" && <Suspense fallback={null}><OlderMarketDetail/></Suspense>}
 
       <AreaBriefs />

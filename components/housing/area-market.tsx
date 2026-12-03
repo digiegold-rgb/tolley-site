@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { getCityMarket } from "@/lib/housing-market";
 import { loadCityMarketSnapshot } from "@/lib/housing-market-store";
 import { areaSearchLink, type HousingArea } from "@/lib/housing-area";
@@ -14,21 +15,24 @@ function change(current: number | null, previous: number | null) {
   return `${Math.abs(value).toFixed(1)}% ${value > 0 ? "higher" : "lower"} than the previous month`;
 }
 
-export async function AreaMarket({ area, audience = "buyer" }: { area: HousingArea; audience?: "buyer" | "seller" }) {
-  const snapshot = await loadCityMarketSnapshot();
-  const data = getCityMarket(area.name, area.state, snapshot);
+type Snapshot = ReturnType<typeof loadCityMarketSnapshot>;
+
+async function MarketPeriod({ area, snapshot }: { area: HousingArea; snapshot: Snapshot }) {
+  const data = getCityMarket(area.name, area.state, await snapshot);
+  return <>
+    <p className="housing-muted mt-2">{data ? <>Monthly city trends · <time dateTime={data.periodEnd}>{month.format(new Date(data.periodEnd))}</time></> : "City statistics are temporarily unavailable."}</p>
+    {data?.isStale && <p className="housing-warning mt-3" role="status">These published figures are more than 90 days old. Ask Jared for an updated market review before relying on them.</p>}
+  </>;
+}
+
+async function AreaMarketStats({ area, audience, snapshot }: { area: HousingArea; audience: "buyer" | "seller"; snapshot: Snapshot }) {
+  const data = getCityMarket(area.name, area.state, await snapshot);
   const rows = data ? [
     { label: "Median asking price", value: data.medianListPrice, previous: data.previous.medianListPrice, format: money, detail: "Asking prices, not closed-sale prices or an estimate for your home." },
     { label: "Active listings", value: data.activeListings, previous: data.previous.activeListings, format: count, detail: "Published city inventory for this month; not a count of today’s search results." },
     { label: "Median days to pending", value: data.medianDaysToPending, previous: data.previous.medianDaysToPending, format: count, detail: "Time from listing to pending—not the time to closing." },
   ] : [];
-  return <section id="market" className="mt-8" aria-labelledby="local-market-title">
-    <div className="mb-4"><h2 id="local-market-title" className="text-2xl font-bold">{area.name}, {area.state} market snapshot</h2>
-      <p className="housing-muted mt-2">{data ? <>Monthly city trends · <time dateTime={data.periodEnd}>{month.format(new Date(data.periodEnd))}</time></> : "City statistics are temporarily unavailable."}</p>
-      {data?.isStale && <p className="housing-warning mt-3" role="status">These published figures are more than 90 days old. Ask Jared for an updated market review before relying on them.</p>}
-    </div>
-    <div className="housing-local-grid">
-      <div>
+  return <div>
         {rows.length > 0 && <dl className="housing-local-stats">{rows.map(row=><div className="housing-panel" key={row.label}>
           <dt className="text-sm font-semibold">{row.label}</dt><dd className="mt-2 text-3xl font-bold tabular-nums">{row.value === null ? "Unavailable" : row.format.format(row.value)}</dd>
           {data && change(row.value,row.previous) && <dd className="housing-local-change mt-2 text-sm">{change(row.value,row.previous)}</dd>}
@@ -40,7 +44,19 @@ export async function AreaMarket({ area, audience = "buyer" }: { area: HousingAr
           {audience === "seller" ? <a className="housing-primary" href="#pricing-review">Request my home’s pricing review</a> : <Link className="housing-primary" href={areaSearchLink(area)}>Find current homes in {area.name}</Link>}
           {audience === "seller" ? <a className="housing-secondary" href="#seller-net">Estimate sale proceeds</a> : <Link className="housing-secondary" href={`/housing/sell?area=${area.id}`}>Selling here?</Link>}
         </div>
-      </div>
+      </div>;
+}
+
+
+export function AreaMarket({ area, audience = "buyer" }: { area: HousingArea; audience?: "buyer" | "seller" }) {
+  const snapshot = loadCityMarketSnapshot();
+  return <section id="market" className="mt-8" aria-labelledby="local-market-title">
+    <div className="mb-4">
+      <h2 id="local-market-title" className="text-2xl font-bold">{area.name}, {area.state} market snapshot</h2>
+      <Suspense fallback={null}><MarketPeriod area={area} snapshot={snapshot}/></Suspense>
+    </div>
+    <div className="housing-local-grid">
+      <Suspense fallback={<div/>}><AreaMarketStats area={area} audience={audience} snapshot={snapshot}/></Suspense>
       <AreaMap area={area}/>
     </div>
   </section>;

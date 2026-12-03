@@ -158,6 +158,18 @@ const nextConfig: NextConfig = {
         source,
         headers: securityHeaders.filter(header => !["Referrer-Policy", "Content-Security-Policy", "Content-Security-Policy-Report-Only"].includes(header.key)),
       })),
+      {
+        source: "/housing/map",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: process.env.CSP_ENFORCE === "0" ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy",
+            value: contentSecurityPolicy.replace("frame-ancestors 'none'", "frame-ancestors 'self'"),
+          },
+        ],
+      },
       { source: "/housing/search", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
       { source: "/housing/property/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
       { source: "/heat", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },

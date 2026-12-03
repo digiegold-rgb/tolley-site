@@ -1,0 +1,18 @@
+@media (max-width: 40rem) {
+  .picker .chips:global(.housing-area-buttons) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding: .2rem .15rem .4rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tolley-line) transparent;
+  }
+
+  .chips a {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}

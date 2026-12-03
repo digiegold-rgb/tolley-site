@@ -1,89 +1,89 @@
-import boundaries from "./area-map-boundaries.json";
+import { headers } from "next/headers";
+import { areaSearchLink, type HousingArea } from "@/lib/housing-area";
+import { propertyRateLimit } from "@/lib/property-access";
+import { propertyDisplayNotice, PROPERTY_NOTICE, PROPERTY_SOURCE } from "@/lib/property-public";
+import { publicPropertiesEnabled, searchPublicProperties } from "@/lib/property-store";
+import { dateTime, PropertySourceLogos, type PropertyView } from "./property-ui";
+import { StreetMap, type MapListing } from "./street-map";
+import { StreetMapFrame } from "./street-map-frame";
 
-export type HousingMapArea = {
-  name: string;
-  state: string;
-  latitude: number;
-  longitude: number;
-  zoom?: number;
-};
+export function mapListings(properties: PropertyView[]): MapListing[] {
+  return properties.flatMap(property => {
+    const point = property.coordinates;
+    if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude)) return [];
+    return [{
+      id: property.mlsId,
+      address: property.address,
+      locality: `${property.city}, ${property.state} ${property.zip}`,
+      price: property.price,
+      status: property.status,
+      attribution: property.attribution,
+      point: [point.latitude, point.longitude],
+    }];
+  });
+}
 
-const width = 640;
-const height = 370;
-const centerX = width / 2;
-const centerY = height / 2;
-const radiusKm = 20;
-const projectedRadius = radiusKm / 111.2 * 1000;
-const gazetteer = "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2026.html";
-
-export function AreaMap({ area }: { area: HousingMapArea }) {
-  const label = `${area.name}, ${area.state}`;
-  // East/west is adjusted for latitude near Kansas City to keep the display in proportion.
-  // The generated county paths use the same projection.
-  const x = (area.longitude + 95.7) * 780;
-  const y = (39.9 - area.latitude) * 1000;
-  const regionAvailable = Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1450 && y >= 0 && y <= 1700;
-  const zoom = typeof area.zoom === "number" && Number.isFinite(area.zoom) ? area.zoom : 10;
-  const mapZoom = Math.max(9, Math.min(zoom, 11));
-  const scale = Math.min(.72 * 2 ** (mapZoom - 10), (centerY - 53) / projectedRadius);
-  const halo = projectedRadius * scale;
-  const labelY = centerY + halo + 29;
-  const maps = regionAvailable
-    ? `https://www.google.com/maps/@?${new URLSearchParams({ api: "1", map_action: "map", center: `${area.latitude},${area.longitude}`, zoom: String(Math.round(mapZoom)) })}`
-    : `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: label })}`;
-
+export function MapListingSource({ checkedAt, embedded = false }: { checkedAt: string; embedded?: boolean }) {
   return (
-    <figure className="min-w-0 overflow-hidden rounded-2xl border border-(--tolley-line) bg-(--tolley-surface)">
-      <div className="px-4 pt-4 sm:px-5">
-        <p className="text-base font-semibold">{label}</p>
-        <p className="housing-muted mt-1 text-sm">{regionAvailable ? `Approximate city area · ${radiusKm} km radius` : "Regional map unavailable for this city"}</p>
-      </div>
-      {regionAvailable && (
-        <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} className="mt-3 block h-auto w-full border-y border-(--tolley-line) bg-(--tolley-bg)">
-          <g transform={`translate(${centerX} ${centerY}) scale(${scale}) translate(${-x} ${-y})`}>
-            {boundaries.counties.map(county => (
-              <path
-                key={`${county.name}-${county.state}`}
-                d={county.path}
-                fill={county.marc ? "var(--tolley-raised)" : "var(--tolley-bg)"}
-                fillRule="evenodd"
-                stroke="var(--tolley-line)"
-                strokeWidth="1"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-            <path d={boundaries.stateBoundary} fill="none" stroke="var(--tolley-muted)" strokeWidth="1.3" vectorEffect="non-scaling-stroke" />
-          </g>
-          {boundaries.counties.map(county => {
-            const labelX = centerX + (county.label[0] - x) * scale;
-            const countyY = centerY + (county.label[1] - y) * scale;
-            if (labelX < 55 || labelX > width - 55 || countyY < 28 || countyY > height - 20 ||
-                Math.hypot(labelX - centerX, countyY - centerY) < 36 ||
-                (Math.abs(labelX - centerX) < 125 && Math.abs(countyY - labelY) < 24)) return null;
-            return (
-              <text key={`${county.name}-${county.state}`} x={labelX} y={countyY} textAnchor="middle" fill="var(--tolley-muted)" fontSize="17" fontWeight="600">
-                {county.name} Co.
-              </text>
-            );
-          })}
-          <circle cx={centerX} cy={centerY} r={halo} fill="var(--tolley-accent)" opacity=".17" />
-          <circle cx={centerX} cy={centerY} r={halo} fill="none" stroke="var(--tolley-accent)" strokeWidth="3.5" />
-          <circle cx={centerX} cy={centerY} r="6" fill="var(--tolley-accent)" />
-          <text x={centerX} y={labelY} textAnchor="middle" fill="var(--tolley-text)" stroke="var(--tolley-bg)" strokeWidth="6" paintOrder="stroke fill" fontSize="22" fontWeight="700">
-            {label}
-          </text>
-        </svg>
-      )}
-      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-4 py-4 text-sm sm:px-5">
-        {regionAvailable && (
-          <p className="housing-muted max-w-[28rem]">
-            Circle is centered on the city’s <a href={gazetteer} className="housing-link underline">Census reference point</a>. <a href={boundaries.sourceUrl} className="housing-link underline">County boundaries</a> shown for context.
-          </p>
-        )}
-        <a href={maps} className="housing-secondary">Open in Google Maps</a>
+    <div className="mt-3 space-y-2">
+      <div className="flex flex-wrap items-center gap-2"><PropertySourceLogos /><p>{PROPERTY_SOURCE} · Feed checked {dateTime(checkedAt)}</p></div>
+      <p>{PROPERTY_NOTICE}</p>
+      <details>
+        <summary className="cursor-pointer font-semibold">Property data notice</summary>
+        <p className="mt-2">{propertyDisplayNotice(checkedAt)}</p>
+        <a href="/housing/property-terms" target={embedded ? "_top" : undefined} className="mt-2 inline-block">Property data terms</a>
+      </details>
+    </div>
+  );
+}
+
+function googleAreaUrl(area: HousingArea) {
+  return `https://www.google.com/maps/@?${new URLSearchParams({ api: "1", map_action: "map", center: `${area.latitude},${area.longitude}`, zoom: "14" })}`;
+}
+
+export function AreaMap({ area }: { area: HousingArea }) {
+  const title = `${area.name}, ${area.state} street map`;
+  // Keep licensed facts in the isolated noindex map route.
+  return (
+    <figure className="housing-street-map" aria-label={title}>
+      <StreetMapFrame key={area.id} title={title} src={`/housing/map?area=${encodeURIComponent(area.id)}`} />
+      <figcaption className="housing-street-content housing-street-frame-links">
+        <a href={areaSearchLink(area)}>Browse listing results</a>
+        <a href={googleAreaUrl(area)}>Open in Google Maps</a>
       </figcaption>
     </figure>
   );
 }
 
-export default AreaMap;
+export async function EmbeddedAreaStreetMap({ area }: { area: HousingArea }) {
+  const label = `${area.name}, ${area.state}`;
+  let result: Awaited<ReturnType<typeof searchPublicProperties>> | null = null;
+
+  if (publicPropertiesEnabled()) {
+    try {
+      await propertyRateLimit(new Headers(await headers()));
+      result = await searchPublicProperties({ city: area.name, state: area.state, status: "Active" });
+    } catch {
+      // Street context remains available when the listing feed is unavailable.
+    }
+  }
+
+  const listings = mapListings(result?.properties ?? []);
+  const listingNote = listings.length > 0
+    ? `${listings.length} active ${listings.length === 1 ? "listing" : "listings"} with a published map point.${result?.moreMatches ? " Narrow your search to see other results." : ""}`
+    : result
+      ? "Explore the streets and neighborhoods. No returned active listings have a published map point."
+      : "Explore the streets and neighborhoods. Listing points are temporarily unavailable.";
+  return (
+    <StreetMap
+      key={area.id}
+      label={label}
+      center={[area.latitude, area.longitude]}
+      listings={listings}
+      listingNote={listingNote}
+      embedded
+    >
+      {listings.length > 0 && result && <MapListingSource checkedAt={result.checkedAt} embedded />}
+    </StreetMap>
+  );
+}

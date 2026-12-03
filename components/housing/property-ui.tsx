@@ -16,16 +16,22 @@ export const dateTime = (value: string) => new Date(value).toLocaleString("en-US
   timeStyle: "short",
 }) + " CT";
 
-export function PropertyFooter({ checkedAt }: { checkedAt?: string } = {}) {
+export function PropertySourceLogos() {
   return (
-    <footer className="mt-12 border-t border-slate-200 pb-2 pt-6 text-sm leading-6 text-slate-600">
-      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="housing-credit-logos">
+    <div className="housing-credit-logos">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/homes/heartland-mls.png" alt="Heartland MLS" width={96} height={44} className="h-auto w-24" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/homes/mls-grid.png" alt="MLS GRID" width={74} height={49} className="h-auto w-[4.625rem]" />
         </div>
+  );
+}
+
+export function PropertyFooter({ checkedAt }: { checkedAt?: string } = {}) {
+  return (
+    <footer className="mt-12 border-t border-slate-200 pb-2 pt-6 text-sm leading-6 text-slate-600">
+      <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <PropertySourceLogos />
         <div>
           <p className="font-semibold text-(--tolley-text)">{HM_BROKERAGE}</p>
           <p>{HM_AGENT_NAME} · {HM_COMPANY} · <a href={`tel:+1${HM_CONTACT_PHONE.replace(/\D/g, "")}`} className="underline">{HM_CONTACT_PHONE}</a></p>

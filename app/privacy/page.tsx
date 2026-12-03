@@ -64,6 +64,7 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
     items: [
       "Cookies and similar technologies may be used to keep you signed in, remember preferences, understand usage, and improve performance.",
       "Housing pages may suggest a city using approximate city/state information from our hosting network. This does not identify your home or use precise device location. Choosing an area saves only that city preference in a six-month cookie; you can clear it through More cities & location preferences on the housing page.",
+      "When an interactive housing map becomes visible, your browser loads street tiles from OpenStreetMap. The tile service receives standard web-request information, including your IP address and the map tiles requested. Home markers use permitted listing coordinates, not your device location.",
       "You can manage cookies in your browser settings. Anonymous browser identifiers expire after 12 months; Global Privacy Control and Do Not Track disable the persistent browser identifier.",
       "We record service-page interactions, referral hosts, approved campaign tags, approximate location and device/browser details to understand inquiries. Text links may include an editable reference that connects your message to a website visit. We do not record form keystrokes or arbitrary URL query strings.",
     ],

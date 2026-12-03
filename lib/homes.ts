@@ -65,8 +65,12 @@ export const HM_VALUE_PROPS = [
   },
 ] as const;
 
+export const HM_LISTING_FEE_OFFER = "Listing fees start at 1% of the sale price, with no extra or hidden listing fees.";
+export const HM_SELLER_COSTS = "Your mortgage payoff and closing costs are separate. Any buyer brokerage compensation you agree to pay is negotiated separately.";
+
 /** Public FAQ — single source for /homes HTML, FAQPage JSON-LD, and llms-full.txt. */
 export const HOMES_FAQ: { q: string; a: string }[] = [
+  { q: "What does Jared charge to list my home?", a: `${HM_LISTING_FEE_OFFER} Your listing fee is negotiable. ${HM_SELLER_COSTS}` },
   { q: "Where can I check local market trends and estimate what I could keep from a sale?", a: "Open /housing/sell, choose your KC-area city and review the dated asking-price trends. The proceeds worksheet uses your own inputs for sale price, fees, payoffs and other costs. Request a pricing review from Jared for your specific home; city statistics are not a property valuation." },
   { q: "Who can help me sell a home in Kansas City and get it ready to list?", a: "Jared Tolley with Your KC Homes LLC at United Real Estate Kansas City helps sellers plan pricing, prepare the property, market the listing, negotiate offers and work toward closing. Cleanout or estate-sale help can be separately arranged when needed." },
   { q: "Can Jared help sell an inherited home or a house full of belongings?", a: "Yes. Start with a conversation about the property, your role and your timeline. Jared can help coordinate a home-sale plan with Tolley Cleanouts or Tolley Estate Sales. Confirm your authority to sell with the appropriate professional before listing." },
@@ -80,4 +84,4 @@ export const HOMES_FAQ: { q: string; a: string }[] = [
   { q: "What makes Your KC Homes LLC different from other KC real estate agents?", a: "AI-powered tools for market analysis, property valuation, and deal sourcing \u2014 plus local Independence MO expertise and a full suite of rental and service businesses to help with your move." },
 ];
 
-export const HM_SELLER_DESCRIPTION = "Sell your Kansas City home with Jared Tolley, Your KC Homes LLC at United Real Estate Kansas City. Full-service seller representation across the KC metro in Missouri and Kansas, with separately quoted cleanout and estate-sale help when needed. Free consultation: call or text 913-283-3826.";
+export const HM_SELLER_DESCRIPTION = `Sell your Kansas City home with Jared Tolley, Your KC Homes LLC at United Real Estate Kansas City. ${HM_LISTING_FEE_OFFER} Full-service seller representation across the KC metro in Missouri and Kansas, with separately quoted cleanout and estate-sale help when needed. Call or text ${HM_CONTACT_PHONE} for a free consultation.`;

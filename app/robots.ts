@@ -25,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
     "/api/",
     // Licensed records are queried through controlled tools, not bulk indexed.
     "/housing/search",
+    "/housing/map",
     "/housing/property/",
     "/hq",
     "/chat",

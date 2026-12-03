@@ -8,6 +8,12 @@ export function propertyDisplayNotice(checkedAt:string){return `Based on informa
 
 const text = z.string().trim().min(1).max(240);
 const nullableNumber = z.number().finite().nonnegative().nullable();
+// The supported Missouri/Kansas feed covers these states. Use a padded regional
+// envelope to discard missing-value sentinels, reversed axes and distant points.
+const listingCoordinates = z.object({
+  latitude: z.number().finite().min(35.9).max(40.7),
+  longitude: z.number().finite().min(-102.2).max(-89),
+}).strict();
 export const PublicPropertySchema = z.object({
   mlsId: z.string().regex(/^HMS[A-Za-z0-9_-]{1,50}$/),
   status: z.enum(["Active", "Active Under Contract", "Pending"]),
@@ -16,6 +22,7 @@ export const PublicPropertySchema = z.object({
   propertyType: z.literal("Residential"), propertySubType: text.nullable(),
   listingOffice: text, listingAgent: text, attributionContact: text,
   sourceModifiedAt: z.string().datetime(),
+  coordinates: listingCoordinates.nullish(),
 }).strict();
 export type PublicProperty = z.infer<typeof PublicPropertySchema>;
 
@@ -29,8 +36,10 @@ export function projectPublicProperty(raw: Record<string, unknown>): PublicPrope
   const number = (v: unknown) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
   if (!raw.StreetNumber || !raw.StreetName) return null;
   const full = number(raw.BathroomsFull), half = number(raw.BathroomsHalf);
+  const location = listingCoordinates.safeParse({ latitude: raw.Latitude, longitude: raw.Longitude });
   const result = PublicPropertySchema.safeParse({
     mlsId: raw.ListingId, status: raw.StandardStatus,
+    coordinates: location.success ? location.data : null,
     address: [raw.StreetNumber, raw.StreetDirPrefix, raw.StreetName, raw.StreetSuffix, raw.StreetDirSuffix, raw.UnitNumber].filter(v => typeof v === "string" || typeof v === "number").join(" ").replace(/\s+/g, " ").trim(),
     city: raw.City, state: raw.StateOrProvince, zip: raw.PostalCode,
     price: raw.ListPrice, beds: number(raw.BedroomsTotal),

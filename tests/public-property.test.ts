@@ -29,3 +29,23 @@ test("read-time schema rejects a corrupted record with extra private fields",()=
   const p=projectPublicProperty(propertyFixture())!;
   assert.throws(()=>propertyView({...p,PrivateRemarks:"SECRET"} as typeof p,new Date().toISOString()));
 });
+
+test("map pins use only complete in-region MLS observations on eligible listings",()=>{
+  const fixture=propertyFixture({Latitude:39.0997,Longitude:-94.5786});
+  const eligible=projectPublicProperty(fixture)!;
+  assert.deepEqual(eligible.coordinates,{latitude:39.0997,longitude:-94.5786});
+  for(const fields of [{InternetAddressDisplayYN:false},{InternetEntireListingDisplayYN:false},{MlgCanView:false},{MlgCanUse:["BO"]},{StandardStatus:"Closed"}]) {
+    assert.equal(projectPublicProperty({...fixture,...fields}),null);
+  }
+  for(const fields of [{Latitude:null},{Longitude:undefined},{Latitude:"39.1"},{Longitude:NaN},
+    {Latitude:Infinity},{Latitude:0,Longitude:0},{Latitude:-94,Longitude:39},{Latitude:39,Longitude:-74}]) {
+    const row=projectPublicProperty({...fixture,...fields});
+    assert.ok(row);
+    assert.equal(row.coordinates,null);
+  }
+  const old={...eligible};
+  delete old.coordinates;
+  assert.equal(propertyView(old,new Date().toISOString()).coordinates,undefined);
+  const corrupted={...eligible,coordinates:{latitude:39,longitude:-94,owner:"secret"}};
+  assert.throws(()=>propertyView(corrupted,new Date().toISOString()));
+});

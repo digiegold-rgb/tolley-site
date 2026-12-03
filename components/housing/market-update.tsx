@@ -40,7 +40,7 @@ function videoUrl(value?: string | null) {
     : null;
 }
 
-export function MarketUpdate({ pulse, sectionId = "market" }: { pulse: unknown; sectionId?: string }) {
+export function MarketUpdate({ pulse, sectionId = "market", showRate = true }: { pulse: unknown; sectionId?: string; showRate?: boolean }) {
   const result = pulseSchema.safeParse(pulse);
   const data = result.success ? result.data : null;
   const local = data?.independence_zips?.source.trim().toLowerCase() === "realtor.com" ? data.independence_zips : null;
@@ -56,7 +56,7 @@ export function MarketUpdate({ pulse, sectionId = "market" }: { pulse: unknown; 
   const askingPrices = rows.flatMap(row => row.median_listing_price === null ? [] : [row.median_listing_price]);
   const minimum = Math.min(...askingPrices);
   const maximum = Math.max(...askingPrices);
-  const rate = data?.national?.mortgage_30y;
+  const rate = showRate ? data?.national?.mortgage_30y : null;
   const video = videoUrl(data?.links?.youtube_url);
 
   return (

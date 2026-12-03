@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { HM_HOME_SEARCH_URL, HM_CONTACT_PHONE, HM_SERVICE_AREAS } from "@/lib/homes";
+import { HM_HOME_SEARCH_URL, HM_CONTACT_PHONE, HM_SERVICE_AREAS, HM_LISTING_FEE_OFFER } from "@/lib/homes";
 
 export function HomesHero() {
   return (
@@ -22,7 +22,8 @@ export function HomesHero() {
           <span className="text-white">with help getting it ready.</span>
         </h1>
 
-        <p className="mt-5 max-w-xl text-lg leading-relaxed font-light text-neutral-300">
+        <p className="mt-5 max-w-xl text-xl font-semibold text-white">{HM_LISTING_FEE_OFFER}</p>
+        <p className="mt-3 max-w-xl text-lg leading-relaxed font-light text-neutral-300">
           Work with Jared Tolley at United Real Estate Kansas City, from pricing and preparation to marketing, negotiations and closing. Serving home sellers across the Kansas City metro in Missouri and Kansas.
         </p>
 

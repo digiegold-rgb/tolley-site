@@ -11,6 +11,7 @@ import { checkDiscoveryHealth } from "../lib/discovery-health";
 import { WD_PRICE_WASHER, WD_PRICE_BUNDLE } from "../lib/wd";
 import { GEN_MODEL, GEN_PRICE_DAY } from "../lib/generator";
 import { preserveWebGlobals } from "../lib/preserve-web-globals";
+import { HM_LISTING_FEE_OFFER, HM_SELLER_COSTS } from "../lib/homes";
 import { TC_FACEBOOK_URL } from "../lib/cleanouts";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 
@@ -61,6 +62,14 @@ test("correct product constants and partner contacts reach discovery manifests",
   assert.ok(!getSubsite("rental")!.purpose.includes("picnic"));
   for (const name of ["junkinjays", "kerplunk", "tables", "moving", "e-and-t", "drive", "lastmile", "moupins", "picnic-table"]) assert.equal(getSubsite(name), undefined, `${name} was retired in the current release`);
   for (const name of ["vater", "pools", "advertising", "real-estate-agent"]) assert.ok(!publicOfferings().some(s => s.name === name), `${name} must not be re-promoted`);
+});
+test("seller discovery carries the starting listing fee and identifies separate seller costs", () => {
+  assert.match(HM_LISTING_FEE_OFFER, /start at 1% of the sale price, with no extra or hidden listing fees/);
+  const homes = getSubsite("homes")!;
+  assert.ok(homes.purpose.includes(HM_LISTING_FEE_OFFER));
+  const full = discoveryText(true);
+  assert.ok(full.includes(HM_LISTING_FEE_OFFER));
+  assert.ok(full.includes(HM_SELLER_COSTS));
 });
 test("unknown software pricing is never advertised as free; JSON-LD is escaped", () => {
   assert.equal(buildJsonLd(getSubsite("animate")!).offers, undefined);

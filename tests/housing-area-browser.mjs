@@ -60,9 +60,14 @@ try {
     assert.ok(area, id);
     const label = `${area.name}, ${area.state}`;
     await picker(page).getByText(`Your area: ${label}`, { exact: true }).waitFor();
-    const map = page.locator('figure').filter({ has: page.getByRole('link', { name: 'Open in Google Maps', exact: true }) });
-    assert.ok((await map.innerText()).includes(label));
-    assert.match(await map.innerText(), /Approximate city area.*20 km radius/);
+    const map = page.locator('figure, section').filter({has:page.locator('iframe[title="'+label+' street map"]')}).last();
+    const frame = map.getByTitle(label+' street map',{exact:true});
+    await frame.waitFor({state:'attached'});
+    const embedded=new URL(await frame.getAttribute('src'),base);
+    assert.equal(embedded.origin,base.origin);
+    assert.equal(embedded.pathname,'/housing/map');
+    assert.deepEqual([...embedded.searchParams],[['area',id]]);
+    assert.equal(await frame.getAttribute('loading'),'lazy');
     const href = new URL(await map.getByRole('link', { name: 'Open in Google Maps', exact: true }).getAttribute('href'));
     assert.equal(href.origin, 'https://www.google.com');
     assert.equal(href.searchParams.get('api'), '1');
@@ -74,6 +79,24 @@ try {
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     return label;
+  }
+
+  async function assertBuyerHero(page) {
+    const rate=page.getByRole('region',{name:'National 30-year fixed mortgage rate'});
+    await rate.waitFor();
+    const value=await rate.locator('.housing-rate-number').innerText();
+    if (value==='Unavailable') {
+      assert.equal(await rate.locator('time').count(),0);
+      assert.doesNotMatch(await rate.innerText(),/percentage points|previous reading/i);
+    } else {
+      assert.match(value,/^\d+(?:\.\d{2})%$/);
+      assert.ok(await rate.locator('time').getAttribute('datetime'));
+    }
+    assert.equal(await rate.getByRole('link',{name:'Freddie Mac via FRED'}).getAttribute('href'),'https://fred.stlouisfed.org/series/MORTGAGE30US');
+    const accent=page.locator('.housing-season');
+    await accent.waitFor();
+    assert.equal(await accent.getAttribute('aria-hidden'),'true');
+    assert.equal(await accent.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
   }
 
   async function assertInitialHtml(context, path, expected) {
@@ -110,10 +133,12 @@ try {
   assert.equal(find.searchParams.get('state'), 'MO');
   assert.equal(await page.getByRole('link', { name: 'Sell my home', exact: true }).getAttribute('href'), '/housing/sell?area=liberty');
   assert.equal((await desktop.cookies()).find(cookie => cookie.name === preferenceCookie)?.value, 'olathe', 'A share link should not remember itself');
+  await assertBuyerHero(page);
   const desktopTheme = page.getByLabel('Housing color theme');
   await desktopTheme.selectOption('light');
   await popular(page).getByRole('link', { name: 'Independence', exact: true }).click();
   await assertArea(page, 'independence');
+  await assertBuyerHero(page);
   assert.equal((await desktop.cookies()).find(cookie => cookie.name === preferenceCookie)?.value, 'independence');
 
   await picker(page).getByText('More cities & location preferences', { exact: true }).click();
@@ -134,8 +159,8 @@ try {
   assert.equal(await page.evaluate(() => window.housingLocationRequests), 0);
   await desktop.close();
 
-  for (const [width, scheme, area] of [[320, 'light', 'kansas-city-ks'], [390, 'dark', 'lees-summit']]) {
-    const context = await contextFor({ viewport: { width, height: 860 }, hasTouch: true, isMobile: true, colorScheme: scheme });
+  for (const [width, scheme, area] of [[320, 'light', 'kansas-city-ks'], [390, 'dark', 'overland-park']]) {
+    const context = await contextFor({ viewport: { width, height: 860 }, hasTouch: true, isMobile: true, colorScheme: scheme, reducedMotion: 'reduce' });
     const mobile = await context.newPage();
     await visit(mobile, '/housing/sell?area=' + area);
     await assertArea(mobile, area);
@@ -143,6 +168,26 @@ try {
     await mobile.locator(`#housing-frame[data-housing-theme="${scheme}"]`).waitFor();
     assert.equal(await mobile.locator('#housing-frame').evaluate(element => getComputedStyle(element).colorScheme), scheme);
     assert.equal(await mobile.evaluate(() => window.housingLocationRequests), 0);
+    await visit(mobile,'/housing?area='+area);
+    await assertBuyerHero(mobile);
+    const rail=popular(mobile);
+    assert.equal(await rail.evaluate(el=>new Set([...el.querySelectorAll('a')].map(a=>a.offsetTop)).size),1);
+    assert.ok(await rail.evaluate(el=>el.scrollWidth>el.clientWidth));
+    if (area==='overland-park') {
+      await mobile.waitForFunction(()=>{
+        const nav=document.querySelector('.housing-area-buttons');
+        const selected=nav?.querySelector('[aria-current="page"]');
+        if (!nav || !selected) return false;
+        const rect=selected.getBoundingClientRect(),frame=nav.getBoundingClientRect();
+        return rect.left>=frame.left-1 && rect.right<=frame.right+1;
+      });
+      assert.equal(await mobile.evaluate(()=>window.scrollY),0);
+      await rail.getByRole('link').first().focus();
+      await mobile.keyboard.press('Tab');
+      assert.ok(await rail.evaluate(el=>el.contains(document.activeElement)));
+    }
+    assert.equal(await mobile.locator('.housing-season span').first().evaluate(el=>getComputedStyle(el).animationName),'none');
+    assert.equal(await mobile.locator('.housing-seasonal-hero .housing-primary').evaluate(el=>getComputedStyle(el).animationName),'none');
     await context.close();
   }
 
@@ -159,7 +204,7 @@ try {
   assert.equal((await noScript.cookies()).some(cookie => cookie.name === preferenceCookie), false);
   await noScript.close();
 
-  console.log('PASS: synthetic city headers, query/cookie precedence, fallbacks, picker persistence and forget, seller context, city-point maps, mobile themes, no precise-location requests and no-JS GET selection');
+  console.log('PASS: synthetic city headers, query/cookie precedence, fallbacks, picker persistence and forget, seller context, city-scoped street map embeds, national benchmark, calendar accents, reduced motion, mobile chip scrolling and themes, no precise-location requests and no-JS GET selection');
 } finally {
   await browser.close();
 }
