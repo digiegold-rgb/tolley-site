@@ -1,4 +1,5 @@
 [
+  {"file":"app/housing/connect/route.ts","path":"/housing/connect","audience":"private"},
   {"file":"app/api/leads/research-evidence/route.ts","path":"/api/leads/research-evidence","audience":"private"},
   {"file":"app/api/leads/research-settings/route.ts","path":"/api/leads/research-settings","audience":"private"},
   {"file":"app/api/hq/beeper/route.ts","path":"/api/hq/beeper","audience":"private"},
@@ -1309,5 +1310,9 @@
   {"file":"app/api/housing/properties/route.ts","path":"/api/housing/properties","audience":"endpoint"},
   {"file":"app/api/housing/property/route.ts","path":"/api/housing/property","audience":"endpoint"},
   {"file":"app/api/housing/property-capabilities/route.ts","path":"/api/housing/property-capabilities","audience":"endpoint"},
-  {"file":"app/api/property-mcp/route.ts","path":"/api/property-mcp","audience":"endpoint"}
+  {"file":"app/api/property-mcp/route.ts","path":"/api/property-mcp","audience":"endpoint"},
+  {"file":"app/api/property-oauth/[action]/route.ts","path":"/api/property-oauth/[action]","audience":"machine"},
+  {"file":"app/.well-known/oauth-authorization-server/route.ts","path":"/.well-known/oauth-authorization-server","audience":"machine"},
+  {"file":"app/.well-known/oauth-protected-resource/route.ts","path":"/.well-known/oauth-protected-resource","audience":"machine"},
+  {"file":"app/.well-known/oauth-protected-resource/api/property-mcp/route.ts","path":"/.well-known/oauth-protected-resource/api/property-mcp","audience":"machine"}
 ]
