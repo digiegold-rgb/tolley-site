@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { classifySmsKeyword } from "@/lib/sms-optout";
-import { contactability, hash, PipelineError } from "./policy";
+import { hash, PipelineError } from "./policy";
 import { validDate, validateExtraction, type NoticeFields } from "./parser";
+import { contractDates } from "./contract-parser";
 import { assertTouchAllowed, createDraft, event, json, transaction } from "./store";
 
 const text=z.string().min(1).max(12000);
@@ -26,15 +27,14 @@ export async function pluginContext(pipelineId:string) {
  if(!p) throw new PipelineError("Opportunity not found",404);
  const allowed=new Set<string>(["mail"]);
  for(const phone of p.phones) {
-   const opt=await prisma.smsOptOut.findUnique({where:{phone:phone.e164}});
-   for(const channel of ["sms","call"]) if(!contactability(phone,channel,Boolean(opt?.optedOut))) {
+   for(const channel of ["sms","call"]) {
      try { await assertTouchAllowed(prisma,p,{channel,recipient:phone.e164}); allowed.add(channel); } catch { /* not eligible */ }
    }
  }
  for(const email of p.emails) { try { await assertTouchAllowed(prisma,p,{channel:"email",recipient:email.email}); allowed.add("email"); } catch {} }
  return {pipeline_id:p.id,stage:p.stage,business:p.business,owner_name:p.ownerName,sale_date:p.saleDate,property_address:p.propertyAddress,allowed_channels:[...allowed],notices:p.notices.map(n=>({...n,rawText:n.revisions[0]?.rawText||n.rawText})),contracts:p.contracts,needs_human_review:true};
 }
-export async function executePlugin(point:Point,input:unknown) {
+export async function executePlugin(point:Point,input:unknown, internalActor?:string) {
  const c=schemas[point].parse(input);
  const key=`${point}:${c.response.idempotency_key}`, requestHash=hash(c);
  return transaction(async tx=>{
@@ -42,7 +42,7 @@ export async function executePlugin(point:Point,input:unknown) {
    if(prior) { if(prior.requestHash!==requestHash) throw new PipelineError("Idempotency key conflict"); return prior.result; }
    const p=await tx.leadPipeline.findUnique({where:{id:c.pipeline_id}});
    if(!p) throw new PipelineError("Opportunity not found",404);
-   const actor=`grok_bot:${point}`;
+   const actor=internalActor || `grok_bot:${point}`;
    const result:Record<string,unknown>={needs_human_review:true};
    if("notice_id" in c) {
      const n=await tx.foreclosureNotice.findFirst({where:{id:c.notice_id,pipelineId:p.id},include:{revisions:{orderBy:{createdAt:"desc"},take:1}}});
@@ -100,7 +100,7 @@ export async function executePlugin(point:Point,input:unknown) {
      for(const item of items) {
        // Only literal dates in supplied text become proposed deadlines. Human
        // confirmation remains necessary because text is an untrusted input.
-       const due=item.due && validDate(item.due) && c.document_text.includes(item.due)?new Date(item.due):null;
+       const due=item.due && validDate(item.due) && (c.document_text.includes(item.due) || contractDates(c.document_text)[item.label] === item.due)?new Date(item.due):null;
        proposed.push(await tx.transactionChecklistItem.create({data:{pipelineId:p.id,label:item.label,dueAt:due,status:"proposed"}}));
      }
      result.tasks=proposed;
