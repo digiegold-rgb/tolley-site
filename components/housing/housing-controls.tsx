@@ -67,6 +67,7 @@ export function HousingThemeSelect() {
 
 const navigation = [
   { href: "/housing/search", label: "Find homes" },
+  { href: "/housing/sell", label: "Sell your home" },
   { href: "/housing/compare", label: "Compare" },
   { href: "/housing#market", label: "Market updates" },
   { href: "/housing/agents", label: "Connect assistant" },

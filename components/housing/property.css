@@ -315,3 +315,16 @@
 @media (max-width: 22rem) {
   .housing-app-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.property-portal .housing-area-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.property-portal .housing-area-buttons a { padding: .55rem .85rem; border-radius: 999px; border: 1px solid var(--tolley-line); color: var(--tolley-text); background: var(--tolley-surface); font-size: .9rem; font-weight: 650; text-decoration: none; }
+.property-portal .housing-area-buttons a[aria-current="page"] { color: var(--tolley-on-accent); background: var(--tolley-accent); border-color: var(--tolley-accent); }
+.property-portal .housing-area-buttons a:hover { border-color: var(--tolley-accent); }
+.property-portal .housing-area-more { font-size: .9rem; }
+.property-portal .housing-area-more summary { cursor: pointer; width: fit-content; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.property-portal .housing-area-more select { color: var(--tolley-text); background: var(--tolley-surface); border-color: var(--tolley-line); max-width: 100%; }
+.property-portal .housing-local-grid { display: grid; gap: 1.5rem; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); align-items: start; }
+.property-portal .housing-local-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .75rem; }
+.property-portal .housing-local-stats .housing-panel { padding: 1.1rem; overflow-wrap: anywhere; }
+.property-portal .housing-local-change { color: var(--tolley-text); }
+@media (max-width: 1000px) { .property-portal .housing-local-grid { grid-template-columns: minmax(0,1fr); } .property-portal .housing-local-grid > figure { order: -1; } }
+@media (max-width: 600px) { .property-portal .housing-local-stats { grid-template-columns: minmax(0,1fr); } }

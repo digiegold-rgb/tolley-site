@@ -1,0 +1,365 @@
+{
+  "periodStart": "2026-10-01",
+  "periodEnd": "2026-10-31",
+  "fetchedAt": "2026-12-03T16:23:16.712706+00:00",
+  "sources": {
+    "medianListPrice": {
+      "url": "https://files.zillowstatic.com/research/public_csvs/mlp/City_mlp_uc_sfrcondo_month.csv",
+      "lastModified": "Mon, 16 Nov 2026 16:41:09 GMT",
+      "etag": "\"5022f1e72a77eb0464840ff1f05a07f4\"",
+      "sha256": "1ddd8cc8522da4c48b02c7d278c9ce0dcdda6ecceb59fcce30bae9295181a073"
+    },
+    "activeListings": {
+      "url": "https://files.zillowstatic.com/research/public_csvs/invt_fs/City_invt_fs_uc_sfrcondo_month.csv",
+      "lastModified": "Mon, 16 Nov 2026 16:34:11 GMT",
+      "etag": "\"f4b6202e161264d96b4d8644b0e2a091\"",
+      "sha256": "95727068d24f4d105b1bcffdb1c510217cff2d4223228fec2fcc5bcea8602436"
+    },
+    "medianDaysToPending": {
+      "url": "https://files.zillowstatic.com/research/public_csvs/med_doz_pending/City_med_doz_pending_uc_sfrcondo_month.csv",
+      "lastModified": "Mon, 16 Nov 2026 16:38:23 GMT",
+      "etag": "\"9998c5c012d95519b2b7a48ee1b74b46\"",
+      "sha256": "24102de61b250c3dce40037be2306cae81399390084a2918a95927368c3d146a"
+    }
+  },
+  "cities": [
+    {
+      "city": "Kansas City",
+      "state": "MO",
+      "regionId": "18795",
+      "previous": {
+        "medianListPrice": 254975,
+        "activeListings": 2122,
+        "medianDaysToPending": 17
+      },
+      "medianListPrice": 259900,
+      "activeListings": 2153,
+      "medianDaysToPending": 21
+    },
+    {
+      "city": "Independence",
+      "state": "MO",
+      "regionId": "12038",
+      "previous": {
+        "medianListPrice": 220000,
+        "activeListings": 417,
+        "medianDaysToPending": 20
+      },
+      "medianListPrice": 221500,
+      "activeListings": 470,
+      "medianDaysToPending": 24
+    },
+    {
+      "city": "Lee's Summit",
+      "state": "MO",
+      "regionId": "39398",
+      "previous": {
+        "medianListPrice": 415000,
+        "activeListings": 356,
+        "medianDaysToPending": 12
+      },
+      "medianListPrice": 415000,
+      "activeListings": 382,
+      "medianDaysToPending": 15
+    },
+    {
+      "city": "Liberty",
+      "state": "MO",
+      "regionId": "5624",
+      "previous": {
+        "medianListPrice": 375000,
+        "activeListings": 79,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 349700,
+      "activeListings": 92,
+      "medianDaysToPending": 16
+    },
+    {
+      "city": "Gladstone",
+      "state": "MO",
+      "regionId": "52216",
+      "previous": {
+        "medianListPrice": 275000,
+        "activeListings": 71,
+        "medianDaysToPending": 9
+      },
+      "medianListPrice": 265000,
+      "activeListings": 80,
+      "medianDaysToPending": 6
+    },
+    {
+      "city": "Blue Springs",
+      "state": "MO",
+      "regionId": "37464",
+      "previous": {
+        "medianListPrice": 349000,
+        "activeListings": 211,
+        "medianDaysToPending": 14
+      },
+      "medianListPrice": 341950,
+      "activeListings": 208,
+      "medianDaysToPending": 20
+    },
+    {
+      "city": "Raytown",
+      "state": "MO",
+      "regionId": "13453",
+      "previous": {
+        "medianListPrice": 225000,
+        "activeListings": 124,
+        "medianDaysToPending": 29
+      },
+      "medianListPrice": 214945,
+      "activeListings": 160,
+      "medianDaysToPending": 9
+    },
+    {
+      "city": "Grandview",
+      "state": "MO",
+      "regionId": "18357",
+      "previous": {
+        "medianListPrice": 259900,
+        "activeListings": 70,
+        "medianDaysToPending": 11
+      },
+      "medianListPrice": 240000,
+      "activeListings": 71,
+      "medianDaysToPending": 10
+    },
+    {
+      "city": "Grain Valley",
+      "state": "MO",
+      "regionId": "4946",
+      "previous": {
+        "medianListPrice": 357450,
+        "activeListings": 54,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 362500,
+      "activeListings": 64,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Belton",
+      "state": "MO",
+      "regionId": "44124",
+      "previous": {
+        "medianListPrice": 299995,
+        "activeListings": 67,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 305000,
+      "activeListings": 74,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Raymore",
+      "state": "MO",
+      "regionId": "33599",
+      "previous": {
+        "medianListPrice": 410000,
+        "activeListings": 91,
+        "medianDaysToPending": 13
+      },
+      "medianListPrice": 390000,
+      "activeListings": 97,
+      "medianDaysToPending": 15
+    },
+    {
+      "city": "North Kansas City",
+      "state": "MO",
+      "regionId": "53611",
+      "previous": {
+        "medianListPrice": null,
+        "activeListings": 9,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": null,
+      "activeListings": 10,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Parkville",
+      "state": "MO",
+      "regionId": "15634",
+      "previous": {
+        "medianListPrice": 627450,
+        "activeListings": 40,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 607450,
+      "activeListings": 44,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Riverside",
+      "state": "MO",
+      "regionId": "13536",
+      "previous": {
+        "medianListPrice": null,
+        "activeListings": 6,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": null,
+      "activeListings": 7,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Smithville",
+      "state": "MO",
+      "regionId": "13881",
+      "previous": {
+        "medianListPrice": 362500,
+        "activeListings": 54,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 365000,
+      "activeListings": 55,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Kearney",
+      "state": "MO",
+      "regionId": "12167",
+      "previous": {
+        "medianListPrice": 444950,
+        "activeListings": 56,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 467450,
+      "activeListings": 60,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Excelsior Springs",
+      "state": "MO",
+      "regionId": "24638",
+      "previous": {
+        "medianListPrice": 240000,
+        "activeListings": 37,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 240000,
+      "activeListings": 45,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Kansas City",
+      "state": "KS",
+      "regionId": "39191",
+      "previous": {
+        "medianListPrice": 240000,
+        "activeListings": 453,
+        "medianDaysToPending": 15
+      },
+      "medianListPrice": 240000,
+      "activeListings": 453,
+      "medianDaysToPending": 16
+    },
+    {
+      "city": "Overland Park",
+      "state": "KS",
+      "regionId": "40202",
+      "previous": {
+        "medianListPrice": 500000,
+        "activeListings": 451,
+        "medianDaysToPending": 5
+      },
+      "medianListPrice": 495000,
+      "activeListings": 463,
+      "medianDaysToPending": 8
+    },
+    {
+      "city": "Olathe",
+      "state": "KS",
+      "regionId": "33230",
+      "previous": {
+        "medianListPrice": 452950,
+        "activeListings": 367,
+        "medianDaysToPending": 5
+      },
+      "medianListPrice": 465000,
+      "activeListings": 372,
+      "medianDaysToPending": 8
+    },
+    {
+      "city": "Lenexa",
+      "state": "KS",
+      "regionId": "25550",
+      "previous": {
+        "medianListPrice": 525000,
+        "activeListings": 114,
+        "medianDaysToPending": 8
+      },
+      "medianListPrice": 510000,
+      "activeListings": 139,
+      "medianDaysToPending": 10
+    },
+    {
+      "city": "Shawnee",
+      "state": "KS",
+      "regionId": "7039",
+      "previous": {
+        "medianListPrice": 415000,
+        "activeListings": 171,
+        "medianDaysToPending": 9
+      },
+      "medianListPrice": 427500,
+      "activeListings": 164,
+      "medianDaysToPending": 10
+    },
+    {
+      "city": "Leawood",
+      "state": "KS",
+      "regionId": "46194",
+      "previous": {
+        "medianListPrice": 850000,
+        "activeListings": 107,
+        "medianDaysToPending": 7
+      },
+      "medianListPrice": 777500,
+      "activeListings": 128,
+      "medianDaysToPending": 16
+    },
+    {
+      "city": "Prairie Village",
+      "state": "KS",
+      "regionId": "13385",
+      "previous": {
+        "medianListPrice": 545000,
+        "activeListings": 60,
+        "medianDaysToPending": 6
+      },
+      "medianListPrice": 534500,
+      "activeListings": 70,
+      "medianDaysToPending": 4
+    },
+    {
+      "city": "Mission",
+      "state": "KS",
+      "regionId": "39816",
+      "previous": {
+        "medianListPrice": 365000,
+        "activeListings": 23,
+        "medianDaysToPending": null
+      },
+      "medianListPrice": 350000,
+      "activeListings": 25,
+      "medianDaysToPending": null
+    },
+    {
+      "city": "Leavenworth",
+      "state": "KS",
+      "regionId": "32459",
+      "previous": {
+        "medianListPrice": 235000,
+        "activeListings": 125,
+        "medianDaysToPending": 24
+      },
+      "medianListPrice": 250000,
+      "activeListings": 134,
+      "medianDaysToPending": 16
+    }
+  ]
+}

@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.86.1';
+export const APP_VERSION = '1.87';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.87', date: '2026-12-03', title: 'Local housing views and seller tools', items: ['Choose from 26 KC-area cities, remember your area and see a clearly labeled approximate city suggestion on arrival.', 'Published city trends and a regional map support buyers and sellers, with a new proceeds worksheet and property-specific pricing-review request.'] },
   { version: '1.86.1', date: '2026-12-03', title: 'Find housing tools in HQ', items: ['A Housing tab brings private research, buyer comparisons and client setup together in HQ.', 'HQ Docs now includes a shareable office-agent guide and printable PDF explaining the housing tools and their current limits.'] },
   { version: '1.86', date: '2026-12-03', title: 'Invite clients to connect their own AI', items: ['Share one setup link with app-specific connection steps and ready-to-copy invitations.', 'New housing customers can sign in by email without creating a password; verified customers can approve their own read-only connection.'] },
   { version: '1.85.1', date: '2026-12-03', title: 'Clearer local market comparisons', items: ['Compare dated Independence ZIP asking prices, days on market and active listings without reading a video transcript.', 'Housing video publishing is paused for review; silent county videos are blocked and narrated briefings require approval of the finished artifact.'] },

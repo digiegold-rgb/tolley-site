@@ -1,12 +1,17 @@
 import { PublicOfferDetails } from "@/components/shared/public-offer-details";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import { resolveHousingArea } from "@/lib/housing-area-server";
+import { areaSearchLink } from "@/lib/housing-area";
+import { HousingAreaPicker } from "@/components/housing/area-picker";
+import { AreaMarket } from "@/components/housing/area-market";
 import { areaBriefs } from "@/lib/housing-intelligence/area-briefs";
 import { MarketUpdate } from "@/components/housing/market-update";
 import { AskJaredForm } from "@/components/housing/ask-jared-form";
 import { HM_AGENT_NAME, HM_BROKERAGE, HM_COMPANY, HM_CONTACT_EMAIL, HM_CONTACT_PHONE } from "@/lib/homes";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://www.tolley.io/housing" },
@@ -60,20 +65,28 @@ function AreaBriefs() {
   );
 }
 
-async function HousingPage() {
+async function OlderMarketDetail() {
   const pulse = await getPulse();
+  return <details className="housing-panel mt-8"><summary className="cursor-pointer font-semibold">Independence ZIP detail &amp; national rate benchmark</summary><MarketUpdate pulse={pulse} sectionId="independence-zip-detail" /></details>;
+}
+
+async function HousingPage({ searchParams }: { searchParams: Promise<{area?: string | string[]}> }) {
+  const selection = await resolveHousingArea((await searchParams).area);
+  const {area} = selection;
 
   return (
     <main className="housing-container py-6 sm:py-10">
+      <HousingAreaPicker selection={selection}/>
       <div className="grid items-stretch gap-4 lg:grid-cols-[1.7fr_1fr]">
         <section className="housing-hero">
-          <h1>Explore Kansas City homes</h1>
+          <h1>Make your next move in {area.name}</h1>
           <p className="mt-5 max-w-xl text-lg leading-relaxed">
-            Find a home, compare listing facts, and see who supplied them. Talk with Jared about buying, selling, or investing across the Kansas City metro.
+            Buy with a clearer picture of the area—or sell with a plan for pricing, preparation and what you could keep after closing.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/housing/search" className="housing-primary">Find homes</Link>
-            <Link href="/housing/compare" className="housing-secondary">Compare homes</Link>
+            <Link href={areaSearchLink(area)} className="housing-primary">Find homes in {area.name}</Link>
+            <Link href={`/housing/sell?area=${area.id}`} className="housing-secondary">Sell my home</Link>
+            <Link href="/housing/compare" className="housing-link underline self-center">Compare home costs</Link>
           </div>
         </section>
         <section className="housing-panel flex flex-col justify-center" aria-labelledby="brokerage-title">
@@ -96,7 +109,8 @@ async function HousingPage() {
         </section>
       </div>
 
-      <MarketUpdate pulse={pulse} />
+      <Suspense fallback={<p className="housing-muted mt-8" role="status">Loading published city trends…</p>}><AreaMarket area={area}/></Suspense>
+      {area.id === "independence" && <Suspense fallback={null}><OlderMarketDetail/></Suspense>}
 
       <AreaBriefs />
 
@@ -126,6 +140,6 @@ async function HousingPage() {
   );
 }
 
-export default function PublicLanding() {
-  return <><HousingPage /><PublicOfferDetails name="housing" /></>;
+export default function PublicLanding(props: { searchParams: Promise<{area?:string|string[]}> }) {
+  return <><HousingPage {...props} /><PublicOfferDetails name="housing" /></>;
 }

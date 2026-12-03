@@ -37,6 +37,11 @@ function HomesPage() {
       <HomesHero />
 
       <div className="mx-auto max-w-6xl space-y-10 px-5 py-14 sm:px-8 sm:py-18">
+        <section className="rounded-2xl border border-sky-800/40 bg-sky-950/20 p-6 text-slate-200">
+          <h2 className="text-2xl font-bold text-white">Start with your local market and a sale plan</h2>
+          <p className="mt-3">Choose your city, explore published asking-price trends, estimate sale proceeds and request a pricing review for your home.</p>
+          <Link className="mt-4 inline-block rounded-xl bg-sky-300 px-5 py-3 font-semibold text-slate-950" href="/housing/sell">Open seller tools →</Link>
+        </section>
         <section className="space-y-5 text-slate-200">
           <h2 className="text-3xl font-bold text-white">A clear plan from the first conversation to closing</h2>
           <div className="grid gap-4 md:grid-cols-3">{[
