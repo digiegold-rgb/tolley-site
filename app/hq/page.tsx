@@ -26,6 +26,7 @@ import { HqStats } from "@/components/hq/hq-stats";
 import { HqEsnKit } from "@/components/hq/hq-esn-kit";
 import { HqEstates } from "@/components/hq/hq-estates";
 import { HqBusiness } from "@/components/hq/hq-business";
+import { HqHousing, HOUSING_AGENT_GUIDE, HOUSING_AGENT_PDF } from "@/components/hq/hq-housing";
 import { HqEmpireMap } from "@/components/hq/hq-empire-map";
 import { HqFbChats } from "@/components/hq/hq-fb-chats";
 import { HqSmsInbox } from "@/components/hq/hq-sms-inbox";
@@ -49,9 +50,9 @@ import {
   type HqInboundLead,
 } from "@/components/hq/types";
 
-type Tab = "customers" | "growth" | "business" | "empire" | "must" | "fable5" | "pipeline" | "inbound" | "approvals" | "money" | "sms" | "dnc" | "estates" | "stats" | "site" | "chats" | "hauls" | "posts" | "tiktok" | "bk";
+type Tab = "customers" | "housing" | "growth" | "business" | "empire" | "must" | "fable5" | "pipeline" | "inbound" | "approvals" | "money" | "sms" | "dnc" | "estates" | "stats" | "site" | "chats" | "hauls" | "posts" | "tiktok" | "bk";
 
-const TABS: readonly Tab[] = ["customers", "business", "growth", "empire", "must", "fable5", "pipeline", "inbound", "approvals", "money", "sms", "dnc", "estates", "stats", "site", "chats", "hauls", "posts", "tiktok", "bk"];
+const TABS: readonly Tab[] = ["customers", "business", "housing", "growth", "empire", "must", "fable5", "pipeline", "inbound", "approvals", "money", "sms", "dnc", "estates", "stats", "site", "chats", "hauls", "posts", "tiktok", "bk"];
 
 function isTab(v: string | null): v is Tab {
   return v != null && (TABS as readonly string[]).includes(v);
@@ -545,7 +546,7 @@ function HqPageInner() {
         <div className="auth-box">
           <h2>Growth HQ</h2>
           <p>Use your owner account and authenticator to continue.</p>
-          <a className="btn btn-primary" href="/login?callbackUrl=/hq">Sign in securely</a>
+          <a className="btn btn-primary" href={"/login?"+new URLSearchParams({callbackUrl: isTab(urlTab) ? `/hq?tab=${urlTab}` : "/hq"})}>Sign in securely</a>
         </div>
       </div>
     );
@@ -605,6 +606,7 @@ function HqPageInner() {
           <div className="tab-strip">
             {/* Ops */}
             {tabPill("business", "Business")}
+            {tabPill("housing", "Housing", undefined, "tab-housing")}
             {tabPill("customers", "Customers")}
             {tabPill("growth", "↗ Growth", undefined, "tab-growth")}
             {tabPill("empire", "🗺️ Empire", undefined, "tab-empire")}
@@ -694,6 +696,14 @@ function HqPageInner() {
             <details className="tab-docs" ref={docsRef}>
               <summary className="tab-btn">📄 Docs ▾</summary>
               <div className="tab-docs-menu">
+                <a href={HOUSING_AGENT_GUIDE} target="_blank" rel="noopener noreferrer" onClick={closeDocs}>
+                  Your KC Homes — Agent guide
+                  <span className="doc-sub">Client AI setup, home comparisons, private research and a five-minute office demo — Dec 3, 2026</span>
+                </a>
+                <a href={HOUSING_AGENT_PDF} target="_blank" rel="noopener noreferrer" onClick={closeDocs}>
+                  Your KC Homes — Download agent guide PDF
+                  <span className="doc-sub">Share or print the guide for another agent</span>
+                </a>
                 <a href="/stream/mac-mini" onClick={closeDocs}>
                   Mac mini — setup &amp; connections
                   <span className="doc-sub">Setup download, Screen Sharing, Spark SSH, Safari assistant and shared-file servers</span>
@@ -835,7 +845,9 @@ function HqPageInner() {
           </div>
         </div>
 
-        {tab === "growth" ? (
+        {tab === "housing" ? (
+          <HqHousing />
+        ) : tab === "growth" ? (
           <GrowthReport />
         ) : tab === "business" ? (
           <HqBusiness />
