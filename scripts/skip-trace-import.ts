@@ -123,6 +123,7 @@ async function main() {
   const stateCol = findCols(/^(property )?state$/i)[0] ?? null;
   const zipCol = findCols(/^(property )?(zip|zipcode|zip code|postal code)$/i)[0] ?? null;
   const phoneCols = findCols(/phone|mobile|cell|landline/i, /type|dnc|carrier|score|status/i);
+  const dncCols = findCols(/dnc|litigator|do.?not.?call/i);
   const emailCols = findCols(/e-?mail/i, /type|status/i);
 
   console.log(
@@ -169,14 +170,18 @@ async function main() {
       continue;
     }
 
+    const dncEvidence = Object.fromEntries(dncCols.map(i => [header[i], cell(i)]));
     const noteLine =
       `Skip trace (PropStream ${today}, traced ${match.contactType} ${match.name}): ` +
       [phones.length ? `phones ${phones.join(", ")}` : null, emails.length ? `emails ${emails.join(", ")}` : null]
         .filter(Boolean)
-        .join("; ");
+        .join("; ") + `; UNVERIFIED contact data; vendor flags ${JSON.stringify(dncEvidence)}`;
 
     const data: Prisma.LeadUpdateInput = {
-      ownerPhone: phones[0] ?? lead.ownerPhone,
+      // Raw vendor phones are evidence, not cleared contact channels. Keep the
+      // prior phone unchanged; import candidate numbers into PhoneContactability
+      // through the protected owner workspace before any outreach.
+      ownerPhone: lead.ownerPhone,
       ownerEmail: lead.ownerEmail ?? emails[0] ?? undefined,
       notes: lead.notes ? `${lead.notes}\n${noteLine}` : noteLine,
     };
@@ -184,7 +189,7 @@ async function main() {
     // Recompute the probate score with the phone present — same function,
     // same factors, no invented bump.
     const factors = lead.scoreFactors as ProbateScoreFactors | null;
-    if (phones.length > 0 && factors && factors.signal === "probate") {
+    if (lead.ownerPhone && factors && factors.signal === "probate") {
       const next = { ...factors, hasPhone: true };
       data.score = probateLeadScore(next);
       data.scoreFactors = next;

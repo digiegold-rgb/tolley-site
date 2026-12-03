@@ -40,6 +40,8 @@ export async function PATCH(
           { status: 400 }
         );
       }
+      const protectedLead = await prisma.growthLead.findUnique({ where: { id: existing.leadId }, select: { offer: true } });
+      if (protectedLead?.offer === "listing") return NextResponse.json({ error: "Review owner outreach in Foreclosure to close" }, { status: 409 });
       data.status = "approved";
 
       // Email approvals SEND via Instantly. Offers without a live campaign

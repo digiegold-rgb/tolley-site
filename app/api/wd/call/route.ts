@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { validateWdAdmin } from "@/lib/wd-auth";
+import { isProtectedPhone } from "@/lib/foreclosure/send-guard";
 import { getTwilioClient } from "@/lib/twilio";
 import { WD_AGENT_E164, WD_VOICE_E164, cleanDialName, parseDialTarget } from "@/lib/wd/call-numbers";
 import { DIAL_TOKEN_TTL_SEC, signDialTicket, twilioWebhookUrl } from "@/lib/wd/click-to-call";
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: target.error }, { status: 400 });
   }
 
+  if (await isProtectedPhone(target.phone)) return NextResponse.json({ error: "Review and approve the call script in Foreclosure to close before manual dialing" }, { status: 403 });
   const name = cleanDialName(record.name);
   const exp = Math.floor(Date.now() / 1000) + DIAL_TOKEN_TTL_SEC;
   const token = signDialTicket({ to: target.phone, name, exp }, secret);

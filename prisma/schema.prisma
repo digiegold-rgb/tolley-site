@@ -463,6 +463,7 @@ model Listing {
 }
 
 model Lead {
+  foreclosurePipeline LeadPipeline?
   ownerSubscriberId String?
   customerState CustomerLeadState[]
   id             String        @id @default(cuid())
@@ -3545,6 +3546,7 @@ model CrmTask {
 }
 
 model Deal {
+  foreclosurePipeline LeadPipeline?
   id              String        @id @default(cuid())
   subscriberId    String
   leadId          String?
@@ -4957,6 +4959,7 @@ model RoutineBrief {
 // status=approved touches — nothing in /hq sends anything itself.
 // ────────────────────────────────────────────────────────────────────────────
 model GrowthLead {
+  foreclosurePipeline LeadPipeline?
   sellerPhotos GrowthInquiryPhoto[]
   attribution Json?
   referralRootId String?
@@ -6836,4 +6839,225 @@ model HeatGasBill {
   file      Bytes
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now())
+}
+
+// Foreclosure-to-close: additive, private owner workspace. No automatic outreach.
+model ForeclosureNotice {
+  id String @id @default(cuid())
+  noticeKey String @unique
+  pipelineId String
+  source String
+  sourceUrl String
+  state String
+  county String
+  rawText String @db.Text
+  rawHash String
+  fields Json
+  evidence Json
+  saleDate DateTime?
+  status String @default("needs_review")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+  revisions ForeclosureNoticeRevision[]
+  @@index([saleDate, status])
+}
+model ForeclosureNoticeRevision {
+  id String @id @default(cuid())
+  noticeId String
+  rawHash String
+  rawText String @db.Text
+  sourceUrl String
+  createdAt DateTime @default(now())
+  notice ForeclosureNotice @relation(fields: [noticeId], references: [id])
+  @@unique([noticeId, rawHash])
+}
+model LeadPipeline {
+  id String @id @default(cuid())
+  dedupeKey String @unique
+  sourceType String
+  sourceRefId String
+  business String @default("your_kc_homes")
+  stage String @default("signal_found")
+  ownerName String?
+  propertyAddress String?
+  mailingAddress String?
+  parcelKey String? @unique
+  mergedIntoId String?
+  enrichment Json?
+  verifiedAt DateTime?
+  verifiedBy String?
+  saleDate DateTime?
+  priorityScore Int @default(0)
+  scoreFactors Json?
+  leadId String? @unique
+  growthLeadId String? @unique
+  dealId String? @unique
+  lostReason String?
+  noRevenueReason String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lead Lead? @relation(fields: [leadId], references: [id])
+  growthLead GrowthLead? @relation(fields: [growthLeadId], references: [id])
+  deal Deal? @relation(fields: [dealId], references: [id])
+  sources PipelineSource[]
+  emails PipelineEmailPermission[]
+  notices ForeclosureNotice[]
+  events LeadPipelineEvent[]
+  phones PhoneContactability[]
+  touches PipelineTouch[]
+  tasks TransactionChecklistItem[]
+  contracts PipelineContract[]
+  appointments PipelineAppointment[]
+  receipts PipelineReceipt[]
+  traces SkipTraceRequest[]
+  @@index([stage, saleDate])
+}
+model LeadPipelineEvent {
+  id String @id @default(cuid())
+  pipelineId String
+  kind String
+  fromStage String
+  toStage String
+  actor String
+  evidence Json
+  createdAt DateTime @default(now())
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+  @@index([pipelineId, createdAt])
+}
+model PhoneContactability {
+  id String @id @default(cuid())
+  pipelineId String
+  e164 String
+  federalDnc Boolean?
+  stateDnc Boolean?
+  litigator Boolean?
+  scrubbedAt DateTime?
+  registryAsOf DateTime?
+  scrubSource String?
+  scrubProof String?
+  consentSms Boolean @default(false)
+  consentCall Boolean @default(false)
+  consentProof String?
+  consentAt DateTime?
+  updatedAt DateTime @updatedAt
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+  @@unique([pipelineId, e164])
+  @@index([e164])
+}
+model PipelineTouch {
+  id String @id @default(cuid())
+  pipelineId String
+  channel String
+  recipient String
+  subject String?
+  body String @db.Text
+  status String @default("draft")
+  generatedBy String
+  approvedBy String?
+  approvedAt DateTime?
+  contentHash String?
+  claimToken String? @unique
+  claimedAt DateTime?
+  sentAt DateTime?
+  providerRef String?
+  failure String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+  @@index([pipelineId, status])
+}
+model PipelineAppointment {
+  id String @id @default(cuid())
+  pipelineId String
+  at DateTime
+  kind String
+  outcome String?
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+}
+model PipelineContract {
+  id String @id @default(cuid())
+  pipelineId String
+  kind String
+  version String
+  documentRef String
+  signedAt DateTime?
+  createdAt DateTime @default(now())
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+}
+model TransactionChecklistItem {
+  id String @id @default(cuid())
+  pipelineId String
+  label String
+  dueAt DateTime?
+  status String @default("proposed")
+  confirmedBy String?
+  completedAt DateTime?
+  crmTaskId String? @unique
+  createdAt DateTime @default(now())
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+  @@index([status, dueAt])
+}
+model PipelineReceipt {
+  id String @id @default(cuid())
+  pipelineId String
+  receiptRef String @unique
+  amountCents Int
+  collectedAt DateTime
+  recordedBy String
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+}
+model SkipTraceRequest {
+  id String @id @default(cuid())
+  pipelineId String
+  status String @default("requested")
+  vendor String
+  count Int
+  maxCostCents Int
+  approvedBy String?
+  approvedAt DateTime?
+  actualCostCents Int?
+  vendorRef String?
+  createdAt DateTime @default(now())
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+}
+model PipelineAction {
+  id String @id @default(cuid())
+  key String @unique
+  actor String
+  requestHash String
+  response Json
+  createdAt DateTime @default(now())
+}
+model AgentActionLog {
+  id String @id @default(cuid())
+  key String @unique
+  point String
+  pipelineId String?
+  requestHash String
+  responseHash String
+  payload Json
+  result Json
+  createdAt DateTime @default(now())
+}
+
+model PipelineSource {
+  id String @id @default(cuid())
+  pipelineId String
+  kind String
+  refId String
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+  @@unique([kind, refId])
+}
+model PipelineEmailPermission {
+  id String @id @default(cuid())
+  pipelineId String
+  email String
+  consent Boolean @default(false)
+  unsubscribed Boolean @default(false)
+  proof String
+  recordedAt DateTime @default(now())
+  pipeline LeadPipeline @relation(fields: [pipelineId], references: [id])
+  @@unique([pipelineId, email])
+  @@index([email])
 }

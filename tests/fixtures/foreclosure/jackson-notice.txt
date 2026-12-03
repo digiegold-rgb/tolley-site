@@ -1,0 +1,13 @@
+SYNTHETIC TEST FIXTURE. This is not a real notice or person.
+NOTICE OF TRUSTEE'S SALE
+Grantors: Alex Fixture and Morgan Fixture
+Instrument number: TEST-2030-0001
+Property address: 123 Example Street, Independence MO 64050
+Legal description: LOT 1 OF FICTIONAL TEST SUBDIVISION
+Sale date: 2030-12-21
+Sale time: 13:00 Central
+Sale place: Fixture Courthouse, South Door
+Trustee: Example Trustee LLC
+Trustee phone: 816-555-0101
+Original loan amount: $125,000.00
+First published: 2030-11-23

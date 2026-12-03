@@ -67,12 +67,9 @@ async function main() {
     }
 
     case 'list-approved-direct': {
-      const touches = await prisma.growthTouch.findMany({
-        where: { status: 'approved', direction: 'out', lead: { offer: 'listing' } },
-        include: { lead: { select: { ...LEAD_SELECT, phone: true, address: true } } },
-        orderBy: { createdAt: 'asc' },
-      });
-      return { touches };
+      // Legacy sends have no immutable content approval or registry evidence.
+      // The owner workspace now owns these messages and protected delivery.
+      return { touches: [], blocked: 'Use the foreclosure approval workspace' };
     }
 
     case 'sent-steps': {

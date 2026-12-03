@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
+import { isProtectedPhone } from "@/lib/foreclosure/send-guard";
+
 export const runtime = "nodejs";
 export const maxDuration = 120;
 
@@ -102,6 +104,12 @@ export async function POST(request: NextRequest) {
         where: { id: enrollment.id },
         data: { nextSendAt: reschedule },
       });
+      skipped++;
+      continue;
+    }
+
+    if (await isProtectedPhone(enrollment.phoneNumber, enrollment.leadId || undefined)) {
+      await prisma.smsEnrollment.update({ where: { id: enrollment.id }, data: { status: "paused" } });
       skipped++;
       continue;
     }

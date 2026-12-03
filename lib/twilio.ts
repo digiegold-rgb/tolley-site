@@ -1,4 +1,5 @@
 import twilio from "twilio";
+import { assertSmsBoundary } from "@/lib/foreclosure/send-guard";
 
 import { isOptedOut, SmsOptedOutError } from "@/lib/sms-optout";
 import {
@@ -58,8 +59,9 @@ function twilioStatusCallbackUrl(): string {
 export async function sendSms(
   to: string,
   body: string,
-  opts: { complianceReply?: boolean; messagingServiceSid?: string } = {}
+  opts: { complianceReply?: boolean; messagingServiceSid?: string; pipelineClaimToken?: string } = {}
 ): Promise<string> {
+  if (!opts.complianceReply) await assertSmsBoundary(to, body, opts.pipelineClaimToken);
   if (!opts.complianceReply && (await isOptedOut(to))) {
     console.warn("[twilio] suppressed send to opted-out number", to);
     throw new SmsOptedOutError(to);
