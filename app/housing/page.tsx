@@ -2,6 +2,7 @@ import { PublicOfferDetails } from "@/components/shared/public-offer-details";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { areaBriefs } from "@/lib/housing-intelligence/area-briefs";
+import { MarketUpdate } from "@/components/housing/market-update";
 import { AskJaredForm } from "@/components/housing/ask-jared-form";
 import { HM_AGENT_NAME, HM_BROKERAGE, HM_COMPANY, HM_CONTACT_EMAIL, HM_CONTACT_PHONE } from "@/lib/homes";
 
@@ -14,46 +15,16 @@ export const metadata: Metadata = {
     "Connect with Jared Tolley of Your KC Homes LLC at United Real Estate Kansas City. Brokerage information, Kansas City housing updates, and home-buying and selling guidance. Property facts and assistant connections.",
 };
 
-type StatCard = { label: string; value: string; delta: string };
-type Pulse = {
-  date: string;
-  brief: {
-    headline: string;
-    national_bullets: string[];
-    local_bullets: string[];
-    take: string;
-    stat_card: StatCard[];
-  };
-  links?: { youtube_url?: string | null };
-};
-
-async function getPulse(): Promise<{ pulse: Pulse | null; statcardUrl: string | null }> {
+async function getPulse(): Promise<unknown> {
   try {
     const base = process.env.NEXT_PUBLIC_SITE_URL || "https://tolley.io";
     const res = await fetch(`${base}/api/housing/pulse`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(5000) });
-    if (!res.ok) return { pulse: null, statcardUrl: null };
+    if (!res.ok) return null;
     const data = await res.json();
-    return data?.ready
-      ? { pulse: data.pulse as Pulse, statcardUrl: data.statcardUrl ?? null }
-      : { pulse: null, statcardUrl: null };
+    return data?.ready ? data.pulse : null;
   } catch {
-    return { pulse: null, statcardUrl: null };
+    return null;
   }
-}
-
-function VideoBriefLink({ url }: { url: string }) {
-  return (
-    <p className="mt-4 text-center text-sm">
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="opacity-70 underline underline-offset-2 hover:opacity-100"
-      >
-        ▶ Watch today&apos;s 60-second video brief
-      </a>
-    </p>
-  );
 }
 
 function AreaBriefs() {
@@ -65,8 +36,8 @@ function AreaBriefs() {
   const change = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero" });
 
   return (
-    <section className="mt-12" aria-labelledby="area-briefs-title">
-      <h2 id="area-briefs-title" className="text-2xl font-semibold tracking-tight">Housing stock by county</h2>
+    <details className="housing-panel mt-8">
+      <summary className="cursor-pointer text-lg font-semibold">Annual housing stock by county</summary>
       {firstBrief ? <>
         <p className="housing-muted mt-2 text-sm">
           Census estimates of all housing units as of {calendar.format(new Date(firstBrief.asOf))}. Changes are measured from {calendar.format(new Date(firstBrief.previousAsOf))}.
@@ -85,20 +56,12 @@ function AreaBriefs() {
           {Array.from(sources, ([source, state]) => <a key={source} className="housing-link underline" href={source}>{state} estimates (XLSX)</a>)}
         </div>
       </> : <p className="housing-muted mt-2 text-sm">County housing estimates are currently unavailable.</p>}
-    </section>
+    </details>
   );
 }
 
 async function HousingPage() {
-  const { pulse, statcardUrl } = await getPulse();
-  const youtubeUrl = pulse?.links?.youtube_url || null;
-  const dateLabel = pulse
-    ? new Date(`${pulse.date}T12:00:00`).toLocaleDateString("en-US", {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-      })
-    : null;
+  const pulse = await getPulse();
 
   return (
     <main className="housing-container py-6 sm:py-10">
@@ -133,97 +96,8 @@ async function HousingPage() {
         </section>
       </div>
 
-      {/* Masthead */}
-      <section id="market" aria-labelledby="market-update-title" className="mt-12 text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] housing-link">
-          KC Housing Daily
-        </p>
-        <h2 id="market-update-title" className="mt-2 text-2xl font-bold sm:text-3xl">
-          {pulse ? pulse.brief.headline : "Kansas City housing updates"}
-        </h2>
-        <p className="mt-3 text-sm opacity-70">
-          {dateLabel ?? "Local guidance for your next move"} · {HM_AGENT_NAME} · {HM_COMPANY}
-        </p>
-      </section>
+      <MarketUpdate pulse={pulse} />
 
-      {/* Stat card */}
-      {statcardUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={statcardUrl}
-          alt="Today's KC housing market stats"
-          className="mx-auto mt-8 w-full max-w-[360px] rounded-2xl border border-zinc-200 shadow-lg dark:border-zinc-800"
-        />
-      ) : null}
-
-      {/* Video brief link — sits under the stat card when there is one */}
-      {youtubeUrl && statcardUrl ? <VideoBriefLink url={youtubeUrl} /> : null}
-
-      {/* Stat tiles */}
-      {pulse?.brief.stat_card?.length ? (
-        <div className="mt-8 grid gap-3 sm:grid-cols-3">
-          {pulse.brief.stat_card.map((s) => (
-            <div
-              key={s.label}
-              className="rounded-xl border border-zinc-200 p-4 text-center dark:border-zinc-800"
-            >
-              <p className="text-xs uppercase tracking-wide opacity-60">{s.label}</p>
-              <p className="mt-1 text-2xl font-bold">{s.value}</p>
-              <p className="mt-0.5 text-xs opacity-70">{s.delta}</p>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      {/* Video brief link — falls here when there is no stat card above */}
-      {youtubeUrl && !statcardUrl ? <VideoBriefLink url={youtubeUrl} /> : null}
-
-      {/* Bullets */}
-      {pulse ? (
-        <section className="mt-10 grid gap-8 sm:grid-cols-2">
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wide opacity-60">
-              National
-            </h2>
-            <ul className="mt-3 space-y-2.5 text-[0.95rem] leading-relaxed">
-              {pulse.brief.national_bullets.map((b) => (
-                <li key={b} className="flex gap-2">
-                  <span className="housing-link">▸</span>
-                  <span>{b}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold uppercase tracking-wide opacity-60">
-              Kansas City &amp; Independence
-            </h2>
-            <ul className="mt-3 space-y-2.5 text-[0.95rem] leading-relaxed">
-              {pulse.brief.local_bullets.map((b) => (
-                <li key={b} className="flex gap-2">
-                  <span className="housing-link">▸</span>
-                  <span>{b}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      ) : (
-        <section className="mt-10 rounded-2xl border border-dashed border-zinc-300 p-8 text-center text-sm opacity-70 dark:border-zinc-700">
-          A market update is not available right now. Ask Jared about your home, neighborhood,
-          or buying plans using the form below.
-        </section>
-      )}
-
-      {/* The take */}
-      {pulse ? (
-        <blockquote className="mt-10 rounded-2xl bg-(--tolley-raised) p-6">
-          <p className="text-sm font-semibold uppercase tracking-wide opacity-60">The take</p>
-          <p className="mt-2 text-lg leading-relaxed">{pulse.brief.take}</p>
-        </blockquote>
-      ) : null}
-
-      {/* Lead form */}
       <AreaBriefs />
 
       <section id="ask" className="housing-panel mt-12 mx-auto max-w-4xl">

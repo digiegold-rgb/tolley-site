@@ -1,0 +1,125 @@
+--- a/market_pulse.py
++++ b/market_pulse.py
+@@ -159,42 +159,87 @@
+ 
+ 
+ def fetch_realtor_zip():
+-    # month files land ~2nd week; find newest cached slice first
+-    cached = sorted(CACHE.glob("realtor_zip_*.json"), reverse=True)
+-    fresh = cached and time.time() - cached[0].stat().st_mtime < 20 * 86400
+-    if fresh:
+-        return json.loads(cached[0].read_text())
+-    log("realtor: streaming ZIP csv (filters to 3 ZIPs)…")
+-    out, month = {}, None
+-    try:
+-        with http_get(REALTOR_ZIP_URL, timeout=900) as resp:
+-            text = io.TextIOWrapper(resp, encoding="utf-8", errors="replace")
+-            reader = csv.DictReader(text)
+-            for row in reader:
+-                z = (row.get("postal_code") or "").strip().zfill(5)
+-                if z in ZIPS:
+-                    month = (row.get("month_date_yyyymm") or "").strip()
+-                    rec = {}
+-                    for c in REALTOR_KEEP:
+-                        v = (row.get(c) or "").strip()
+-                        if v:
+-                            try:
+-                                rec[c] = float(v) if "." in v else int(float(v))
+-                            except ValueError:
+-                                rec[c] = v
+-                    out[z] = rec
+-                    if len(out) == len(ZIPS):
+-                        break
+-    except Exception as e:  # noqa: BLE001 — fall back to last cached month
+-        log("realtor fetch failed:", str(e)[:200])
+-        if cached:
+-            return json.loads(cached[0].read_text())
++    """Return a dated, validated monthly slice with content and retrieval provenance."""
++    import math
++    import re
++    import tempfile
++
++    now = datetime.now(timezone.utc)
++    latest = None
++    for path in sorted(CACHE.glob("realtor_zip_*.json"), reverse=True):
++        try:
++            data = json.loads(path.read_text())
++            acquired = datetime.fromisoformat(data["fetchedAt"])
++            period = datetime.strptime(data["as_of"], "%Y-%m").replace(tzinfo=timezone.utc)
++            age = now - acquired
++            if (not timedelta(0) <= age <= timedelta(days=3)
++                    or not timedelta(0) <= now - period <= timedelta(days=75)
++                    or data["sourceUrl"] != REALTOR_ZIP_URL
++                    or not re.fullmatch(r"[a-f0-9]{64}", data["sourceSha256"])
++                    or set(data["zips"]) != set(ZIPS)
++                    or any(row.get("quality_flag") != 0 for row in data["zips"].values())):
++                continue
++            latest = data
++            if age < timedelta(hours=24) and acquired.date() == now.date():
++                return dict(data, freshness="cached")
++            break
++        except (TypeError, KeyError, OSError, ValueError):
++            continue
++
++    try:
++        with http_get(REALTOR_ZIP_URL, timeout=60) as response:
++            if response.geturl() != REALTOR_ZIP_URL:
++                log("realtor: unexpected source redirect")
++                return None
++            payload = response.read(64 * 1024 * 1024 + 1)
++            modified = response.headers.get("Last-Modified")
++            etag = response.headers.get("ETag")
++    except OSError as exc:
++        log("realtor: unavailable", type(exc).__name__)
++        return dict(latest, freshness="stale-fallback") if latest else None
++
++    if len(payload) > 64 * 1024 * 1024:
++        log("realtor: download exceeded bounds")
+         return None
+-    if not out:
+-        return json.loads(cached[0].read_text()) if cached else None
+-    as_of = f"{month[:4]}-{month[4:6]}" if month and len(month) >= 6 else "unknown"
+-    data = {"as_of": as_of, "zips": out}
+-    (CACHE / f"realtor_zip_{as_of}.json").write_text(json.dumps(data))
++    try:
++        reader = csv.DictReader(io.StringIO(payload.decode("utf-8-sig")))
++        required = {"month_date_yyyymm", "postal_code", "quality_flag", *REALTOR_KEEP}
++        if not required.issubset(reader.fieldnames or []):
++            raise ValueError("source columns missing")
++        out, periods = {}, set()
++        for row in reader:
++            zipcode = row["postal_code"]
++            if zipcode not in ZIPS:
++                continue
++            if zipcode in out or row["quality_flag"].strip() != "0":
++                raise ValueError("duplicate or flagged geography")
++            periods.add(row["month_date_yyyymm"].strip())
++            values = {k: float(row[k]) for k in REALTOR_KEEP if row[k] and row[k].strip()}
++            if not all(math.isfinite(v) for v in values.values()):
++                raise ValueError("nonfinite source value")
++            if not all(k in values and values[k] >= 0 for k in ("median_listing_price","median_days_on_market","active_listing_count")):
++                raise ValueError("missing or invalid core metric")
++            out[zipcode] = dict(values, quality_flag=0)
++        if set(out) != set(ZIPS) or len(periods) != 1:
++            raise ValueError("incomplete coverage or mixed periods")
++        period = datetime.strptime(periods.pop(), "%Y%m").replace(tzinfo=timezone.utc)
++        if not timedelta(0) <= now - period <= timedelta(days=75):
++            raise ValueError("publication period outside supported window")
++        as_of = period.strftime("%Y-%m")
++        if latest and as_of < latest["as_of"]:
++            raise ValueError("publication period regressed")
++    except (ValueError,TypeError,csv.Error) as exc:
++        log("realtor: invalid monthly data", type(exc).__name__)
++        return None
++
++    data = dict(as_of=as_of, zips=out, fetchedAt=now.isoformat(),
++                sourceUrl=REALTOR_ZIP_URL, sourceSha256=hashlib.sha256(payload).hexdigest(),
++                sourceLastModified=modified, sourceETag=etag, freshness="fetched")
++    with tempfile.NamedTemporaryFile(mode="w",dir=CACHE,delete=False) as tmp:
++        json.dump(data,tmp)
++        tmp.flush()
++        os.fsync(tmp.fileno())
++    os.replace(tmp.name, CACHE / f"realtor_zip_{as_of}.json")
+     return data
+ 
+ 

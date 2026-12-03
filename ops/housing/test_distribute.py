@@ -2,7 +2,7 @@ import sqlite3
 import unittest
 import requests
 from unittest.mock import Mock, patch
-from distribute import dispatch, facebook, PAGE
+from distribute import dispatch, facebook, main, PAGE
 
 class Receipts(unittest.TestCase):
     def setUp(self):
@@ -52,3 +52,23 @@ class Destination(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         facebook("test")
                     post.assert_not_called()
+
+
+class PublicationGate(unittest.TestCase):
+    def test_publish_is_rejected_before_fetch_render_or_receipt_access(self):
+        with patch("distribute.fetch") as fetch, patch("distribute.render") as render, patch("distribute.dispatch") as dispatch, patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as raised:
+                main(["--publish","--preview-video","draft.mp4"])
+            self.assertEqual(raised.exception.code,2)
+            fetch.assert_not_called()
+            render.assert_not_called()
+            dispatch.assert_not_called()
+
+    def test_local_preview_still_renders(self):
+        from distribute import SNAPSHOT
+        import json
+        from pathlib import Path
+        rows=json.loads(SNAPSHOT.read_text())
+        with patch("distribute.fetch",side_effect=[rows,[]]), patch("distribute.render") as render, patch("builtins.print"):
+            main(["--preview-video","draft.mp4"])
+        render.assert_called_once_with(rows,Path("draft.mp4"))

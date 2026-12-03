@@ -11,7 +11,7 @@ async function read(relative: string) {
 }
 function unit(name: string) {
   try {
-    const lines = execFileSync("systemctl", ["--user","show",name,"-p","Result","-p","ExecMainExitTimestamp"], { encoding:"utf8", timeout:5000 }).trim().split("\n");
+    const lines = execFileSync("systemctl", ["--user","show",name,"-p","Result","-p","ExecMainExitTimestamp","-p","ActiveState","-p","UnitFileState"], { encoding:"utf8", timeout:5000 }).trim().split("\n");
     return Object.fromEntries(lines.map(line => { const i=line.indexOf("="); return [line.slice(0,i),line.slice(i+1)]; }));
   } catch { return null; }
 }
@@ -54,6 +54,7 @@ async function main() {
     daily: { day, youtubeReceipt: daily?.status === "published" && /^https:\/\/youtu\.be\/[\w-]{11}$/.test(daily?.url ?? ""),
       hubReceipt: daily?.status === "published" && daily?.hubPublished === true },
     areaBriefReceipts: briefReceipts(),
+    publishingTimers: Object.fromEntries(["housing-hub.timer","housing-area-briefs.timer"].map(name => [name,unit(name)])),
     services: Object.fromEntries(["mls-grid-sync.service","housing-hub.service","listings-video.service"].map(name => [name,unit(name)])),
   };
   const evaluationId = "evaluation:"+evaluation.modelVersion+":"+day;

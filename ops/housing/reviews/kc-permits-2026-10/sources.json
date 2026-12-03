@@ -1,0 +1,387 @@
+{
+  "source": "U.S. Census Bureau, Building Permits Survey",
+  "metric": "Estimated new privately owned housing units authorized by building permits",
+  "retrievedAt": "2026-12-03T14:16:07.916297+00:00",
+  "sources": [
+    {
+      "url": "https://www2.census.gov/econ/bps/CBSA%20(beginning%20Jan%202024)/cbsa2510c.txt",
+      "period": "2025-10",
+      "periodType": "month",
+      "lastModified": "Tue, 13 Jan 2026 12:45:22 GMT",
+      "sha256": "cc70382d2e64858ab0e0581be9e0ba099e7e3e556a0277d58ae01303f7b00797",
+      "rows": [
+        {
+          "name": "Kansas City  MO-KS",
+          "code": "28140",
+          "unitsByBuildingSize": {
+            "one": 554,
+            "two": 12,
+            "threeOrFour": 0,
+            "fiveOrMore": 161
+          },
+          "total": 727
+        }
+      ]
+    },
+    {
+      "url": "https://www2.census.gov/econ/bps/County/co2510c.txt",
+      "period": "2025-10",
+      "periodType": "month",
+      "lastModified": "Tue, 13 Jan 2026 13:00:24 GMT",
+      "sha256": "51b18178c40a261a8612546cf7bdf0f06afe2038db9da4e0f727ca287128b872",
+      "rows": [
+        {
+          "name": "Johnson County",
+          "code": "20091",
+          "unitsByBuildingSize": {
+            "one": 161,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 7
+          },
+          "total": 168
+        },
+        {
+          "name": "Wyandotte County",
+          "code": "20209",
+          "unitsByBuildingSize": {
+            "one": 16,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 16
+        },
+        {
+          "name": "Cass County",
+          "code": "29037",
+          "unitsByBuildingSize": {
+            "one": 50,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 50
+        },
+        {
+          "name": "Clay County",
+          "code": "29047",
+          "unitsByBuildingSize": {
+            "one": 18,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 18
+        },
+        {
+          "name": "Jackson County",
+          "code": "29095",
+          "unitsByBuildingSize": {
+            "one": 204,
+            "two": 10,
+            "threeOrFour": 0,
+            "fiveOrMore": 154
+          },
+          "total": 368
+        },
+        {
+          "name": "Platte County",
+          "code": "29165",
+          "unitsByBuildingSize": {
+            "one": 16,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 16
+        }
+      ]
+    },
+    {
+      "url": "https://www2.census.gov/econ/bps/CBSA%20(beginning%20Jan%202024)/cbsa2510y.txt",
+      "period": "2025-10",
+      "periodType": "yearToDate",
+      "lastModified": "Tue, 13 Jan 2026 12:45:22 GMT",
+      "sha256": "28a05a1b65a8d0fa6df359c133be01b0ef65674aa6778c9b5b1f7f137356b589",
+      "rows": [
+        {
+          "name": "Kansas City  MO-KS",
+          "code": "28140",
+          "unitsByBuildingSize": {
+            "one": 4466,
+            "two": 134,
+            "threeOrFour": 189,
+            "fiveOrMore": 3347
+          },
+          "total": 8136
+        }
+      ]
+    },
+    {
+      "url": "https://www2.census.gov/econ/bps/County/co2510y.txt",
+      "period": "2025-10",
+      "periodType": "yearToDate",
+      "lastModified": "Tue, 13 Jan 2026 13:00:24 GMT",
+      "sha256": "886c1ab45c2af3abebb8209f332f63ea6c2700de14dd58b8314b7295696a81ea",
+      "rows": [
+        {
+          "name": "Johnson County",
+          "code": "20091",
+          "unitsByBuildingSize": {
+            "one": 1664,
+            "two": 14,
+            "threeOrFour": 27,
+            "fiveOrMore": 579
+          },
+          "total": 2284
+        },
+        {
+          "name": "Wyandotte County",
+          "code": "20209",
+          "unitsByBuildingSize": {
+            "one": 202,
+            "two": 4,
+            "threeOrFour": 0,
+            "fiveOrMore": 424
+          },
+          "total": 630
+        },
+        {
+          "name": "Cass County",
+          "code": "29037",
+          "unitsByBuildingSize": {
+            "one": 392,
+            "two": 20,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 412
+        },
+        {
+          "name": "Clay County",
+          "code": "29047",
+          "unitsByBuildingSize": {
+            "one": 177,
+            "two": 4,
+            "threeOrFour": 0,
+            "fiveOrMore": 86
+          },
+          "total": 267
+        },
+        {
+          "name": "Jackson County",
+          "code": "29095",
+          "unitsByBuildingSize": {
+            "one": 1210,
+            "two": 66,
+            "threeOrFour": 142,
+            "fiveOrMore": 2061
+          },
+          "total": 3479
+        },
+        {
+          "name": "Platte County",
+          "code": "29165",
+          "unitsByBuildingSize": {
+            "one": 203,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 197
+          },
+          "total": 400
+        }
+      ]
+    },
+    {
+      "url": "https://www2.census.gov/econ/bps/CBSA%20(beginning%20Jan%202024)/cbsa2610c.txt",
+      "period": "2026-10",
+      "periodType": "month",
+      "lastModified": "Wed, 25 Nov 2026 12:45:26 GMT",
+      "sha256": "41464231b768257e7ad25a94546450608299f9cb30a1a10648a4f5d779f6e81f",
+      "rows": [
+        {
+          "name": "Kansas City  MO-KS",
+          "code": "28140",
+          "unitsByBuildingSize": {
+            "one": 532,
+            "two": 6,
+            "threeOrFour": 68,
+            "fiveOrMore": 481
+          },
+          "total": 1087
+        }
+      ]
+    },
+    {
+      "url": "https://www2.census.gov/econ/bps/County/co2610c.txt",
+      "period": "2026-10",
+      "periodType": "month",
+      "lastModified": "Wed, 25 Nov 2026 12:45:26 GMT",
+      "sha256": "967971e1b4654cbfb72592ab5748bb69563143a8f3d7ac2b41069bb1fe8a66ec",
+      "rows": [
+        {
+          "name": "Johnson County",
+          "code": "20091",
+          "unitsByBuildingSize": {
+            "one": 217,
+            "two": 2,
+            "threeOrFour": 0,
+            "fiveOrMore": 324
+          },
+          "total": 543
+        },
+        {
+          "name": "Wyandotte County",
+          "code": "20209",
+          "unitsByBuildingSize": {
+            "one": 22,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 22
+        },
+        {
+          "name": "Cass County",
+          "code": "29037",
+          "unitsByBuildingSize": {
+            "one": 34,
+            "two": 0,
+            "threeOrFour": 8,
+            "fiveOrMore": 0
+          },
+          "total": 42
+        },
+        {
+          "name": "Clay County",
+          "code": "29047",
+          "unitsByBuildingSize": {
+            "one": 72,
+            "two": 0,
+            "threeOrFour": 20,
+            "fiveOrMore": 23
+          },
+          "total": 115
+        },
+        {
+          "name": "Jackson County",
+          "code": "29095",
+          "unitsByBuildingSize": {
+            "one": 104,
+            "two": 4,
+            "threeOrFour": 28,
+            "fiveOrMore": 134
+          },
+          "total": 270
+        },
+        {
+          "name": "Platte County",
+          "code": "29165",
+          "unitsByBuildingSize": {
+            "one": 25,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 25
+        }
+      ]
+    },
+    {
+      "url": "https://www2.census.gov/econ/bps/CBSA%20(beginning%20Jan%202024)/cbsa2610y.txt",
+      "period": "2026-10",
+      "periodType": "yearToDate",
+      "lastModified": "Wed, 25 Nov 2026 12:45:26 GMT",
+      "sha256": "f068208db00bc684f3bfa93b5de14aa9bb660c31fd3da2b80042f26e9e4a0a42",
+      "rows": [
+        {
+          "name": "Kansas City  MO-KS",
+          "code": "28140",
+          "unitsByBuildingSize": {
+            "one": 4971,
+            "two": 150,
+            "threeOrFour": 442,
+            "fiveOrMore": 5544
+          },
+          "total": 11107
+        }
+      ]
+    },
+    {
+      "url": "https://www2.census.gov/econ/bps/County/co2610y.txt",
+      "period": "2026-10",
+      "periodType": "yearToDate",
+      "lastModified": "Wed, 25 Nov 2026 12:45:26 GMT",
+      "sha256": "a237f8f1d9b10a3c1617f9ee79e9a0d27659b67e3ab5a995c9d9791238f8b921",
+      "rows": [
+        {
+          "name": "Johnson County",
+          "code": "20091",
+          "unitsByBuildingSize": {
+            "one": 2026,
+            "two": 14,
+            "threeOrFour": 75,
+            "fiveOrMore": 2939
+          },
+          "total": 5054
+        },
+        {
+          "name": "Wyandotte County",
+          "code": "20209",
+          "unitsByBuildingSize": {
+            "one": 274,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 297
+          },
+          "total": 571
+        },
+        {
+          "name": "Cass County",
+          "code": "29037",
+          "unitsByBuildingSize": {
+            "one": 432,
+            "two": 0,
+            "threeOrFour": 11,
+            "fiveOrMore": 24
+          },
+          "total": 467
+        },
+        {
+          "name": "Clay County",
+          "code": "29047",
+          "unitsByBuildingSize": {
+            "one": 302,
+            "two": 4,
+            "threeOrFour": 20,
+            "fiveOrMore": 47
+          },
+          "total": 373
+        },
+        {
+          "name": "Jackson County",
+          "code": "29095",
+          "unitsByBuildingSize": {
+            "one": 1053,
+            "two": 54,
+            "threeOrFour": 297,
+            "fiveOrMore": 2227
+          },
+          "total": 3631
+        },
+        {
+          "name": "Platte County",
+          "code": "29165",
+          "unitsByBuildingSize": {
+            "one": 219,
+            "two": 0,
+            "threeOrFour": 0,
+            "fiveOrMore": 0
+          },
+          "total": 219
+        }
+      ]
+    }
+  ]
+}
