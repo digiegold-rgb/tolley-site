@@ -7,7 +7,7 @@ import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js';
 import {CallToolRequestSchema,ListToolsRequestSchema} from '@modelcontextprotocol/sdk/types.js';
 const credential=process.env.PROPERTY_AGENT_ACCESS_TOKEN;
 if(!credential||credential.length<32)throw new Error('Property connection credential is not configured');
-const allowed=new Set(['search_properties','get_property']);
+const allowed=new Set(['search_properties','get_property','compare_property']);
 const remote=new Client({name:'tolley-spark-property-connection',version:'1.0.0'});
 await remote.connect(new StreamableHTTPClientTransport(new URL('https://www.tolley.io/api/property-mcp'),{requestInit:{headers:{Authorization:`Bearer ${credential}`}}}));
 const server=new Server({name:'T-Agent Property Facts',version:'1.0.0'},{capabilities:{tools:{}}});
