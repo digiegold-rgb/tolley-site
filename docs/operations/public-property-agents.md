@@ -72,3 +72,53 @@ Initial implementation verification: six public-boundary unit tests and twelve e
 The full production build passed. The built app then passed desktop/mobile search and detail navigation, property inquiry prefill, unauthorized API rejection, missing-property 404, and actual HTTP MCP initialize/list/call plus batch rejection. All of these used synthetic records in the isolated local database. Vercel's branch deployment was canceled by the repository's Ignored Build Step; a successful GitHub deployment status alone is not evidence of a preview or live release. No production migration, public snapshot publication or activation flags were applied.
 
 Rollback: disable the application flags and redeploy; remove only the publisher stage from the MLS service. Leave private replication and unrelated jobs intact. The public cache can be invalidated via `publish-public-properties.ts --invalidate`; no private records are changed.
+
+### Street-map coordinate publisher rollout
+
+Deploy and verify the website revision that accepts both the original listing payload and the optional `coordinates` field first. The previous strict reader rejects the additional field. Record the exact deployed Git SHA from the production deployment and the current runtime SHA for rollback. The Spark projector uses a detached checkout at `/home/jelly/tolley-property-runtime`. Run the following on Spark as the service user after setting `DEPLOYED_SHA` to the full reviewed production commit.
+
+```bash
+(
+  set -eu
+  runtime=/home/jelly/tolley-property-runtime
+  : "${DEPLOYED_SHA:?Set the full Git SHA of the verified production deployment}"
+  [[ "$DEPLOYED_SHA" =~ ^[0-9a-f]{40}$ ]]
+  git -C "$runtime" fetch origin main
+  git -C "$runtime" rev-parse HEAD
+  git -C "$runtime" merge-base --is-ancestor HEAD "$DEPLOYED_SHA"
+  git -C "$runtime" merge-base --is-ancestor "$DEPLOYED_SHA" FETCH_HEAD
+  flock --exclusive --timeout 90 /home/jelly/mls-grid/state/worker.lock bash -eu -c '
+    cd "$1"
+    test -z "$(git status --porcelain)"
+    if git symbolic-ref -q HEAD >/dev/null; then exit 1; fi
+    git switch --detach "$2"
+    test "$(git rev-parse HEAD)" = "$2"
+  ' _ "$runtime" "$DEPLOYED_SHA"
+  systemctl --user is-active mls-grid-sync.timer
+  systemctl --user start mls-grid-sync.service
+)
+```
+
+The normal service runs the replica worker, analyst, then the projector. Waiting for the next scheduled cycle also works. The worker and exporter independently acquire the same nonblocking file lock. Release the checkout lock before starting a cycle. The exporter requires a complete fresh checkpoint and can invalidate an unhealthy feed. The service ignores the exporter exit code, so verify database publication separately. Run this aggregate-only check in the pinned runtime.
+
+```bash
+cd /home/jelly/tolley-property-runtime
+node --env-file=/home/jelly/.config/tolley-mls/publication.env --input-type=module <<'JS'
+import { PrismaClient } from "@prisma/client";
+const db = new PrismaClient();
+try {
+  console.table(await db.publicPropertyFeed.findMany({
+    select: { checkedAt: true, publishedAt: true, available: true, recordCount: true }
+  }));
+  console.table(await db.$queryRaw`
+    SELECT count(*)::integer AS total,
+      count(*) FILTER (WHERE jsonb_typeof(payload->'coordinates') = 'object')::integer AS mapped
+    FROM "PublicProperty"
+  `);
+} finally {
+  await db.$disconnect();
+}
+JS
+```
+
+Confirm an available feed, a fresh checkpoint, a publication time after rollout, and a positive mapped count. Some eligible homes have no usable point and remain searchable. Open one city map on the deployed website and verify a selectable home with listing attribution. For rollback, keep the dual-format site live while restoring the recorded previous detached publisher SHA under the same checkout lock, then run the service and verify that every row has dropped the field (`SELECT count(*) FROM "PublicProperty" WHERE payload ? 'coordinates'` must return zero) before restoring an older strict reader.

@@ -142,6 +142,26 @@
 .housing-hero .housing-primary:hover { background: #dcffa2; }
 .housing-hero :focus-visible { outline-color: var(--housing-impact); }
 
+.housing-seasonal-hero { position: relative; isolation: isolate; overflow: hidden; }
+.housing-seasonal-hero > :not(.housing-season) { position: relative; z-index: 1; }
+.housing-hero .housing-hero-eyebrow { margin-bottom: 1rem; color: #d1ff91; font-weight: 700; font-size: .82rem; letter-spacing: .025em; }
+.property-portal .housing-hero .housing-hero-contact { display: inline-flex; align-items: center; padding: .6rem .25rem; min-height: 2.75rem; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: .25rem; }
+.housing-season { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.housing-season span { position: absolute; left: calc(48% + var(--season-index) * 10%); top: calc(8% + var(--season-index) * 13%); color: #d7f3ff; opacity: .19; font-size: calc(1.2rem + var(--season-index) * .5rem); transform: rotate(calc(var(--season-index) * 17deg)); }
+.housing-season-spring span { color: #ffd6eb; }
+.housing-season-summer span { color: #ffdd7c; }
+.housing-season-fall span { color: #ffc48b; }
+.housing-rate-strip { margin-top: 1.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding: 1.2rem 1.5rem; border: 1px solid var(--tolley-line); border-inline-start: 5px solid var(--tolley-accent); border-radius: 1rem; background: var(--tolley-surface); }
+.housing-rate-number { font-size: clamp(2rem, 5vw, 3rem); font-weight: 750; letter-spacing: -.04em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.housing-rate-context { flex: 1 1 18rem; display: grid; gap: .3rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .housing-season span { animation: housing-season-arrive 4.5s ease-out both; }
+  .housing-hero .housing-primary { animation: housing-welcome 1.4s ease-in-out 2; transition: transform .15s ease; }
+  .housing-hero .housing-primary:hover { transform: translateY(-2px); }
+}
+@keyframes housing-season-arrive { from { opacity: 0; translate: 0 -2rem; } to { opacity: .19; translate: 0 0; } }
+@keyframes housing-welcome { 50% { box-shadow: 0 0 0 5px rgb(209 255 145 / .17); } }
+
 .housing-panel {
   background: var(--tolley-surface);
   border: 1px solid var(--tolley-line);
@@ -197,9 +217,17 @@
   .housing-nav { order: 1; flex-basis: 100%; margin-inline: -.4rem; }
 }
 
-@media (max-width: 29rem) {
-  .housing-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .housing-nav a { padding-inline: .45rem; }
+@media (max-width: 40rem) {
+  .housing-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: .15rem;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+  .housing-nav a { flex: 0 0 auto; padding-inline: .45rem; white-space: nowrap; }
 }
 
 @media (max-width: 25rem) {
@@ -328,3 +356,18 @@
 .property-portal .housing-local-change { color: var(--tolley-text); }
 @media (max-width: 1000px) { .property-portal .housing-local-grid { grid-template-columns: minmax(0,1fr); } .property-portal .housing-local-grid > figure { order: -1; } }
 @media (max-width: 600px) { .property-portal .housing-local-stats { grid-template-columns: minmax(0,1fr); } }
+
+@media (max-width: 22rem) {
+  .housing-header-inner { width: calc(100% - 1rem); gap: .15rem; }
+  .housing-wordmark { font-size: .93rem; }
+  .housing-header-actions .housing-primary,
+  .housing-header-actions .housing-secondary { padding-inline: .45rem; }
+  .housing-header-actions .housing-theme-label select { padding-inline: .3rem; }
+  main:has(> .housing-area-picker) { padding-top: .8rem; }
+  .housing-area-picker { margin-bottom: .8rem; }
+  .housing-area-picker .housing-area-more { font-size: .8rem; }
+  .housing-seasonal-hero { padding: 1rem; }
+  .housing-seasonal-hero h1 { font-size: 1.85rem; }
+  .housing-seasonal-hero .housing-hero-eyebrow { margin-bottom: .5rem; }
+  .housing-seasonal-hero p.text-xl { font-size: 1rem; margin-top: .6rem; }
+}
