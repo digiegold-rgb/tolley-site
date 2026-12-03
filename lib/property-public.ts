@@ -3,7 +3,8 @@ import { z } from "zod";
 export const PROPERTY_BASE = "https://www.tolley.io";
 export const PROPERTY_MAX_AGE_MS = 30 * 60 * 1000;
 export const PROPERTY_SOURCE = "Heartland MLS as distributed by MLS GRID";
-export const PROPERTY_NOTICE = "For personal, non-commercial use by consumers interested in purchasing real estate. Information is deemed reliable but not guaranteed; independently verify all facts. Listings may be held by brokerage firms other than United Real Estate Kansas City. No bulk extraction, redistribution, or model training.";
+export const PROPERTY_NOTICE = "IDX information is provided exclusively for consumers’ personal, noncommercial use and may not be used for any purpose other than to identify prospective properties consumers may be interested in purchasing. Information is deemed reliable but is not guaranteed by MLS GRID. Use of MLS GRID Data may be subject to an end-user license agreement prescribed by the applicable MLS, as amended. Some IDX listings have been excluded from this website. No bulk extraction, redistribution, or model training.";
+export function propertyDisplayNotice(checkedAt:string){return `Based on information submitted to the MLS GRID as of ${checkedAt}. All data is obtained from various sources and may not have been verified by broker or MLS GRID. Supplied Open House Information is subject to change without notice. All information should be independently reviewed and verified for accuracy. Properties may or may not be listed by the office/agent presenting the information.`;}
 
 const text = z.string().trim().min(1).max(240);
 const nullableNumber = z.number().finite().nonnegative().nullable();
@@ -69,7 +70,7 @@ export function isFreshPropertyFeed(value: Date | string, clock = Date.now()) {
 export function propertyView(p: PublicProperty, checkedAt: string) {
   // Revalidate at read time too: accidental additions to storage cannot leak.
   const facts = PublicPropertySchema.parse(p);
-  return { ...facts, source: PROPERTY_SOURCE, checkedAt, url: propertyUrl(facts.mlsId),
+  return { ...facts, source: PROPERTY_SOURCE, checkedAt, url: propertyUrl(facts.mlsId), displayNotice:propertyDisplayNotice(checkedAt),termsUrl:PROPERTY_BASE+"/housing/property-terms",
     unavailableFields: ["originalListPrice", "daysOnMarket", "priceHistory"],
     attribution: `Listed by ${facts.listingOffice}${facts.listingAgent ? ` · ${facts.listingAgent}` : ""}${facts.attributionContact ? ` · ${facts.attributionContact}` : ""}`,
   };

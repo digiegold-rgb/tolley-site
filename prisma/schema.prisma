@@ -7087,3 +7087,12 @@ model PublicProperty {
   @@index([citySearch, state, price])
   @@index([zip, price])
 }
+
+// Isolated OAuth metadata and hashed, expiring credentials for property tools.
+model PropertyOAuthRecord {
+  id String @id
+  kind String
+  expiresAt DateTime
+  payload Json
+  @@index([expiresAt])
+}
