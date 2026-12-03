@@ -2,6 +2,7 @@ import { Prisma, type LeadPipeline } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { commandSchema, type Command } from "./commands";
 import { parseNotice } from "./parser";
+import { effectiveScrub } from "./registry";
 import { addressKey, contactability, hash, normalizePhone, PipelineError, scoreOpportunity, terminalStages, touchHash } from "./policy";
 export type Tx = Prisma.TransactionClient;
 export const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
@@ -21,6 +22,7 @@ export async function event(tx: Tx, p: LeadPipeline, actor: string, kind: string
 export async function assertTouchAllowed(tx: Tx, p: LeadPipeline, t: {channel:string; recipient:string}, now = new Date()) {
   if (terminalStages.includes(p.stage)) throw new PipelineError("This opportunity is closed or suppressed");
   if (!p.verifiedAt || !p.verifiedBy || !p.leadId) throw new PipelineError("Verify a living contact and promote to CRM first");
+  if (await tx.foreclosureNotice.findFirst({ where: { pipelineId: p.id, status: "not_in_latest_report" }, select: { id: true } })) throw new PipelineError("Listing is absent from the latest sale report; review current source evidence before outreach");
   if (t.channel === "email" || t.channel === "newsletter") {
     const permission=await tx.pipelineEmailPermission.findUnique({where:{pipelineId_email:{pipelineId:p.id,email:t.recipient.toLowerCase()}}});
     const blocked=await tx.pipelineEmailPermission.findFirst({where:{email:t.recipient.toLowerCase(),OR:[{unsubscribed:true},{pipeline:{stage:"do_not_contact"}}]}});
@@ -35,7 +37,7 @@ export async function assertTouchAllowed(tx: Tx, p: LeadPipeline, t: {channel:st
     const blocked = await tx.phoneContactability.findFirst({ where: { e164: phone, pipeline: { stage: "do_not_contact" } }, select:{id:true} });
     const adverse=await tx.phoneContactability.findFirst({where:{e164:phone,OR:[{federalDnc:true},{stateDnc:true},{litigator:true}]},select:{id:true}});
     if(adverse)throw new PipelineError("A registry flag on this number must be reconciled across its records");
-    const reason = contactability(scrub, t.channel, Boolean(optout?.optedOut || legacy || blocked), now);
+    const reason = contactability(await effectiveScrub(tx, phone, scrub, p.mailingAddress, now), t.channel, Boolean(optout?.optedOut || legacy || blocked), now);
     if (reason) throw new PipelineError(reason);
   }
 }

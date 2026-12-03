@@ -8,10 +8,10 @@ export async function owner(request?:Request) {
  if(request && request.method!=="GET" && request.headers.get("origin")!==new URL(request.url).origin) throw new PipelineError("Invalid request origin",403);
  return session.user.id;
 }
-export async function body(request:Request) {
- if(Number(request.headers.get("content-length")||0)>240000) throw new PipelineError("Request too large",413);
+export async function body(request:Request, maxBytes=240000) {
+ if(Number(request.headers.get("content-length")||0)>maxBytes) throw new PipelineError("Request too large",413);
  const text=await request.text();
- if(Buffer.byteLength(text)>240000) throw new PipelineError("Request too large",413);
+ if(Buffer.byteLength(text)>maxBytes) throw new PipelineError("Request too large",413);
  try {return JSON.parse(text);} catch {throw new PipelineError("Invalid JSON",400);}
 }
 export function response(data:unknown,status=200) { return Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}}); }

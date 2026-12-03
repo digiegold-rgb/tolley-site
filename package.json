@@ -76,6 +76,7 @@
     "stripe": "^20.3.1",
     "three": "^0.183.2",
     "twilio": "^5.12.2",
+    "unpdf": "2.2.3",
     "web-push": "^3.6.7",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.3.6"
