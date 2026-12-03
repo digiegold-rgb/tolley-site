@@ -55,14 +55,14 @@ def make_story(packet):
         current["unitsByBuildingSize"]["fiveOrMore"]) != (727, 1087, 554, 532, 161, 481):
         raise ValueError("Source revision requires a new script")
     segments = [
-        {"kind":"hook", "text":"Kansas City's permit total jumped nearly fifty percent. But the type of housing behind that number matters."},
+        {"kind":"hook", "text":"Housing units authorized across the Kansas City metro jumped nearly fifty percent. But the type of housing behind that number matters."},
         {"kind":"total", "text":"In October, permits authorized one thousand eighty-seven housing units across the Kansas City metro, compared with seven hundred twenty-seven a year earlier."},
         {"kind":"mix", "text":"Most of that increase came from units in buildings with five or more homes: four hundred eighty-one, up from one hundred sixty-one."},
         {"kind":"single", "text":"Meanwhile, permits for single-unit houses fell from five hundred fifty-four to five hundred thirty-two. So a bigger construction headline doesn't mean more single-family choices right now."},
         {"kind":"meaning", "text":"These are permits, not completed homes or listings. For your move, check the home type, actual availability, total monthly cost, and the drive to your everyday destinations."},
-        {"kind":"contact", "text":"I'm Jared Tolley. Tell me your area and when you need to move. Let's compare the choices that fit your life. Call me at the number on screen."},
+        {"kind":"contact", "text":"I'm Jared with Your Kansas City Homes. Tell me your area and when you need to move. Call me at the number on screen."},
     ]
-    return {"title":"KC permits rose 49.5%. Here is what that headline misses.",
+    return {"title":"KC housing units authorized rose 49.5%. What changed?",
             "edition":"kc-permits-2026-10", "voice":"Jared-C", "scope":"Kansas City MO-KS metro (CBSA 28140)",
             "period":"October 2026 vs October 2025", "previous":previous, "current":current,
             "sourcePacketHash":hashlib.sha256(json.dumps(packet, sort_keys=True).encode()).hexdigest(),
@@ -121,7 +121,7 @@ def base(story, index):
         label(d,(96,245),"The +49.5%",142,CREAM,True)
         label(d,(96,408),"headline.",142,CREAM,True)
         label(d,(103,620),"What kind of housing is coming?",48,CREAM)
-        label(d,(103,704),"October permits  /  Kansas City metro",30,muted)
+        label(d,(103,704),"Housing units authorized  /  October 2026",30,muted)
         # Architectural motif, not a photo or invented geography.
         for j, height in enumerate([180,290,380]):
             x=1400+j*135
@@ -200,9 +200,11 @@ def animated(im, story, index, t, duration):
                 width=max(1,int(vals[j]*scale*reveal));color=TEAL if kind=="total" else ORANGE
                 if j==0:color="#9CADA9"
                 d.rounded_rectangle((230,y,230+width,y+88),radius=12,fill=color)
-                label(d,(250,y+21),f"{vals[j]:,}",37,"white",True)
+                label(d,(250,y+21),f"{vals[j]:,}",37,NAVY if j==0 else "white",True)
         d.line((230,710,1310,710),fill="#BAC5C0",width=2)
-        if kind != "mix": label(d,(230,727),"0",22,"#5B6E74")
+        if kind != "mix":
+            label(d,(230,727),"0",22,"#5B6E74")
+            label(d,(1310,727),f"{max(vals):,} units",22,"#5B6E74",anchor="ra")
     # Original-script captions: timed in small readable phrases, never a wall of text.
     words=story["segments"][index]["text"].split()
     chunks=[" ".join(words[k:k+7]) for k in range(0,len(words),7)]
