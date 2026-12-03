@@ -62,10 +62,11 @@ def main():
         db.execute('CREATE TABLE IF NOT EXISTS attempts (edition TEXT,channel TEXT,createdAt TEXT,status TEXT,evidence TEXT)')
         sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
         import distribute
+        from zernio_facebook import prepare as facebook_prepare
         results={}
         for channel,(edition,text) in offers.items():
             distribute.VERSION=edition
-            # Existing Facebook adapter verifies page ID, exact business name and CREATE_CONTENT.
-            results[channel]=distribute.dispatch(db,channel,lambda c=channel,t=text: distribute.facebook(t, next(line for line in t.splitlines() if line.startswith('https://www.tolley.io/housing/'))) if c=='facebook' else linkedin_prepare(t))
+            # Zernio adapter pins the owner-selected account and exact Facebook page.
+            results[channel]=distribute.dispatch(db,channel,lambda c=channel,t=text,e=edition: facebook_prepare(t,e,STATE) if c=='facebook' else linkedin_prepare(t))
         db.close();print(json.dumps(results))
 if __name__=='__main__':main()

@@ -16,7 +16,7 @@ The private `%h/.config/tolley-acquisition/mailbox.env` contains only EMAIL_SERV
 
 ## Organic distribution
 
-`publish.py` previews deterministic, brokerage-identified buyer/seller posts by default. `--publish` uses the existing verified Facebook page adapter and saved LinkedIn personal session. `--channel` limits a run. Tuesday buyer and Thursday seller editions have separate campaign URLs. The timer is not persistent and does not backfill missed editions.
+`publish.py` previews deterministic, brokerage-identified buyer/seller posts by default. `--publish` uses the owner-selected Zernio Facebook account and saved LinkedIn personal session. `--channel` limits a run. Tuesday buyer and Thursday seller editions have separate campaign URLs. The timer is not persistent and does not backfill missed editions.
 
 Receipts are in `~/.local/state/tolley-kc-acquisition/receipts.sqlite3`. An exclusive process lock prevents overlap. Accepted, in-flight and unknown attempts block repeats of the same edition/channel. Preflight failures and definitive provider rejection are visible, not counted as delivery. Reconcile unknown outcomes before any retry. The older market-video and Census review gates are untouched. The caption snapshot is supplied for legacy publishers; editing it alone does not modify the currently active reviewed-video worker.
 
@@ -27,3 +27,11 @@ The owner view groups saved inquiries by campaign for the preceding seven days. 
 Pause the owner queue or clear HOUSING_EMAIL_ENABLED to stop sends. Stop only the new `kc-acquisition*` timers to halt new organic posts or mailbox reads. Keep receipt history, additive tables and original leads. Database errors must remain failed submissions, never successful receipts.
 
 Validation: acquisition/discovery/seller unit tests; isolated acquisition PostgreSQL integration; Python offer and dispatch tests; TypeScript, targeted ESLint, route inventory, link audit and production build. The integration test is guarded to the dedicated local port 55474 database and injects a no-send transport.
+
+## Facebook Zernio connection — December 3
+
+Jared selected account `6b12016dc136378e7d109715`. Live account discovery verified active Facebook page **Your KC Homes**, page `230414410149647`, with no reconnection required. This replaces the legacy direct-Graph page destination. `~/.config/tolley-acquisition/social.env` (0600) supplies ZERNIO_API_KEY, KC_ZERNIO_FACEBOOK_ACCOUNT_ID and KC_FACEBOOK_PAGE_ID to the organic publisher service. No account or paid subscription is created by this change.
+
+Before each new edition, the adapter checks account ID, platform, exact page identity, account name and connection state. Provider idempotency uses a stable UUID per edition/account. Only a published Facebook target with a matching account and Facebook URL is counted as delivered. A private `zernio-<edition>-facebook.json` stores the vendor post ID for reconciliation if publication is pending or uncertain; the existing attempt ledger blocks blind retries and route changes after accepted/unknown delivery.
+
+The initial seller post was confirmed published: https://www.facebook.com/230414410149647_122357482754196298 (Zernio post `6b1202142528a8b446b7da09`). The LinkedIn edition was already accepted and was not reposted.
