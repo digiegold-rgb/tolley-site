@@ -3,10 +3,8 @@ export const HM_CONTACT_EMAIL = "Jared@yourkchomes.com";
 export const HM_COMPANY = "Your KC Homes LLC";
 export const HM_BROKERAGE = "United Real Estate Kansas City";
 export const HM_AGENT_NAME = "Jared Tolley";
-// The old United Real Estate agent page (jaredtolley.unitedrealestatekansascity.com)
-// went 404. There is no IDX search on tolley.io, so buyer CTAs land on the
-// /housing lead form — its "Looking to buy" intent routes straight to Jared.
-export const HM_HOME_SEARCH_URL = "/housing#ask";
+// Buyer CTAs use the current permitted listing search.
+export const HM_HOME_SEARCH_URL = "/housing/search";
 
 export const HM_SERVICE_AREAS = [
   "Kansas City",
@@ -69,6 +67,7 @@ export const HM_VALUE_PROPS = [
 
 /** Public FAQ — single source for /homes HTML, FAQPage JSON-LD, and llms-full.txt. */
 export const HOMES_FAQ: { q: string; a: string }[] = [
+  { q: "Where can I check local market trends and estimate what I could keep from a sale?", a: "Open /housing/sell, choose your KC-area city and review the dated asking-price trends. The proceeds worksheet uses your own inputs for sale price, fees, payoffs and other costs. Request a pricing review from Jared for your specific home; city statistics are not a property valuation." },
   { q: "Who can help me sell a home in Kansas City and get it ready to list?", a: "Jared Tolley with Your KC Homes LLC at United Real Estate Kansas City helps sellers plan pricing, prepare the property, market the listing, negotiate offers and work toward closing. Cleanout or estate-sale help can be separately arranged when needed." },
   { q: "Can Jared help sell an inherited home or a house full of belongings?", a: "Yes. Start with a conversation about the property, your role and your timeline. Jared can help coordinate a home-sale plan with Tolley Cleanouts or Tolley Estate Sales. Confirm your authority to sell with the appropriate professional before listing." },
   { q: "Are cleanouts included in the real estate commission?", a: "Cleanout, estate-sale and real estate services are separately scoped. Jared will discuss the work and applicable fees before you agree to proceed." },

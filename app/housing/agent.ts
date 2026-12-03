@@ -5,7 +5,7 @@ export const manifest: SubsiteManifest = {
   name: "housing",
   title: "Your KC Homes — Housing & Market Updates",
   purpose:
-    `${HM_AGENT_NAME} of ${HM_COMPANY} at ${HM_BROKERAGE}: Kansas City housing updates and help buying, selling, or investing. Property search and read-only assistant connections: check /api/housing/property-capabilities for current activation and access requirements.`,
+    `${HM_AGENT_NAME} of ${HM_COMPANY} at ${HM_BROKERAGE}: Kansas City housing updates and help buying, selling, or investing. Choose a metro city for dated local market trends. Seller tools at /housing/sell include an editable proceeds worksheet and a request for a human property pricing review, not an instant valuation. Property search and read-only assistant connections: check /api/housing/property-capabilities for current activation and access requirements.`,
   url: "/housing",
   schemaType: "Service",
   jsonEndpoints: ["/api/housing/pulse", "/api/housing/property-capabilities"],

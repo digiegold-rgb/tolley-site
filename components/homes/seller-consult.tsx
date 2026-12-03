@@ -1,7 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { submitLead } from '@/lib/lead-capture-client';
-import { browserAttribution } from '@/lib/discovery-browser';
+import { saveSellerConsult } from '@/lib/seller-consult-client';
 import { trackEvent } from '@/components/analytics/site-tracker';
 import { HM_CONTACT_PHONE } from '@/lib/homes';
 const field = 'mt-1 w-full rounded-lg border border-sky-700/50 bg-slate-950 px-3 py-3 text-white';
@@ -14,7 +13,7 @@ export function SellerConsult() {
     requestId.current ||= crypto.randomUUID();
     trackEvent('homes', 'inquiry_submit', 'Seller consultation');
     try {
-      await submitLead('/api/lead/action', { requestId: requestId.current, subsite: 'homes', action: 'request_realtor_consult', contact: { name: data.get('name'), phone: data.get('phone'), email: data.get('email') || undefined }, fields: { intent: 'seller', address: data.get('address'), timeline: data.get('timeline'), situation: data.get('situation'), notes: data.get('notes') }, attribution: browserAttribution(String(data.get('source') || '')) });
+      await saveSellerConsult(requestId.current, data, { intent: 'seller', address: data.get('address'), timeline: data.get('timeline'), situation: data.get('situation'), notes: data.get('notes') });
       setState('saved'); trackEvent('homes', 'inquiry_success', 'Seller consultation');
     } catch (e) { setError(e instanceof Error ? e.message : 'Please try again.'); setState('error'); }
   }

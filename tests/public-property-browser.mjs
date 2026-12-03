@@ -65,14 +65,14 @@ try{
     await page.emulateMedia({colorScheme:systemIsDark?'light':'dark'});
     await assertTheme('system',systemIsDark?'light':'dark');
     await page.getByRole('link',{name:'Your KC Homes',exact:true}).click();
-    await page.getByRole('heading',{name:'Explore Kansas City homes',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Make your next move in Independence',exact:true}).waitFor();
     await assertHousingChrome();
     await page.screenshot({path:`/tmp/tolley-housing-home-${width}.png`,fullPage:false});
     await page.getByRole('navigation',{name:'Housing',exact:true}).getByRole('link',{name:'Market updates'}).click();
     await page.waitForURL(url=>url.hash==='#market');
     assert.equal(new URL(page.url()).hash,'#market');
     assert.equal(await page.locator('#market').count(),1);
-    await page.getByRole('heading',{name:'Kansas City market update'}).waitFor();
+    await page.getByRole('heading',{name:'Independence, MO market snapshot'}).waitFor();
     await page.getByText('Annual housing stock by county',{exact:true}).click();
     await page.getByRole('link',{name:'Kansas estimates (XLSX)'}).waitFor();
     await page.getByRole('link',{name:'Missouri estimates (XLSX)'}).waitFor();

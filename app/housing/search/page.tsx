@@ -25,6 +25,7 @@ export default async function Search({searchParams}:{searchParams:Promise<Record
       <label className="text-sm font-medium sm:col-span-2">City, ZIP, address or MLS number<input name="query" defaultValue={typeof q.query==="string"?q.query:""} placeholder="Independence or 64055" maxLength={120} required className={inputClass}/></label>
       <label className="text-sm font-medium">Maximum price<input name="maxPrice" type="number" min={1} max={100000000} defaultValue={typeof q.maxPrice==="string"?q.maxPrice:""} placeholder="Any price" className={inputClass}/></label>
       <label className="text-sm font-medium">Minimum bedrooms<input name="minBeds" type="number" min={0} max={20} defaultValue={typeof q.minBeds==="string"?q.minBeds:""} placeholder="Any" className={inputClass}/></label>
+      <label className="text-sm font-medium">State<select name="state" defaultValue={typeof q.state==="string"?q.state:""} className={inputClass}><option value="">Missouri and Kansas</option><option value="MO">Missouri</option><option value="KS">Kansas</option></select></label>
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-4"><button disabled={!enabled} className="housing-primary">Search homes</button></div>
     </form>
     {message && <p role="alert" className="housing-warning mt-6">{message}</p>}

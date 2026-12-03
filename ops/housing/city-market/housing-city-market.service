@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh Kansas City area monthly housing comparisons
+[Service]
+Type=oneshot
+WorkingDirectory=%h/tolley-housing-intelligence
+EnvironmentFile=%h/.config/tolley-mls/publication.env
+ExecStart=/usr/bin/node --import tsx ops/housing/city-market/refresh.ts
+TimeoutStartSec=3min
+UMask=0077

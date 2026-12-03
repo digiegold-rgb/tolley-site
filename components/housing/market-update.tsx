@@ -40,7 +40,7 @@ function videoUrl(value?: string | null) {
     : null;
 }
 
-export function MarketUpdate({ pulse }: { pulse: unknown }) {
+export function MarketUpdate({ pulse, sectionId = "market" }: { pulse: unknown; sectionId?: string }) {
   const result = pulseSchema.safeParse(pulse);
   const data = result.success ? result.data : null;
   const local = data?.independence_zips?.source.trim().toLowerCase() === "realtor.com" ? data.independence_zips : null;
@@ -60,7 +60,7 @@ export function MarketUpdate({ pulse }: { pulse: unknown }) {
   const video = videoUrl(data?.links?.youtube_url);
 
   return (
-    <section id="market" className="housing-market mt-12" aria-labelledby="market-update-title">
+    <section id={sectionId} className="housing-market mt-12" aria-labelledby="market-update-title">
       <header className="housing-market-heading">
         <div>
           <h2 id="market-update-title">Kansas City market update</h2>

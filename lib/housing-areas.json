@@ -1,0 +1,214 @@
+{
+  "source": "U.S. Census Bureau 2026 National Places Gazetteer, representative internal points (INTPTLAT / INTPTLONG)",
+  "sourceUrl": "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2026.html",
+  "areas": [
+    {
+      "id": "kansas-city-mo",
+      "name": "Kansas City",
+      "state": "MO",
+      "latitude": 39.125155,
+      "longitude": -94.550313,
+      "primary": true
+    },
+    {
+      "id": "independence",
+      "name": "Independence",
+      "state": "MO",
+      "latitude": 39.085469,
+      "longitude": -94.352082,
+      "primary": true
+    },
+    {
+      "id": "lees-summit",
+      "name": "Lee's Summit",
+      "state": "MO",
+      "latitude": 38.921601,
+      "longitude": -94.384763,
+      "primary": true
+    },
+    {
+      "id": "liberty",
+      "name": "Liberty",
+      "state": "MO",
+      "latitude": 39.24127,
+      "longitude": -94.419445,
+      "primary": true
+    },
+    {
+      "id": "gladstone",
+      "name": "Gladstone",
+      "state": "MO",
+      "latitude": 39.21298,
+      "longitude": -94.558956,
+      "primary": true
+    },
+    {
+      "id": "blue-springs",
+      "name": "Blue Springs",
+      "state": "MO",
+      "latitude": 39.012001,
+      "longitude": -94.267612,
+      "primary": true
+    },
+    {
+      "id": "raytown",
+      "name": "Raytown",
+      "state": "MO",
+      "latitude": 38.994274,
+      "longitude": -94.461511,
+      "primary": false
+    },
+    {
+      "id": "grandview",
+      "name": "Grandview",
+      "state": "MO",
+      "latitude": 38.881359,
+      "longitude": -94.522744,
+      "primary": false
+    },
+    {
+      "id": "grain-valley",
+      "name": "Grain Valley",
+      "state": "MO",
+      "latitude": 39.015227,
+      "longitude": -94.213839,
+      "primary": false
+    },
+    {
+      "id": "belton",
+      "name": "Belton",
+      "state": "MO",
+      "latitude": 38.81873,
+      "longitude": -94.529639,
+      "primary": false
+    },
+    {
+      "id": "raymore",
+      "name": "Raymore",
+      "state": "MO",
+      "latitude": 38.803303,
+      "longitude": -94.45832,
+      "primary": false
+    },
+    {
+      "id": "north-kansas-city",
+      "name": "North Kansas City",
+      "state": "MO",
+      "latitude": 39.139553,
+      "longitude": -94.565159,
+      "primary": false
+    },
+    {
+      "id": "parkville",
+      "name": "Parkville",
+      "state": "MO",
+      "latitude": 39.214601,
+      "longitude": -94.704369,
+      "primary": false
+    },
+    {
+      "id": "riverside",
+      "name": "Riverside",
+      "state": "MO",
+      "latitude": 39.172175,
+      "longitude": -94.632499,
+      "primary": false
+    },
+    {
+      "id": "smithville",
+      "name": "Smithville",
+      "state": "MO",
+      "latitude": 39.396871,
+      "longitude": -94.570978,
+      "primary": false
+    },
+    {
+      "id": "kearney",
+      "name": "Kearney",
+      "state": "MO",
+      "latitude": 39.355111,
+      "longitude": -94.35858,
+      "primary": false
+    },
+    {
+      "id": "excelsior-springs",
+      "name": "Excelsior Springs",
+      "state": "MO",
+      "latitude": 39.339929,
+      "longitude": -94.240992,
+      "primary": false
+    },
+    {
+      "id": "kansas-city-ks",
+      "name": "Kansas City",
+      "state": "KS",
+      "latitude": 39.122539,
+      "longitude": -94.741781,
+      "primary": false
+    },
+    {
+      "id": "overland-park",
+      "name": "Overland Park",
+      "state": "KS",
+      "latitude": 38.889042,
+      "longitude": -94.690584,
+      "primary": true
+    },
+    {
+      "id": "olathe",
+      "name": "Olathe",
+      "state": "KS",
+      "latitude": 38.87983,
+      "longitude": -94.820044,
+      "primary": false
+    },
+    {
+      "id": "lenexa",
+      "name": "Lenexa",
+      "state": "KS",
+      "latitude": 38.965268,
+      "longitude": -94.803937,
+      "primary": false
+    },
+    {
+      "id": "shawnee",
+      "name": "Shawnee",
+      "state": "KS",
+      "latitude": 39.017491,
+      "longitude": -94.805806,
+      "primary": false
+    },
+    {
+      "id": "leawood",
+      "name": "Leawood",
+      "state": "KS",
+      "latitude": 38.907263,
+      "longitude": -94.62524,
+      "primary": false
+    },
+    {
+      "id": "prairie-village",
+      "name": "Prairie Village",
+      "state": "KS",
+      "latitude": 38.986835,
+      "longitude": -94.636195,
+      "primary": false
+    },
+    {
+      "id": "mission",
+      "name": "Mission",
+      "state": "KS",
+      "latitude": 39.026774,
+      "longitude": -94.656962,
+      "primary": false
+    },
+    {
+      "id": "leavenworth",
+      "name": "Leavenworth",
+      "state": "KS",
+      "latitude": 39.322717,
+      "longitude": -94.925013,
+      "primary": false
+    }
+  ]
+}

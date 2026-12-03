@@ -1,4 +1,5 @@
 [
+  {"file":"app/housing/sell/page.tsx","path":"/housing/sell","audience":"supporting"},
   {"file":"app/housing/sign-in/page.tsx","path":"/housing/sign-in","audience":"private"},
   {"file":"app/api/housing/area-briefs/route.ts","path":"/api/housing/area-briefs","audience":"endpoint"},
   {"file":"app/api/housing/compare-home/route.ts","path":"/api/housing/compare-home","audience":"endpoint"},
