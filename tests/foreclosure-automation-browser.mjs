@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {chromium} from 'playwright';
 import {PrismaClient} from '@prisma/client';
+import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {createOwnerSession,requireIsolatedServer} from './helpers/owner-session.mjs';
 const base='http://localhost:3072';requireIsolatedServer(base);
 const p=new PrismaClient();let browser,session;let checks=0;
@@ -18,7 +19,9 @@ try {
  const suffix=randomUUID().slice(0,8),address=`778 Browser ${suffix} Lane, Independence MO 64050`;
  const intake=await req('/api/hq/foreclosure',{key:randomUUID(),action:'intake',source:'manual',state:'MO',county:'Jackson',sourceUrl:'https://example.invalid/browser/'+suffix,rawText:`Property address: ${address}\nSale date: 2030-12-20\nInstrument number: FIXTURE-${suffix}`});
  equal(intake.status,200,'fixture intake');const pipelineId=intake.data.pipelineId;
- await req('/api/hq/foreclosure',{key:randomUUID(),action:'contract',pipelineId,kind:'purchase',version:'fixture',documentRef:'fixture-doc-'+suffix});
+ equal((await req('/api/hq/foreclosure',{key:randomUUID(),action:'enrich',pipelineId,ownerName:'Browser Automation Fixture',propertyAddress:address,mailingAddress:'456 Example Avenue, Independence MO 64050',parcelKey:'MO:Jackson:browser-'+suffix,sourceUrl:'https://example.invalid/assessor/'+suffix,livingContactVerified:true,business:'your_kc_homes'})).status,200,'fixture verification');
+ equal((await req('/api/hq/foreclosure',{key:randomUUID(),action:'promote',pipelineId})).status,200,'fixture promotion');
+ equal((await req('/api/hq/foreclosure',{key:randomUUID(),action:'contract',pipelineId,kind:'purchase',version:'fixture',documentRef:'fixture-doc-'+suffix})).status,200,'fixture contract reference');
  browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000}});
  await context.addCookies(session.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));
  await context.route('**/*',route=>{const u=new URL(route.request().url());return ['localhost','127.0.0.1'].includes(u.hostname)?route.continue():route.abort();});
@@ -43,6 +46,8 @@ try {
  await page.getByLabel('Searchable PDF or text (under 3 MB)').setInputFiles({name:'fixture-contract.txt',mimeType:'text/plain',buffer:Buffer.from('Contract date: December 2, 2030\nClosing date: 12/28/2030\nInspection deadline: 10 days after acceptance.\nFixture unsigned text.')});
  await page.getByRole('button',{name:'Propose document deadlines',exact:true}).click();await page.getByText(/Absolute dates were proposed for review/).waitFor();
  const tasks=await p.transactionChecklistItem.findMany({where:{pipelineId}});equal(tasks.find(t=>t.label==='closing_date')?.dueAt.toISOString().slice(0,10),'2030-12-28','explicit date proposed');equal(tasks.find(t=>t.label==='inspection_deadline')?.dueAt,null,'relative date remains unknown');assert(tasks.every(t=>t.status==='proposed'));checks++;
+ const pdf=await PDFDocument.create(),pdfpage=pdf.addPage(),font=await pdf.embedFont(StandardFonts.Helvetica);pdfpage.drawText('Closing date: December 29, 2030\nFixture searchable unsigned document.',{x:40,y:700,size:14,font});const form=new FormData();form.set('pipelineId',pipelineId);form.set('documentRef','fixture-doc-'+suffix);form.set('file',new Blob([await pdf.save()],{type:'application/pdf'}),'fixture.pdf');
+ const uploaded=await fetch(base+'/api/hq/foreclosure/document',{method:'POST',headers:{cookie:session.cookie,origin:base},body:form});equal(uploaded.status,200,'searchable PDF parses through built server');
  await page.screenshot({path:'/tmp/foreclosure-automation-desktop.png',fullPage:true});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/foreclosure-automation-mobile.png',fullPage:true});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));checks++;assert.deepEqual(errors,[]);checks++;
  equal(await p.pipelineTouch.count({where:{pipelineId,status:{in:['sent','calling_owner','dialing']}}}),0,'no dispatch');
  console.log(JSON.stringify({ok:true,checks,realMfa:true,csvPreviewAndCommit:true,registryChunks:2,documentDates:true,mobile:true,realOutreach:0}));
