@@ -21,6 +21,15 @@ const key=(kind:string,token:string)=>kind+":"+hash(token);
 export function oauthEnabled(){return propertyAgentsEnabled() && process.env.PROPERTY_OAUTH_ENABLED==="1";}
 export function requireOAuth(){if(!oauthEnabled())throw new OAuthError("temporarily_unavailable",503);}
 export function approvedPropertyUser(email?:string|null){return !!email && (process.env.PROPERTY_OAUTH_ALLOWED_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).includes(email.toLowerCase());}
+/** Account admission is distinct from OAuth consent. Verified email comes only from the server's auth adapter. */
+export async function eligiblePropertyUser(user:{id:string;email:string},db:DB=prisma){
+  if(db!==prisma)await db.$queryRaw`SELECT id FROM "User" WHERE id=${user.id} FOR UPDATE`;
+  const denied=(process.env.PROPERTY_OAUTH_BLOCKED_EMAILS||"").split(",").map(x=>x.trim().toLowerCase());
+  if(denied.includes(user.email.toLowerCase()) || await get(db,"account-block",user.id))return false;
+  const account=await db.user.findUnique({where:{id:user.id},select:{email:true,emailVerified:true}});
+  if(account?.email?.toLowerCase()!==user.email.toLowerCase())return false;
+  return approvedPropertyUser(user.email) || (process.env.PROPERTY_OAUTH_VERIFIED_CUSTOMERS!=="0" && !!account.emailVerified);
+}
 export function allowedPropertyRedirect(value:string){
   try {
     if(/[\s\\\u0000-\u001f\u007f]/.test(value))return false;
@@ -74,7 +83,7 @@ export async function validatePropertyAuthorization(input:unknown){
 }
 export async function createPropertyConsent(input:unknown,user:{id:string;email:string}){
   const {request,client}=await validatePropertyAuthorization(input);
-  if(!approvedPropertyUser(user.email))throw new OAuthError("access_denied",403);
+  if(!await eligiblePropertyUser(user))throw new OAuthError("access_denied",403);
   const account=await prisma.user.findUnique({where:{id:user.id},select:{sessionVersion:true}});
   if(!account)throw new OAuthError("access_denied",403);
   const consent=secret();const grant:GrantData={request,userId:user.id,email:user.email.toLowerCase(),sessionVersion:account.sessionVersion,family:secret(),scope:request.scope};
@@ -84,7 +93,7 @@ export async function finishPropertyConsent(consent:string,user:{id:string;email
   requireOAuth();
   return prisma.$transaction(async tx=>{
     const data=Grant.safeParse(await get(tx,"consent",consent,true));
-    if(!data.success || data.data.userId!==user.id || data.data.email!==user.email.toLowerCase() || !approvedPropertyUser(user.email))throw new OAuthError("access_denied",403);
+    if(!data.success || data.data.userId!==user.id || data.data.email!==user.email.toLowerCase() || !await eligiblePropertyUser(user,tx))throw new OAuthError("access_denied",403);
     const grant=data.data;const redirect=new URL(grant.request.redirect_uri);
     redirect.searchParams.set("iss",OAUTH_ISSUER);if(grant.request.state!==undefined)redirect.searchParams.set("state",grant.request.state);
     if(allow){const code=secret();await put(tx,"code",code,grant,120);redirect.searchParams.set("code",code);}else redirect.searchParams.set("error","access_denied");
@@ -92,7 +101,7 @@ export async function finishPropertyConsent(consent:string,user:{id:string;email
   });
 }
 async function validUser(db:DB,grant:GrantData){
-  if(!approvedPropertyUser(grant.email))return false;
+  if(!await eligiblePropertyUser({id:grant.userId,email:grant.email},db))return false;
   const u=await db.user.findUnique({where:{id:grant.userId},select:{email:true,sessionVersion:true}});
   return u?.email?.toLowerCase()===grant.email && u.sessionVersion===grant.sessionVersion && !await get(db,"revoked",grant.family);
 }
@@ -150,3 +159,18 @@ export async function revokePropertyToken(token:string,clientId:string){
 }
 export function propertyOAuthMetadata(){return {issuer:OAUTH_ISSUER,authorization_endpoint:OAUTH_ISSUER+"/housing/connect",token_endpoint:OAUTH_ISSUER+"/api/property-oauth/token",registration_endpoint:OAUTH_ISSUER+"/api/property-oauth/register",revocation_endpoint:OAUTH_ISSUER+"/api/property-oauth/revoke",response_types_supported:["code"],grant_types_supported:["authorization_code","refresh_token"],token_endpoint_auth_methods_supported:["none"],code_challenge_methods_supported:["S256"],scopes_supported:[PROPERTY_SCOPE,"offline_access"],authorization_response_iss_parameter_supported:true};}
 export function propertyResourceMetadata(){return {resource:PROPERTY_RESOURCE,authorization_servers:[OAUTH_ISSUER],scopes_supported:[PROPERTY_SCOPE],bearer_methods_supported:["header"],resource_name:"T-Agent Property Facts",resource_documentation:OAUTH_ISSUER+"/housing/agents"};}
+
+export async function setPropertyAccountBlocked(userId:string,blocked:boolean,actor:string){
+  const account=await prisma.user.findUnique({where:{id:userId},select:{id:true}});
+  if(!account)throw new OAuthError("account_not_found",404);
+  await prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id=${userId} FOR UPDATE`;
+    const id=key("account-block",userId);
+    await tx.$executeRaw`DELETE FROM "PropertyOAuthRecord" WHERE id=${id} AND kind='account-block'`;
+    if(blocked)await put(tx,"account-block",userId,{blocked:true},100*365*86400);
+    // Delete property grants on either transition without signing the customer out of unrelated products.
+    await tx.$executeRaw`DELETE FROM "PropertyOAuthRecord" WHERE kind IN ('consent','code','access','refresh') AND payload->>'userId'=${userId}`;
+    await put(tx,"access-audit",secret(),{userId,blocked,actor,at:new Date().toISOString()},365*86400);
+  });
+}
+export async function propertyAccountBlocked(userId:string){return !!await get(prisma,"account-block",userId);}

@@ -1,5 +1,7 @@
 import { PublicOfferDetails } from "@/components/shared/public-offer-details";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { areaBriefs } from "@/lib/housing-intelligence/area-briefs";
 import { AskJaredForm } from "@/components/housing/ask-jared-form";
 import { HM_AGENT_NAME, HM_BROKERAGE, HM_COMPANY, HM_CONTACT_EMAIL, HM_CONTACT_PHONE } from "@/lib/homes";
 
@@ -54,6 +56,39 @@ function VideoBriefLink({ url }: { url: string }) {
   );
 }
 
+function AreaBriefs() {
+  const briefs = areaBriefs();
+  const [firstBrief] = briefs;
+  const sources = new Map(briefs.map(brief => [brief.source, brief.area.split(", ").at(-1)]));
+  const calendar = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+  const count = new Intl.NumberFormat("en-US");
+  const change = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero" });
+
+  return (
+    <section className="mt-12" aria-labelledby="area-briefs-title">
+      <h2 id="area-briefs-title" className="text-2xl font-semibold tracking-tight">Housing stock by county</h2>
+      {firstBrief ? <>
+        <p className="housing-muted mt-2 text-sm">
+          Census estimates of all housing units as of {calendar.format(new Date(firstBrief.asOf))}. Changes are measured from {calendar.format(new Date(firstBrief.previousAsOf))}.
+        </p>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {briefs.map(brief => (
+            <li className="housing-panel" key={brief.area}>
+              <h3 className="text-base font-semibold">{brief.area}</h3>
+              <p className="mt-2 text-2xl font-bold tabular-nums">{count.format(brief.current)} <span className="text-sm font-normal">housing units</span></p>
+              <p className="housing-muted mt-1 text-sm">{change.format(brief.current - brief.previous)} units over one year</p>
+            </li>
+          ))}
+        </ul>
+        <div className="housing-muted mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+          <p>{firstBrief.attribution}.</p>
+          {Array.from(sources, ([source, state]) => <a key={source} className="housing-link underline" href={source}>{state} estimates (XLSX)</a>)}
+        </div>
+      </> : <p className="housing-muted mt-2 text-sm">County housing estimates are currently unavailable.</p>}
+    </section>
+  );
+}
+
 async function HousingPage() {
   const { pulse, statcardUrl } = await getPulse();
   const youtubeUrl = pulse?.links?.youtube_url || null;
@@ -66,40 +101,41 @@ async function HousingPage() {
     : null;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6 sm:py-10">
-      <header style={{ backgroundColor: "#ffffff", color: "#082249" }} className="rounded-2xl border border-slate-200 p-6 shadow-sm sm:p-8">
-        <a href="https://www.unitedrealestatekansascity.com/" className="inline-block max-w-full" aria-label={HM_BROKERAGE}>
-          {/* Official brokerage artwork, hosted locally for reliable review. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/homes/united-real-estate-kansas-city.png" alt={`${HM_BROKERAGE} logo`} width={2166} height={944} className="h-auto w-80 max-w-full" />
-        </a>
-        <h1 className="mt-5 text-2xl font-bold sm:text-3xl">{HM_BROKERAGE}</h1>
-        <p className="mt-2 text-sm">Marta Grace · Broker/Owner</p>
-        <p className="mt-1 text-sm">Brokerage office: <a className="underline underline-offset-4" href="tel:+18166294494">816-629-4494</a></p>
-        <div className="mt-6 border-t border-slate-200 pt-6 sm:flex sm:items-center sm:justify-between sm:gap-6">
-          <div>
-            <h2 className="text-xl font-semibold">{HM_AGENT_NAME} · Real Estate Agent</h2>
-            <p className="mt-1 text-base">{HM_COMPANY}</p>
-            <p className="mt-2 text-sm">Buying, selling, and investing across the Kansas City metro.</p>
+    <main className="housing-container py-6 sm:py-10">
+      <div className="grid items-stretch gap-4 lg:grid-cols-[1.7fr_1fr]">
+        <section className="housing-hero">
+          <h1>Explore Kansas City homes</h1>
+          <p className="mt-5 max-w-xl text-lg leading-relaxed">
+            Find a home, compare listing facts, and see who supplied them. Talk with Jared about buying, selling, or investing across the Kansas City metro.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link href="/housing/search" className="housing-primary">Find homes</Link>
+            <Link href="/housing/compare" className="housing-secondary">Compare homes</Link>
           </div>
-          <div className="mt-4 flex shrink-0 flex-col gap-2 text-sm sm:mt-0">
-            <a href={`tel:+1${HM_CONTACT_PHONE.replace(/\D/g, "")}`} className="font-semibold underline underline-offset-4">Call {HM_CONTACT_PHONE}</a>
-            <a href={`mailto:${HM_CONTACT_EMAIL}`} className="break-all underline underline-offset-4">{HM_CONTACT_EMAIL}</a>
-            <a href="#ask" className="mt-1 rounded-lg bg-[#082249] px-4 py-3 text-center font-semibold text-white">Ask Jared about a home</a>
+        </section>
+        <section className="housing-panel flex flex-col justify-center" aria-labelledby="brokerage-title">
+          <a href="https://www.unitedrealestatekansascity.com/" className="housing-credit-logos w-fit" aria-label={HM_BROKERAGE}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/homes/united-real-estate-kansas-city.png" alt={`${HM_BROKERAGE} logo`} width={2166} height={944} className="h-auto w-52 max-w-full" />
+          </a>
+          <h2 id="brokerage-title" className="mt-3 text-xl font-semibold">{HM_BROKERAGE}</h2>
+          <p className="housing-muted mt-1 text-sm">Marta Grace · Broker/Owner</p>
+          <p className="housing-muted mt-1 text-sm">Brokerage office <a className="underline" href="tel:+18166294494">816-629-4494</a></p>
+          <div className="mt-4 flex items-center gap-3 border-t border-slate-200 pt-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/homes/headshot.jpg" alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-full object-cover" />
+            <div>
+              <p className="text-sm font-semibold">{HM_AGENT_NAME} · Real Estate Agent</p>
+              <p className="housing-muted text-sm">{HM_COMPANY}</p>
+              <a href="#ask" className="housing-link mt-1 inline-block text-sm font-semibold underline">Ask Jared about a home</a>
+            </div>
           </div>
-        </div>
-      </header>
-
-      <section aria-labelledby="idx-preview-title" className="my-8 rounded-xl border border-sky-200 bg-sky-50 p-5 text-slate-900">
-        <h2 id="idx-preview-title" className="text-base font-semibold">Find a home. Check the source.</h2>
-        <p className="mt-2 text-sm leading-relaxed">Our property search shows permitted listing facts with brokerage attribution and feed-check dates. View current connection status on the search page, or ask Jared about a specific home.</p>
-      </section>
-
-      <nav aria-label="Property search" className="flex flex-wrap gap-4"><a href="/housing/search" className="rounded-xl bg-[#082249] px-5 py-3 text-base font-semibold text-white">Open property search</a><a href="/housing/agents" className="px-2 py-3 text-base font-semibold underline">Connect your assistant</a></nav>
+        </section>
+      </div>
 
       {/* Masthead */}
-      <section aria-labelledby="market-update-title" className="mt-12 text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-600">
+      <section id="market" aria-labelledby="market-update-title" className="mt-12 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] housing-link">
           KC Housing Daily
         </p>
         <h2 id="market-update-title" className="mt-2 text-2xl font-bold sm:text-3xl">
@@ -152,7 +188,7 @@ async function HousingPage() {
             <ul className="mt-3 space-y-2.5 text-[0.95rem] leading-relaxed">
               {pulse.brief.national_bullets.map((b) => (
                 <li key={b} className="flex gap-2">
-                  <span className="text-blue-600">▸</span>
+                  <span className="housing-link">▸</span>
                   <span>{b}</span>
                 </li>
               ))}
@@ -165,7 +201,7 @@ async function HousingPage() {
             <ul className="mt-3 space-y-2.5 text-[0.95rem] leading-relaxed">
               {pulse.brief.local_bullets.map((b) => (
                 <li key={b} className="flex gap-2">
-                  <span className="text-emerald-600">▸</span>
+                  <span className="housing-link">▸</span>
                   <span>{b}</span>
                 </li>
               ))}
@@ -181,14 +217,16 @@ async function HousingPage() {
 
       {/* The take */}
       {pulse ? (
-        <blockquote className="mt-10 rounded-2xl bg-zinc-50 p-6 dark:bg-zinc-900">
+        <blockquote className="mt-10 rounded-2xl bg-(--tolley-raised) p-6">
           <p className="text-sm font-semibold uppercase tracking-wide opacity-60">The take</p>
           <p className="mt-2 text-lg leading-relaxed">{pulse.brief.take}</p>
         </blockquote>
       ) : null}
 
       {/* Lead form */}
-      <section id="ask" className="mt-12 rounded-2xl border border-zinc-200 p-6 sm:p-8 dark:border-zinc-800">
+      <AreaBriefs />
+
+      <section id="ask" className="housing-panel mt-12 mx-auto max-w-4xl">
         <h2 className="text-2xl font-bold">Ask Jared about YOUR home</h2>
         <p className="mt-1.5 text-sm opacity-70">
           The numbers above are the market. Your house is specific — ask and get a real answer
@@ -203,10 +241,11 @@ async function HousingPage() {
         <p className="font-semibold">{HM_BROKERAGE}</p>
         <p>Marta Grace · Broker/Owner · Office: <a href="tel:+18166294494" className="underline">816-629-4494</a></p>
         <p className="mt-2">{HM_AGENT_NAME} · {HM_COMPANY} · <a href={`tel:+1${HM_CONTACT_PHONE.replace(/\D/g, "")}`} className="underline">{HM_CONTACT_PHONE}</a></p>
-        <p className="mt-3">Equal Housing Opportunity</p>
+        <p className="mt-3">Equal Housing Opportunity · <a href={`mailto:${HM_CONTACT_EMAIL}`} className="underline">{HM_CONTACT_EMAIL}</a></p>
         <nav aria-label="Housing legal" className="mt-3 flex gap-5">
           <a href="/privacy" className="underline">Privacy</a>
           <a href="/terms" className="underline">Terms</a>
+          <a href="/housing/property-terms" className="underline">Property data terms</a>
         </nav>
       </footer>
     </main>

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { PrismaClient } from '@prisma/client';
 import { createOwnerSession,requireIsolatedServer } from './helpers/owner-session.mjs';
-const base='http://localhost:3072';requireIsolatedServer(base);
+const base=process.env.PROPERTY_TEST_URL || 'http://localhost:3072';requireIsolatedServer(base);
 const p=new PrismaClient();let browser,session;
 try {
  const denied=await fetch(base+'/api/hq/foreclosure');assert.equal(denied.status,401);
@@ -15,11 +15,26 @@ try {
  assert.equal((await fetch(base+'/api/hq/foreclosure',{method:'POST',headers:{cookie:session.cookie,'Content-Type':'application/json'},body:'{}'})).status,403,'mutation origin required');
  assert.equal((await fetch(base+'/api/hq/foreclosure/send',{method:'POST',headers:{cookie:session.cookie,origin:base,'Content-Type':'application/json'},body:JSON.stringify({touchId:'fixture'})})).status,409,'live send disabled');
  browser=await chromium.launch({headless:true});
- const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ const context=await browser.newContext({viewport:{width:1440,height:1000},colorScheme:"light"});
  await context.addCookies(session.cookie.split('; ').map(pair=>{const index=pair.indexOf('=');return {name:pair.slice(0,index),value:pair.slice(index+1),url:base};}));
  await context.route('**/*',route=>{const u=new URL(route.request().url());return u.hostname==='localhost'||u.hostname==='127.0.0.1'?route.continue():route.abort();});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'/hq/foreclosure');await page.getByRole('heading',{name:'Foreclosure to close',exact:true}).waitFor();
+ await page.goto(base+'/hq/foreclosure');await page.getByRole('heading',{name:'Foreclosure workspace',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Due now and upcoming',exact:true}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Call Jared',exact:true}).getAttribute('href'),'tel:+19132833826');
+ const picker=page.getByLabel('Housing color theme');
+ const theme=async (value,background)=>{
+   await picker.selectOption(value);
+   await page.waitForFunction(({value,background})=>{
+     const frame=document.getElementById('housing-frame');
+     return frame?.dataset.housingTheme===value && getComputedStyle(frame).backgroundColor===background;
+   },{value,background});
+ };
+ await theme('dark','rgb(9, 22, 36)');
+ await page.screenshot({path:'/tmp/foreclosure-theme-dark.png'});
+ await theme('light','rgb(239, 245, 245)');
+ await page.screenshot({path:'/tmp/foreclosure-theme-light.png'});
+ await page.getByText('Import a notice or seller lead',{exact:true}).click();
  await page.getByText('Paste published notice',{exact:true}).click();
  const form=page.locator('form').filter({has:page.getByRole('button',{name:'Import notice',exact:true})});
  const ref=randomUUID();
@@ -28,6 +43,7 @@ try {
  await form.getByLabel('Full notice text').fill(readFileSync(new URL('./fixtures/foreclosure/jackson-notice.txt',import.meta.url),'utf8').replaceAll('TEST-2030-0001','BROWSER-'+ref));
  await form.getByRole('button',{name:'Import notice',exact:true}).click();
  await page.getByRole('heading',{name:'123 Example Street, Independence MO 64050',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'Next action',exact:true}).waitFor();
  await page.getByText('Verify property and living contact',{exact:true}).click();
  const verify=page.locator('form').filter({has:page.getByRole('button',{name:'Save verification',exact:true})});
  await verify.getByLabel('Verified living contact').fill('Browser Fixture');
@@ -36,6 +52,16 @@ try {
  await verify.getByLabel('Assessor / recorder evidence URL').fill('https://example.invalid/assessor/'+ref);
  await verify.getByRole('checkbox').check();await verify.getByRole('button',{name:'Save verification',exact:true}).click();
  await page.getByRole('button',{name:'Add verified contact to CRM',exact:true}).click();await page.getByRole('button',{name:'Linked to CRM',exact:true}).waitFor();
+ await page.getByText('Propose deadline or checklist item',{exact:true}).click();
+ const deadline = page.locator('form').filter({has:page.getByRole('button',{name:'Save proposed task',exact:true})});
+ const deadlineLabel = 'Fixture inspection deadline ' + ref;
+ await deadline.getByLabel('Task',{exact:true}).fill(deadlineLabel);
+ await deadline.getByLabel('Deadline',{exact:true}).fill(new Date(Date.now()+86400000).toISOString().slice(0,16));
+ await deadline.getByRole('button',{name:'Save proposed task',exact:true}).click();
+ await page.getByRole('link',{name:'Review proposed tasks',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Confirm task',exact:true}).click();
+ const due = page.getByRole('region',{name:'Due now and upcoming'}).getByRole('listitem').filter({hasText:deadlineLabel});
+ await due.getByRole('button',{name:'Open opportunity',exact:true}).click();
  await page.getByText('Draft a message',{exact:true}).click();
  const draft=page.locator('form').filter({has:page.getByRole('button',{name:'Save draft',exact:true})});
  await draft.getByLabel('Channel',{exact:true}).selectOption('sms');await draft.getByLabel('Exact recipient / destination').fill('+18165550109');await draft.getByLabel('Message',{exact:true}).fill('Fixture message for approval denial test');await draft.getByRole('button',{name:'Save draft',exact:true}).click();

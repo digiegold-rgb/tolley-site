@@ -1,7 +1,54 @@
-import type {Metadata} from "next";
+import type { Metadata } from "next";
 import Link from "next/link";
-import {PropertyBrand,PropertyFooter} from "@/components/housing/property-ui";
-import {propertyAgentsEnabled} from "@/lib/property-store";
-export const dynamic="force-dynamic";
-export const metadata:Metadata={title:"Property facts for AI assistants | T-Agent",description:"Read-only property search and lookup, with source dates and listing attribution. Controlled access for approved assistant integrations.",alternates:{canonical:"https://www.tolley.io/housing/agents"}};
-export default function AgentGuide(){const enabled=propertyAgentsEnabled();return <main className="property-portal min-h-screen bg-slate-50 text-slate-950"><div className="mx-auto max-w-4xl px-5 py-8 sm:px-8"><PropertyBrand/><section className="py-12"><p className="text-sm font-semibold uppercase tracking-wider text-blue-800">T-Agent · Property facts</p><h1 className="mt-4 text-4xl font-semibold tracking-tight">A current source for your assistant.</h1><p className="mt-5 text-lg leading-8 text-slate-600">Look up a home, check its listing facts, and follow the source. Approved assistant connections use the same permitted property facts as the public search.</p><p className="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-5 text-blue-950">{enabled?"Assistant access is enabled for approved integrations. Sign in with your authorized Tolley account to connect.":"Assistant integrations are prepared for review. Listing-data access remains disabled until licensing and provider controls are confirmed."}</p></section><div className="grid gap-5 sm:grid-cols-2">{[["search_properties","Search by city, ZIP, address, price and bedrooms. Results are limited to 20; refine the query for more specific matches."],["get_property","Look up an MLS number or an exact street address. Multiple matches require the consumer to clarify the city or state."]].map(([name,description])=><section key={name} className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-xl font-semibold">{name}</h2><p className="mt-3 leading-7 text-slate-600">{description}</p></section>)}</div><section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6"><h2 className="text-2xl font-semibold">Connect an approved integration</h2><p className="mt-4 leading-7">MCP endpoint: <code className="break-all text-sm">https://www.tolley.io/api/property-mcp</code>. Streamable HTTP with OAuth sign-in for approved accounts. Only read-only tools are available. No MLS Grid token is shared with clients.</p><ol className="mt-4 list-decimal space-y-3 pl-6 leading-7"><li>In your assistant or agent host, add a remote MCP connection using OAuth and automatic client registration.</li><li>Name it <strong>T-Agent Property Facts</strong> and enter the MCP endpoint above. Choose OAuth / sign in and automatic client registration. Leave client ID and client secret blank.</li><li>Sign in to your authorized Tolley account and approve the two read-only property tools. Then enable the connection for your conversation.</li><li>Ask for a specific home by address or MLS number, or a city and price range. Ask the assistant to include the source link and feed-check time.</li></ol><p className="mt-4 leading-7">Connections are open to compatible clients from any provider, including integrations built with Grok, Meta, Google or Qwen. The client must support remote MCP and OAuth; availability depends on its host. Access is initially limited to the owner’s approved Tolley accounts. Adding a connector is separate from publishing it in an assistant’s directory. Use your approved assistant privacy and retention settings.</p><p className="mt-4 leading-7">Every answer must preserve the listing brokerage, source, check time and property link. Missing facts must stay unavailable. Access is for an individual consumer query; bulk copying, persistent AI indexes and model training are not offered.</p><p className="mt-4 leading-7">Publishing a connection does not automatically connect every AI assistant. The client must support and configure this integration under its approved data-use terms.</p><Link href="/api/housing/property-capabilities" className="mt-5 inline-block text-blue-800 underline">View the machine-readable connection guide</Link></section><PropertyFooter/></div></main>;}
+import { CopyConnectorUrl } from "@/components/housing/housing-controls";
+import { PropertyFooter } from "@/components/housing/property-ui";
+import { propertyAgentsEnabled } from "@/lib/property-store";
+
+const connectorUrl = "https://www.tolley.io/api/property-mcp";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = {
+  title: "Connect your assistant | Your KC Homes",
+  description: "Connect a compatible assistant to read-only Kansas City property facts, with source dates and listing attribution.",
+  alternates: { canonical: "https://www.tolley.io/housing/agents" },
+};
+
+export default function AgentGuide() {
+  const enabled = propertyAgentsEnabled();
+  return (
+    <main className="housing-container py-8 sm:py-12">
+      <header className="housing-hero">
+        <h1>Connect your assistant</h1>
+        <p className="mt-4 max-w-2xl text-lg leading-relaxed">
+          Use a compatible assistant to search Kansas City homes, check a listing, or compare up to three homes. Access is read-only and requires a verified customer account.
+        </p>
+      </header>
+      <div className="mx-auto mt-6 max-w-4xl">
+        <section className="housing-panel" aria-labelledby="connector-title">
+          <h2 id="connector-title" className="mb-3 text-xl font-semibold">T-Agent Property Facts</h2>
+          <CopyConnectorUrl url={connectorUrl} />
+          <p className="housing-notice text-sm" role="status">
+            {enabled ? "Connector access is available to eligible customers using a compatible assistant host." : "Setup is available for reference while assistant access is being reviewed."}
+          </p>
+        </section>
+        <section className="housing-panel mt-5" aria-labelledby="setup-title">
+          <h2 id="setup-title" className="text-xl font-semibold">Set up in your assistant</h2>
+          <ol className="housing-steps mt-4 space-y-4 leading-7">
+            <li><strong>Add a remote MCP connector</strong> in your assistant’s settings. Name it T-Agent Property Facts and paste the connector URL.</li>
+            <li><strong>Choose OAuth</strong> with automatic client registration. Leave the client ID and secret blank. The assistant opens the Tolley sign-in page.</li>
+            <li><strong>Sign in with your verified Tolley account</strong> and approve read-only access. Return to your assistant and enable the connector for your conversation.</li>
+          </ol>
+        </section>
+        <section className="housing-panel mt-5" aria-labelledby="example-title">
+          <h2 id="example-title" className="text-xl font-semibold">Try a property search</h2>
+          <p className="housing-muted mt-3 leading-7">“Find homes in Independence under $350,000 with at least three bedrooms. For each listing, include its brokerage, source link and the time the feed was checked.”</p>
+          <p className="housing-muted mt-3 leading-7">Comparisons can include estimated monthly costs based on your assumptions and map links to destinations you choose.</p>
+          <p className="mt-4 text-sm">
+            <Link className="housing-link underline" href="/api/housing/property-capabilities">Technical connection details</Link>
+          </p>
+        </section>
+        <PropertyFooter />
+      </div>
+    </main>
+  );
+}

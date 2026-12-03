@@ -1,0 +1,8 @@
+[Unit]
+Description=Report Spark housing service health to owner HQ
+[Service]
+Type=oneshot
+WorkingDirectory=%h/tolley-housing-intelligence
+EnvironmentFile=%h/.config/tolley-mls/publication.env
+ExecStart=/usr/bin/env node --import tsx ops/housing/health.ts
+UMask=0077

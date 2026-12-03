@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  buyerWorkspace BuyerWorkspace?
   id                   String               @id @default(cuid())
   name                 String?
   email                String?              @unique
@@ -614,6 +615,7 @@ model EmailLead {
 /// gets back a `receiptToken`, then can GET /api/lead/<token> for status.
 /// Distinct from EmailLead (which is unique-per-email and used for "I want updates").
 model LeadAction {
+  housingQualification HousingQualification?
   attribution Json?
   requestKey      String?   @unique
   id              String    @id @default(cuid())
@@ -7169,4 +7171,39 @@ model PropertyOAuthRecord {
   expiresAt DateTime
   payload Json
   @@index([expiresAt])
+}
+
+model BuyerWorkspace {
+  userId     String   @id
+  settings   Json
+  acceptedAt DateTime
+  revision   Int      @default(autoincrement())
+  updatedAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([updatedAt])
+}
+
+
+model HousingQualification {
+  actionId String @id
+  qualified Boolean
+  reviewedAt DateTime @default(now())
+  reviewerId String
+  action LeadAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+}
+
+model HousingServiceSpend {
+  id String @id
+  service String
+  month String
+  maxCents Int
+  reservedAt DateTime @default(now())
+  @@index([month])
+}
+
+model HousingSparkHealth {
+  id String @id
+  observedAt DateTime
+  snapshot Json
 }

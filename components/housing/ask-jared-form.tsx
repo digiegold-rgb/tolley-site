@@ -3,7 +3,7 @@ import { visitorSessionId } from "@/lib/lead-capture-client";
 
 import { HeardAbout } from "@/components/discovery/inquiry";
 import { browserAttribution } from "@/lib/discovery-browser";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
@@ -21,7 +21,8 @@ const TIMELINES = [
   { value: "exploring", label: "Just exploring" },
 ];
 
-export function AskJaredForm({property}: {property?: {address:string;zip:string;mlsId:string}} = {}) {
+export function AskJaredForm({property,initialNotes}: {property?: {address:string;zip:string;mlsId:string};initialNotes?:string} = {}) {
+  const fieldId = useId();
   const [intent, setIntent] = useState(property ? "buying" : "curious_value");
   const [timeline, setTimeline] = useState("exploring");
   const [zip, setZip] = useState(property?.zip || "");
@@ -30,7 +31,7 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [notes, setNotes] = useState(property ? `I'd like to ask about MLS ${property.mlsId}.` : "");
+  const [notes, setNotes] = useState(initialNotes ?? (property ? `I'd like to ask about MLS ${property.mlsId}.` : ""));
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [receipt, setReceipt] = useState<string | null>(null);
@@ -94,7 +95,7 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
 
   if (status === "success") {
     return (
-      <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-8 text-center dark:border-emerald-800 dark:bg-emerald-950/40">
+      <div className="housing-notice p-8 text-center">
         <p className="text-lg font-semibold">Got it — Jared reads every one of these.</p>
         <p className="mt-2 text-sm opacity-80">
           Expect a call or text back, usually the same day.
@@ -114,14 +115,15 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
               key={opt.value}
               className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm transition ${
                 intent === opt.value
-                  ? "border-blue-600 bg-blue-50 text-[#082249] dark:bg-blue-950/40 dark:text-white"
-                  : "border-zinc-300 dark:border-zinc-700"
+                  ? "border-(--tolley-accent) bg-(--tolley-raised) text-(--tolley-text)"
+                  : "border-(--tolley-line)"
               }`}
             >
               <input
                 type="radio"
                 name="housing-intent"
                 value={opt.value}
+                className="accent-(--tolley-accent)"
                 checked={intent === opt.value}
                 onChange={() => setIntent(opt.value)}
               />
@@ -133,29 +135,29 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="housing-zip" className="mb-1.5 block text-sm font-medium">
+          <label htmlFor={`${fieldId}-zip`} className="mb-1.5 block text-sm font-medium">
             Property ZIP
           </label>
           <input
-            id="housing-zip"
+            id={`${fieldId}-zip`}
             type="text"
             inputMode="numeric"
             maxLength={5}
             value={zip}
             onChange={(e) => setZip(e.target.value.replace(/\D/g, ""))}
             placeholder="64052"
-            className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
           />
         </div>
         <div>
-          <label htmlFor="housing-timeline" className="mb-1.5 block text-sm font-medium">
+          <label htmlFor={`${fieldId}-timeline`} className="mb-1.5 block text-sm font-medium">
             Timeline
           </label>
           <select
-            id="housing-timeline"
+            id={`${fieldId}-timeline`}
             value={timeline}
             onChange={(e) => setTimeline(e.target.value)}
-            className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+            className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
           >
             {TIMELINES.map((t) => (
               <option key={t.value} value={t.value}>
@@ -167,17 +169,17 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
       </div>
 
       <div>
-        <label htmlFor="housing-address" className="mb-1.5 block text-sm font-medium">
+        <label htmlFor={`${fieldId}-address`} className="mb-1.5 block text-sm font-medium">
           Address <span className="opacity-50">(optional — for a sharper answer)</span>
         </label>
         <input
-          id="housing-address"
+          id={`${fieldId}-address`}
           type="text"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           placeholder="123 Main St, Independence, MO"
           autoComplete="street-address"
-          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
         />
       </div>
 
@@ -189,7 +191,7 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
           placeholder="Your name"
           autoComplete="name"
           aria-label="Your name"
-          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
         />
         <input
           type="email"
@@ -198,7 +200,7 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
           placeholder="Email"
           autoComplete="email"
           aria-label="Email"
-          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
         />
         <input
           type="tel"
@@ -207,7 +209,7 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
           placeholder="Phone"
           autoComplete="tel"
           aria-label="Phone"
-          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+          className="w-full rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
         />
       </div>
       <p className="-mt-2 text-xs opacity-50">Email or phone — at least one.</p>
@@ -218,13 +220,13 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
         onChange={(e) => setNotes(e.target.value)}
         placeholder="Anything else? (condition, situation, questions)"
         aria-label="Notes"
-        className="w-full resize-y rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+        className="w-full resize-y rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
       />
 
       <HeardAbout value={reported} onChange={setReported} />
 
       {status === "error" && (
-        <p className="rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+        <p className="housing-warning px-3.5 py-2.5 text-sm">
           {errorMsg}
         </p>
       )}
@@ -232,7 +234,7 @@ export function AskJaredForm({property}: {property?: {address:string;zip:string;
       <button
         type="submit"
         disabled={status === "submitting"}
-        className="rounded-lg bg-blue-600 px-6 py-3.5 text-base font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+        className="housing-primary"
       >
         {status === "submitting" ? "Sending…" : "Ask Jared"}
       </button>

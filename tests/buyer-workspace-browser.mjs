@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { encode } from "next-auth/jwt";
+import { PrismaClient } from "@prisma/client";
+import { chromium } from "playwright";
+import { requireIsolatedServer } from "./helpers/owner-session.mjs";
+
+const base=process.env.PROPERTY_TEST_URL || "http://127.0.0.1:3059";
+requireIsolatedServer(base);
+const db=new PrismaClient();
+const id="buyer-browser-"+randomUUID(),email=id+"@example.invalid";
+const browser=await chromium.launch();
+try {
+  await db.user.create({data:{id,email,emailVerified:new Date()}});
+  const now=Math.floor(Date.now()/1000);
+  const token=await encode({secret:"property-test-auth-only",salt:"authjs.session-token",token:{sub:id,email,authSessionId:randomUUID(),authAt:now,sv:0,svAt:now},maxAge:3600});
+  const context=await browser.newContext();
+  await context.addCookies([{name:"authjs.session-token",value:token,url:base}]);
+  const page=await context.newPage();
+  page.setDefaultTimeout(45000);
+  await page.goto(base+"/housing/compare?mlsId=HMSTEST000");
+  const card=page.locator("article").first();
+  await card.getByRole("heading",{name:"Estimated monthly cost"}).waitFor();
+  const initialMonthly=await card.locator("strong.text-3xl").innerText();
+  await card.getByText("Edit cost assumptions").click();
+  await card.getByLabel("Monthly HOA ($)",{exact:false}).fill("340");
+  assert.notEqual(await card.locator("strong.text-3xl").innerText(),initialMonthly);
+  await page.getByLabel("Place or street address").fill("Synthetic chosen place");
+  await page.getByRole("button",{name:"Add destination"}).click();
+  await page.getByLabel("Travel mode").selectOption("transit");
+  const directions=card.getByRole("link",{name:/directions to Synthetic chosen place/});
+  assert.equal(new URL(await directions.getAttribute("href")).searchParams.get("travelmode"),"transit");
+  const save=page.getByRole("button",{name:"Save and share with Jared"});
+  assert.equal(await save.isDisabled(),true);
+  await page.getByRole("checkbox",{name:/I agree to share/}).check();
+  await save.click();
+  await page.getByText("Comparison saved and shared with Jared.",{exact:true}).waitFor();
+  await page.goto(base+"/housing/compare");
+  await card.getByRole("heading",{name:"Estimated monthly cost"}).waitFor();
+  await card.getByText("Edit cost assumptions").click();
+  assert.equal(await card.getByLabel("Monthly HOA ($)",{exact:false}).inputValue(),"340");
+  assert.equal(await page.getByLabel("Travel mode").inputValue(),"transit");
+  await directions.waitFor();
+  assert.equal(await save.isDisabled(),true);
+  await card.getByRole("button",{name:"Ask Jared about this home"}).click();
+  assert.match(await card.locator("textarea").inputValue(),/HMSTEST000/);
+  page.once("dialog",dialog=>dialog.accept());
+  await page.getByRole("button",{name:"Delete shared comparison"}).click();
+  await page.getByText("Shared comparison deleted.",{exact:true}).waitFor();
+  await page.reload();
+  assert.equal(await page.locator("article").count(),0);
+  console.log("PASS buyer browser MLS facts, edited payment, chosen route, explicit sharing, reload, inquiry context and deletion");
+} finally {
+  await browser.close();
+  await db.user.deleteMany({where:{id}});
+  await db.$disconnect();
+}

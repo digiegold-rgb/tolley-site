@@ -1,0 +1,65 @@
+[
+  {
+    "area": "Johnson County, Kansas",
+    "previous": 266463,
+    "current": 268845,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-20.xlsx",
+    "sourceSha256": "e21c83f65905e386e8e1c43e55a9700a1085cddb2c924166e5c1291be456b17c"
+  },
+  {
+    "area": "Wyandotte County, Kansas",
+    "previous": 69301,
+    "current": 69575,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-20.xlsx",
+    "sourceSha256": "e21c83f65905e386e8e1c43e55a9700a1085cddb2c924166e5c1291be456b17c"
+  },
+  {
+    "area": "Leavenworth County, Kansas",
+    "previous": 32353,
+    "current": 32665,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-20.xlsx",
+    "sourceSha256": "e21c83f65905e386e8e1c43e55a9700a1085cddb2c924166e5c1291be456b17c"
+  },
+  {
+    "area": "Miami County, Kansas",
+    "previous": 14791,
+    "current": 14897,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-20.xlsx",
+    "sourceSha256": "e21c83f65905e386e8e1c43e55a9700a1085cddb2c924166e5c1291be456b17c"
+  },
+  {
+    "area": "Jackson County, Missouri",
+    "previous": 341457,
+    "current": 344038,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-29.xlsx",
+    "sourceSha256": "75870d82965d649e93f84959293c66069b2340be11a9008f490c579a99179717"
+  },
+  {
+    "area": "Clay County, Missouri",
+    "previous": 109501,
+    "current": 110443,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-29.xlsx",
+    "sourceSha256": "75870d82965d649e93f84959293c66069b2340be11a9008f490c579a99179717"
+  },
+  {
+    "area": "Platte County, Missouri",
+    "previous": 47486,
+    "current": 47969,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-29.xlsx",
+    "sourceSha256": "75870d82965d649e93f84959293c66069b2340be11a9008f490c579a99179717"
+  },
+  {
+    "area": "Cass County, Missouri",
+    "previous": 47670,
+    "current": 48259,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-29.xlsx",
+    "sourceSha256": "75870d82965d649e93f84959293c66069b2340be11a9008f490c579a99179717"
+  },
+  {
+    "area": "Ray County, Missouri",
+    "previous": 10001,
+    "current": 10063,
+    "source": "https://www2.census.gov/programs-surveys/popest/tables/2020-2025/housing/totals/CO-EST2025-HU-29.xlsx",
+    "sourceSha256": "75870d82965d649e93f84959293c66069b2340be11a9008f490c579a99179717"
+  }
+]

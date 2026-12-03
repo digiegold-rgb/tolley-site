@@ -42,8 +42,12 @@ try{
     const r=await mcpPost(new Request("http://localhost/api/property-mcp",{method:"POST",headers:{authorization:`Bearer ${token}`,"content-type":"application/json",accept:"application/json, text/event-stream"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})}));assert.equal(r.status,200);return r.json();
   };
   assert.ok((await rpc("initialize",{protocolVersion:"2025-03-26",capabilities:{},clientInfo:{name:"property-test",version:"1"}})).result.serverInfo);
-  const tools=await rpc("tools/list",{});assert.deepEqual(tools.result.tools.map((x:{name:string})=>x.name).sort(),["get_property","search_properties"]);
+  const tools=await rpc("tools/list",{});assert.deepEqual(tools.result.tools.map((x:{name:string})=>x.name).sort(),["compare_property","get_property","search_properties"]);
   const answer=await rpc("tools/call",{name:"get_property",arguments:{mlsId:"HMSTEST000"}});assert.equal(JSON.parse(answer.result.content[0].text).outcome,"matched");
+  const comparison=await rpc("tools/call",{name:"compare_property",arguments:{mlsId:"HMSTEST000",destinations:["Kansas City Union Station"]}});
+  const scenario=JSON.parse(comparison.result.content[0].text).comparison;
+  assert.equal(scenario.kind,"editable_scenario_not_a_quote");assert.equal(scenario.travel[0].minutes,null);assert.equal(scenario.additionalMonthlyCosts.utilities,null);
+  assert.ok(scenario.travel[0].directionsUrl.startsWith("https://www.google.com/maps/dir/"));
   await publish([propertyFixture({ListingId:"HMSTEST000",MlgCanView:false})]);
   assert.equal((await getPublicProperty({mlsId:"HMSTEST000"})).outcome,"not_available");
   assert.equal((await db.$queryRaw<Array<{count:bigint}>>`SELECT COUNT(*) FROM "PublicProperty"`)[0].count,0n);

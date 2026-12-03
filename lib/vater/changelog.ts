@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.84.2';
+export const APP_VERSION = '1.85';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.85', date: '2026-12-03', title: 'Homes that fit your life', items: ['A consistent housing experience with light and dark modes, clearer assistant setup and direct access to Jared.', 'Compare home costs and chosen destinations, and save a shared client workspace.', 'Private property evidence, source freshness and qualified inquiry review help turn research into useful conversations.'] },
   { version: '1.84.2', date: '2026-12-03', title: 'Property assistant connection repair', items: ['Fixes an access-denied error when approving a property assistant connection in the browser.'] },
   { version: '1.84.1', date: '2026-12-02', title: 'More assistant connections and clearer sign-in help', items: ['Compatible assistants can register property connections regardless of provider, with exact callback matching and read-only consent.', 'An unapproved or expired Tolley sign-in now shows recovery instructions.'] },
   { version: '1.84', date: '2026-12-02', title: 'Scheduled property pipeline preparation', items: ['The private workspace collects published sale listings, prepares review drafts, updates its sheet and keeps an owner briefing.', 'Contact CSV and registry imports include previews, coverage checks and resumable uploads. Contract documents can propose explicit dates for review.', 'Outreach still requires exact approval; the call connector remains disabled until configured.'] },

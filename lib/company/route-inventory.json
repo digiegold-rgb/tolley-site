@@ -1,4 +1,13 @@
 [
+  {"file":"app/api/housing/area-briefs/route.ts","path":"/api/housing/area-briefs","audience":"endpoint"},
+  {"file":"app/api/housing/compare-home/route.ts","path":"/api/housing/compare-home","audience":"endpoint"},
+  {"file":"app/api/housing/route-estimate/route.ts","path":"/api/housing/route-estimate","audience":"private"},
+  {"file":"app/api/housing/workspace/route.ts","path":"/api/housing/workspace","audience":"private"},
+  {"file":"app/api/hq/housing-access/route.ts","path":"/api/hq/housing-access","audience":"private"},
+  {"file":"app/api/hq/housing-qualification/route.ts","path":"/api/hq/housing-qualification","audience":"private"},
+  {"file":"app/housing/compare/page.tsx","path":"/housing/compare","audience":"supporting"},
+  {"file":"app/hq/housing-intelligence/page.tsx","path":"/hq/housing-intelligence","audience":"private"},
+  {"file":"app/hq/housing-workspaces/page.tsx","path":"/hq/housing-workspaces","audience":"private"},
   {"file":"app/housing/connect/route.ts","path":"/housing/connect","audience":"private"},
   {"file":"app/api/leads/research-evidence/route.ts","path":"/api/leads/research-evidence","audience":"private"},
   {"file":"app/api/leads/research-settings/route.ts","path":"/api/leads/research-settings","audience":"private"},
