@@ -11,12 +11,16 @@ try{
   const metadata=await(await fetch(base+'/.well-known/oauth-authorization-server')).json();assert.equal(metadata.authorization_endpoint,'https://www.tolley.io/housing/connect');
   const token=await encode({secret:'property-test-auth-only',salt:'authjs.session-token',token:{sub:user.id,email:user.email,authSessionId:randomUUID(),authAt:Math.floor(Date.now()/1000),sv:0,svAt:Math.floor(Date.now()/1000)},maxAge:3600});
   const cookie='authjs.session-token='+token;
-  const callback='https://chatgpt.com/connector_platform_oauth_redirect';
-  const registered=await fetch(base+'/api/property-oauth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({redirect_uris:[callback],token_endpoint_auth_method:'none'})});assert.equal(registered.status,201);const client=await registered.json();
+  const callback='https://estates.example.com/oauth/callback?app=estates';
+  const registered=await fetch(base+'/api/property-oauth/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({client_name:"Estates / Grok Bot",redirect_uris:[callback],token_endpoint_auth_method:'none'})});assert.equal(registered.status,201);const client=await registered.json();
   const verifier=randomBytes(32).toString('base64url');
   const query=new URLSearchParams({client_id:client.client_id,redirect_uri:callback,response_type:'code',resource,scope:'properties:read offline_access',code_challenge:createHash('sha256').update(verifier).digest('base64url'),code_challenge_method:'S256',state:'http-test'});
   const unauth=await fetch(base+'/housing/connect?'+query,{redirect:'manual'});assert.equal(unauth.status,303);assert.ok(unauth.headers.get('location').includes('/login?'));
-  const page=await fetch(base+'/housing/connect?'+query,{headers:{cookie},redirect:'manual'});assert.equal(page.status,200);const html=await page.text();assert.ok(html.includes('Connect ChatGPT'));assert.ok(!html.includes('PROPERTY_AGENT_ACCESS_TOKEN'));
+  const blockedUser={id:'property-http-blocked-test',email:'blocked-property@example.invalid'};
+  await db.user.upsert({where:{id:blockedUser.id},create:blockedUser,update:{sessionVersion:0}});
+  const blockedToken=await encode({secret:'property-test-auth-only',salt:'authjs.session-token',token:{sub:blockedUser.id,email:blockedUser.email,authSessionId:randomUUID(),authAt:Math.floor(Date.now()/1000),sv:0,svAt:Math.floor(Date.now()/1000)},maxAge:3600});
+  const blocked=await fetch(base+'/housing/connect?'+query,{headers:{cookie:'authjs.session-token='+blockedToken},redirect:'manual'});assert.equal(blocked.status,403);const recovery=await blocked.text();assert.ok(recovery.includes('Check your Tolley sign-in'));assert.ok(recovery.includes('Sign out and reconnect'));assert.ok(recovery.includes('callbackUrl='));assert.ok(!recovery.includes(user.email));
+  const page=await fetch(base+'/housing/connect?'+query,{headers:{cookie},redirect:'manual'});assert.equal(page.status,200);const html=await page.text();assert.ok(html.includes('Connect Estates / Grok Bot'));assert.ok(html.includes('Client name supplied by the connecting app'));assert.ok(html.includes(callback));assert.ok(!html.includes('PROPERTY_AGENT_ACCESS_TOKEN'));
   const consent=html.match(/name="consent" value="([^"]+)"/)[1];
   const post=(origin)=>fetch(base+'/api/property-oauth/authorize',{method:'POST',headers:{cookie,origin,'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({consent,decision:'allow'}),redirect:'manual'});
   assert.equal((await post('https://evil.example')).status,403);
@@ -26,4 +30,4 @@ try{
   const answer=await call();assert.equal(answer.status,200);assert.equal(JSON.parse((await answer.json()).result.content[0].text).outcome,'matched');
   const revoked=await fetch(base+'/api/property-oauth/revoke',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({token:credential.refresh_token,client_id:client.client_id})});assert.equal(revoked.status,200);assert.equal((await call()).status,401);
   console.log('PASS HTTP: metadata, dynamic registration, login redirect, real session consent page, CSRF rejection, PKCE exchange, OAuth-authenticated MCP lookup and revocation');
-}finally{await db.user.deleteMany({where:{id:user.id}});await db.$disconnect();}
+}finally{await db.user.deleteMany({where:{id:{in:[user.id,'property-http-blocked-test']}}});await db.$disconnect();}

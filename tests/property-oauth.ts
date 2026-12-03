@@ -13,9 +13,11 @@ async function main(){
     for(const s of (await readFile('prisma/migrations/20261203040000_property_oauth/migration.sql','utf8')).split(';').filter(x=>x.trim()))await prisma.$executeRawUnsafe(s);
     await prisma.user.upsert({where:{id:user.id},create:user,update:{sessionVersion:0}});
     const redirect="https://chatgpt.com/connector_platform_oauth_redirect";
-    for(const url of ["https://evil.example/callback","https://chatgpt.com.evil.example/connector_platform_oauth_redirect",redirect+"?next=evil",redirect+"#x","http://chatgpt.com/connector_platform_oauth_redirect","https://x@chatgpt.com/connector_platform_oauth_redirect"])assert.equal(allowedPropertyRedirect(url),false);
-    await assert.rejects(()=>registerPropertyClient({redirect_uris:["https://evil.example/callback"]}));
-    const client=await registerPropertyClient({redirect_uris:[redirect],client_name:"Untrusted display label",token_endpoint_auth_method:"none"});assert.equal(client.client_name,"ChatGPT");
+    for(const url of ["javascript:alert(1)","http://grok.com/callback",redirect+"#x","https://x@chatgpt.com/connector_platform_oauth_redirect","https://192.168.1.4/callback","https://169.254.169.254/callback","http://localhost.evil.com/callback","https://*.example.com/callback","https://internal/callback",redirect+"?code=old",redirect+"?state=old"] )assert.equal(allowedPropertyRedirect(url),false,url);
+    for(const url of ["https://estates.example.com/oauth/callback","https://grok.com/oauth/callback?app=estates","https://meta.ai/oauth/callback","https://accounts.google.com/oauth/callback","https://chat.qwen.ai/oauth/callback","https://new-assistant.example.com:8443/oauth/callback","http://localhost:52431/callback","http://127.0.0.1:52431/callback","http://[::1]:52431/callback"])assert.equal(allowedPropertyRedirect(url),true,url);
+    await assert.rejects(()=>registerPropertyClient({redirect_uris:["http://grok.com/callback"]}));
+    const generic=await registerPropertyClient({redirect_uris:["https://estates.example.com/oauth/callback?app=estates","http://127.0.0.1:52431/callback"],client_name:"Estates / Grok Bot",token_endpoint_auth_method:"none"});assert.equal(generic.client_name,"Estates / Grok Bot");
+    const client=await registerPropertyClient({redirect_uris:[redirect],client_name:"ChatGPT",token_endpoint_auth_method:"none"});assert.equal(client.client_name,"ChatGPT");
     const verifier=randomBytes(32).toString("base64url");
     const request={client_id:client.client_id,redirect_uri:redirect,response_type:"code",resource:PROPERTY_RESOURCE,scope:"properties:read offline_access",code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256",state:"state<&>test"};
     await assert.rejects(()=>createPropertyConsent({...request,redirect_uri:"https://claude.ai/api/mcp/auth_callback"},user));

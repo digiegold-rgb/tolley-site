@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.84';
+export const APP_VERSION = '1.84.1';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.84.1', date: '2026-12-02', title: 'More assistant connections and clearer sign-in help', items: ['Compatible assistants can register property connections regardless of provider, with exact callback matching and read-only consent.', 'An unapproved or expired Tolley sign-in now shows recovery instructions.'] },
   { version: '1.84', date: '2026-12-02', title: 'Scheduled property pipeline preparation', items: ['The private workspace collects published sale listings, prepares review drafts, updates its sheet and keeps an owner briefing.', 'Contact CSV and registry imports include previews, coverage checks and resumable uploads. Contract documents can propose explicit dates for review.', 'Outreach still requires exact approval; the call connector remains disabled until configured.'] },
   { version: '1.83', date: '2026-12-02', title: 'Connect assistants to current property facts', items: ['Adds approved-account OAuth sign-in for read-only property tools, source notices and brokerage copyright contact.'] },
   { version: '1.82', date: '2026-12-02', title: 'Property facts and assistant connections', items: ['Property search and individual home pages show permitted listing facts, brokerage attribution and source dates when the feed is enabled.', 'Read-only assistant search and lookup have separate access controls; private research and customer records stay separate.'] },
