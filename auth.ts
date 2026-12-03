@@ -1,10 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 
 import NextAuth from "next-auth";
 import Email from "next-auth/providers/email";
 import Credentials from "next-auth/providers/credentials";
-import { PrismaAdapter } from "@auth/prisma-adapter";
+import { housingContinuation } from "@/lib/housing-sign-in";
+import { emailVerificationAdapter } from "@/lib/auth/email-adapter";
 import nodemailer from "nodemailer";
 
 import { consumeRateLimit } from "@/lib/rate-limit";
@@ -163,7 +164,7 @@ If you did not request this email, you can safely ignore it.`;
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: authSecret,
-  adapter: PrismaAdapter(prisma),
+  adapter: emailVerificationAdapter(prisma),
   pages: {
     signIn: "/login",
   },
@@ -230,13 +231,28 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           id: user.id,
           email: user.email,
           name: user.name,
+          credentialVersion: user.sessionVersion,
         };
       },
     }),
     Email({
       from: emailFrom,
       server: buildEmailServer(),
-      sendVerificationRequest: async ({ identifier, url }) => {
+      sendVerificationRequest: async ({ identifier, url, request }) => {
+        const next = new URL(url).searchParams.get("callbackUrl");
+        if (next) {
+          const target = new URL(next, new URL(url).origin);
+          if (target.origin === new URL(url).origin && housingContinuation(target.pathname + target.search)) {
+            const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]
+              || request.headers.get("x-forwarded-for")?.split(",")[0] || "unknown";
+            const digest = (value:string) => createHash("sha256").update(value).digest("hex");
+            const limits = await Promise.all([
+              consumeRateLimit("housing:signin:email:" + digest(identifier), 5, 900),
+              consumeRateLimit("housing:signin:ip:" + digest(ip), 20, 900),
+            ]);
+            if (limits.some(limit => !limit.allowed)) throw new Error("Please wait before requesting another link.");
+          }
+        }
         logEmailConfigOnce();
 
         const attemptId = randomUUID();
@@ -327,7 +343,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.sub = user.id;
         token.authSessionId = randomUUID();
         token.authAt = nowSeconds;
-        token.sv = (await readSessionVersion(user.id)) ?? 0;
+        const version = (await readSessionVersion(user.id)) ?? 0;
+        if ("credentialVersion" in user && user.credentialVersion !== version) return null;
+        token.sv = version;
         token.svAt = nowSeconds;
         return token;
       }

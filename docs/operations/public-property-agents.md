@@ -42,6 +42,16 @@ The owner confirmed approved AI use; this implementation does not independently 
 
 ## Validation
 
+### December 3 client invitation update (v1.86)
+
+Share `https://www.tolley.io/housing/agents`, optionally with `?app=chatgpt`, `claude`, `gemini`, `grok`, or `perplexity`. These links contain no credentials or preapproved grants. The page offers app-specific official setup links, copyable server details and invitation text, and email/text drafts that the owner sends. It does not install a plugin automatically; provider plan and workspace permissions still apply. Provider setup documentation was checked December 3; this is not evidence of a completed connection inside every provider account.
+
+Anonymous OAuth requests now continue through `/housing/sign-in`. The customer requests a passwordless email link and returns to the original request, preserving state and PKCE. Verified-customer admission is automatic when enabled; the earlier explicit email allowlist is a compatibility path, not a requirement for every customer. The customer must still approve the OAuth consent screen. Blocked accounts, MFA requirements and impersonation restrictions remain enforced.
+
+The first inbox verification atomically invalidates passwords and sessions created before mailbox ownership was proved, including a concurrent verification attempt. Already-verified accounts retain their passwords. Customers who need a password after first verification can use the existing password-reset flow. Housing email requests use email/IP rate limits; continuation paths are restricted to the housing flow.
+
+Additional validation: `tests/housing-connect-browser.mjs` checks all five choices, copy/share actions, keyboard navigation, 320/390px layouts, themes, denied clipboard access and server-rendered instructions. `tests/housing-sign-in.test.ts` checks exact continuation preservation and rejected destinations. `tests/housing-email-onboarding.mjs` uses only the disposable database and loopback SMTP on port 25359; set `HOUSING_TEST_LOOPBACK_SMTP=1` and use the local app at `http://localhost:3059`. It covers actual Auth.js email redemption, new/existing accounts, switched identity, expired links, blocked users, concurrent verification, and invalidated earlier passwords/cookies. No customer email is sent by these tests. The existing OAuth browser regression covers consent, code exchange, MCP calls and revocation separately.
+
 Use a dedicated local PostgreSQL container on 127.0.0.1:55473. Tests reject other database targets and use synthetic Example Lane records only.
 
 ```
