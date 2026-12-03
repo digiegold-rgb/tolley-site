@@ -15,12 +15,25 @@ try {
  assert.equal((await fetch(base+'/api/hq/foreclosure',{method:'POST',headers:{cookie:session.cookie,'Content-Type':'application/json'},body:'{}'})).status,403,'mutation origin required');
  assert.equal((await fetch(base+'/api/hq/foreclosure/send',{method:'POST',headers:{cookie:session.cookie,origin:base,'Content-Type':'application/json'},body:JSON.stringify({touchId:'fixture'})})).status,409,'live send disabled');
  browser=await chromium.launch({headless:true});
- const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ const context=await browser.newContext({viewport:{width:1440,height:1000},colorScheme:"light"});
  await context.addCookies(session.cookie.split('; ').map(pair=>{const index=pair.indexOf('=');return {name:pair.slice(0,index),value:pair.slice(index+1),url:base};}));
  await context.route('**/*',route=>{const u=new URL(route.request().url());return u.hostname==='localhost'||u.hostname==='127.0.0.1'?route.continue():route.abort();});
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/hq/foreclosure');await page.getByRole('heading',{name:'Foreclosure workspace',exact:true}).waitFor();
  await page.getByRole('heading',{name:'Due now and upcoming',exact:true}).waitFor();
+ assert.equal(await page.getByRole('link',{name:'Call Jared',exact:true}).getAttribute('href'),'tel:+19132833826');
+ const picker=page.getByLabel('Housing color theme');
+ const theme=async (value,background)=>{
+   await picker.selectOption(value);
+   await page.waitForFunction(({value,background})=>{
+     const frame=document.getElementById('housing-frame');
+     return frame?.dataset.housingTheme===value && getComputedStyle(frame).backgroundColor===background;
+   },{value,background});
+ };
+ await theme('dark','rgb(9, 22, 36)');
+ await page.screenshot({path:'/tmp/foreclosure-theme-dark.png'});
+ await theme('light','rgb(239, 245, 245)');
+ await page.screenshot({path:'/tmp/foreclosure-theme-light.png'});
  await page.getByText('Import a notice or seller lead',{exact:true}).click();
  await page.getByText('Paste published notice',{exact:true}).click();
  const form=page.locator('form').filter({has:page.getByRole('button',{name:'Import notice',exact:true})});

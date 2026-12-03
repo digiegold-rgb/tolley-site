@@ -30,7 +30,7 @@ function subscribe(onChange: () => void) {
 }
 
 export function HousingThemeSelect() {
-  const preference = useSyncExternalStore(subscribe, savedPreference, () => "system");
+  const preference = useSyncExternalStore(subscribe, savedPreference, () => null);
   useLayoutEffect(() => {
     try {
       const stored = window.localStorage.getItem(themeKey);
@@ -58,7 +58,7 @@ export function HousingThemeSelect() {
   return (
     <label className="housing-theme-label">
       <span className="sr-only">Housing color theme</span>
-      <select value={preference} onChange={event => changeTheme(event.target.value as Preference)}>
+      <select value={preference ?? "system"} disabled={preference === null} onChange={event => changeTheme(event.target.value as Preference)}>
         {preferences.map(option => <option key={option} value={option}>{option[0].toUpperCase() + option.slice(1)}</option>)}
       </select>
     </label>

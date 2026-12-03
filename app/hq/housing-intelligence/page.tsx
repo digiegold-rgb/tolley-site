@@ -4,6 +4,7 @@ import SparkHealth from "./spark-health";
 import Access from "./access";
 import Review from "./review";
 import Link from "next/link";
+import { HousingFrame } from "@/components/housing/housing-frame";
 import { redirect } from "next/navigation";
 import { owner } from "@/lib/foreclosure/http";
 import { dossier, feedHealth, searchParcels } from "@/lib/housing-intelligence/evidence";
@@ -23,16 +24,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
     select: { id: true, name: true, createdAt: true, housingQualification: { select: { qualified: true } } },
   })]);
   const spark = await prisma.housingSparkHealth.findUnique({ where: { id: "gx10" } });
-  const ledger = await prisma.housingServiceSpend.aggregate({ where: { month: new Date().toISOString().slice(0,7) }, _sum: { maxCents: true } });
-  return <main className="mx-auto max-w-4xl space-y-8 p-6">
-    <Link href="/hq">Owner HQ</Link><h1 className="text-3xl font-semibold">Housing intelligence</h1>
-    <section><h2 className="text-xl font-semibold">Heartland public feed</h2>
+  const now = new Date();
+  const ledger = await prisma.housingServiceSpend.aggregate({ where: { month: now.toISOString().slice(0,7) }, _sum: { maxCents: true } });
+  return <HousingFrame workspace="/hq/housing-intelligence"><main className="housing-container space-y-5 py-8 text-base">
+    <h1 className="text-3xl font-semibold">Housing intelligence</h1>
+    <section className="housing-panel space-y-2"><h2 className="text-xl font-semibold">Heartland public feed</h2>
       {health ? <p>{health.current ? "Current" : "Unavailable or stale"} · {health.recordCount.toLocaleString()} records in the published snapshot · Spark checked {health.checkedAt.toISOString()}.</p> : <p>No publisher checkpoint received.</p>}</section>
-    <section><h2 className="text-xl font-semibold">Spark data health</h2>
-      {spark ? <><p>{Date.now()-spark.observedAt.getTime()>30*60000 ? "Stale report" : "Report received"} · {spark.observedAt.toISOString()}</p><SparkHealth snapshot={spark.snapshot}/></> : <p>Awaiting the first Spark health report.</p>}
+    <section className="housing-panel space-y-2"><h2 className="text-xl font-semibold">Spark data health</h2>
+      {spark ? <><p>{now.getTime() - spark.observedAt.getTime()>30*60000 ? "Stale report" : "Report received"} · {spark.observedAt.toISOString()}</p><SparkHealth snapshot={spark.snapshot}/></> : <p>Awaiting the first Spark health report.</p>}
       <p>New service spend reserved this UTC month: {money((ledger._sum.maxCents ?? 0)/100)} of $100.</p></section>
-    <Access/>
-    <section><h2 className="text-xl font-semibold">Property dossier</h2>
+    <div className="housing-panel"><Access/></div>
+    <section className="housing-panel space-y-2"><h2 className="text-xl font-semibold">Property dossier</h2>
       <form className="flex flex-wrap gap-2 py-3"><label>Exact street address <input className="rounded border p-2" name="address" defaultValue={address} required maxLength={240}/></label><button className="rounded border px-3">Find parcels</button></form>
       {address && !matches.length && <p>No matching parcel in the saved records.</p>}
       <ul>{matches.map(row => <li key={row.id}><Link className="underline" href={`?parcel=${encodeURIComponent(row.id)}`}>{[row.address,row.city,row.state,row.parcelnumb].filter(Boolean).join(" · ")}</Link></li>)}</ul>
@@ -47,10 +49,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ a
         {selected.notices.length > 0 && <><h4>Notices linked through the parcel’s lead</h4><ul>{selected.notices.map(n=><li key={n.id}>{n.source} · received {n.createdAt.toISOString().slice(0,10)} · {n.status} · reported sale date {n.saleDate?.toISOString().slice(0,10) || "unknown"} {/^https?:\/\//i.test(n.sourceUrl) && <a className="underline" href={n.sourceUrl} rel="noreferrer">Source notice</a>}</li>)}</ul></>}
         <p>Current mortgage balance, payoff, insurance premium and coverage are unknown.</p></article>}
     </section>
-    <section><h2 className="text-xl font-semibold">Housing inquiry outcomes</h2>
+    <section className="housing-panel space-y-2"><h2 className="text-xl font-semibold">Housing inquiry outcomes</h2>
       <p>Record whether follow-up confirmed a genuine housing inquiry within the practice’s service area. Leave inquiries awaiting follow-up unreviewed.</p>
       <p>{report.reviewed} reviewed · {report.training} available before the chronological split · {report.holdout} held out · {report.status.replaceAll("_"," ")}.</p>
       {report.status === "holdout_passed" && <p>Timeline ranking among reviewed inquiries: {report.rankedTimelines.map(([key,value]) => key+" ("+Math.round(value*100)+"%)").join(", ")}.</p>}
       <ul>{inquiries.map(r => <li key={r.id} className="py-2">{r.name || "Housing inquiry"} · {r.createdAt.toISOString().slice(0,10)} · {r.housingQualification ? (r.housingQualification.qualified ? "qualified" : "unqualified") : "awaiting review"} · <Review id={r.id}/></li>)}</ul>
-    </section></main>;
+    </section></main></HousingFrame>;
 }

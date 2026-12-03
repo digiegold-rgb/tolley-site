@@ -203,6 +203,6 @@
 
 @media (max-width: 25rem) {
   .housing-header-actions { gap: .35rem; }
-  .housing-header-actions .housing-primary { padding-inline: .65rem; white-space: nowrap; }
+  .housing-header-actions :is(.housing-primary, .housing-secondary) { padding-inline: .65rem; white-space: nowrap; }
   .housing-nav a { font-size: .8rem; padding-inline: .48rem; }
 }
