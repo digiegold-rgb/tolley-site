@@ -44,14 +44,31 @@ export async function GET(request:Request,{params}:Context){
     if(!account){
       const {auth}=await import("@/auth");const session=await auth();
       if(session?.user?.id&&!session.mfaRequired){
-        const next=new URL(request.url);const signout=new URL("/api/auth/signout",OAUTH_ISSUER);signout.searchParams.set("callbackUrl",OAUTH_ISSUER+next.pathname+next.search);
-        const message="Verify your Tolley email using the email sign-in link, then return to your assistant and reconnect. If access has been disabled, contact Jared.";
-        return authorizationPage(`<h1>Check your Tolley sign-in</h1><p>Signed in as ${escape(session.user.email||"your current account")}.</p><p>${message}</p><p>Your Tolley account must have a verified email. Sign out below, then choose email sign-in to verify it. Approval here grants read-only tools to your assistant; it does not give access to private client records.</p><p><a href="${escape(signout.toString())}">Sign out and reconnect with the correct account</a></p><p><a href="/housing/agents">Connection help</a></p>`,403);
+        const next=new URL(request.url);const signout=new URL("/api/auth/signout",OAUTH_ISSUER);signout.searchParams.set("callbackUrl",OAUTH_ISSUER+"/housing/connect"+next.search);
+        const verify=new URL("/housing/sign-in",OAUTH_ISSUER);verify.searchParams.set("callbackUrl","/housing/connect"+next.search);
+        const primaryId=session.workspace?.rootUserId || session.user.id;
+        const {prisma}=await import("@/lib/prisma");
+        const profile=session.impersonatedBy ? null : await prisma.user.findUnique({where:{id:primaryId},select:{emailVerified:true}});
+        const canVerify=profile && !profile.emailVerified && process.env.PROPERTY_OAUTH_VERIFIED_CUSTOMERS!=="0";
+        const guidance=canVerify
+          ? `<p>Verify this address with a link sent to your own inbox, then review your assistant’s connection. First verification signs out earlier sessions and clears a password set before verification. Use Forgot password if you want to set one again.</p><p><a href="${escape(verify.toString())}">Verify my email and continue</a></p>`
+          : "<p>This sign-in does not have access to the property tools. Contact Jared about account access or sign in with another account.</p>";
+        return authorizationPage(`<h1>Check your Tolley sign-in</h1><p>Signed in as ${escape(session.user.email||"your current account")}.</p>${guidance}<p><a href="${escape(signout.toString())}">Sign out and reconnect with the correct account</a></p><p><a href="/housing/agents">Connection help</a></p>`,403);
       }
-      const next=new URL(request.url);const login=new URL(session?.mfaRequired?"/login/mfa-challenge":"/login",OAUTH_ISSUER);login.searchParams.set("callbackUrl",next.pathname+next.search);return new Response(null,{status:303,headers:{...OAUTH_HEADERS,Location:login.toString()}});
+      const next=new URL(request.url);const login=new URL(session?.mfaRequired?"/login/mfa-challenge":"/housing/sign-in",OAUTH_ISSUER);login.searchParams.set("callbackUrl","/housing/connect"+next.search);return new Response(null,{status:303,headers:{...OAUTH_HEADERS,Location:login.toString()}});
     }
     const {consent,client}=await createPropertyConsent(query,account);
-    return authorizationPage(`<h1>Connect ${escape(client.client_name)} to property facts</h1><p>Client name supplied by the connecting app. Verify its callback address before connecting:</p><p><code style="overflow-wrap:anywhere">${escape(query.redirect_uri)}</code></p><p>Signed in as ${escape(account.email)}.</p><p>Allow this assistant to search current permitted Heartland residential listings and look up a specific home, estimate costs using editable assumptions, or get directions links. Answers include listing attribution, freshness dates and a source link.</p><p>This connection cannot read customer records, private research, seller contacts or MLS credentials, or send messages. It does not permit model training, bulk copying or a retained property database.</p><p>Use this connection under your approved MLS AI-use terms and assistant data controls. Access tokens expire after one hour; an offline connection can renew access for up to seven days per refresh token. Disconnect in your assistant to stop using it.</p><form method="post" action="/api/property-oauth/authorize"><input type="hidden" name="consent" value="${escape(consent)}"><button name="decision" value="allow" style="font:inherit;padding:.7rem 1rem">Connect read-only property tools</button> <button name="decision" value="deny" style="font:inherit;padding:.7rem 1rem">Cancel</button></form><p><a href="/housing/property-terms">Property data terms</a> · <a href="/privacy">Privacy</a></p>`,200,query.redirect_uri);
+    const origin=escape(new URL(query.redirect_uri).origin);
+    return authorizationPage(`<h1>Connect ${escape(client.client_name)} to property facts</h1>
+      <p>Client name supplied by the connecting app. Check that you recognize the address receiving this connection: <strong style="overflow-wrap:anywhere">${origin}</strong>.</p>
+      <p>Signed in as <strong>${escape(account.email)}</strong>.</p>
+      <p>Your assistant is asking to:</p><ul><li>Find permitted Kansas City area listings and look up a home.</li><li>Compare homes and estimate costs using assumptions you can change.</li><li>Show directions links for places you choose.</li></ul>
+      <form method="post" action="/api/property-oauth/authorize"><input type="hidden" name="consent" value="${escape(consent)}"><button name="decision" value="allow" style="font:inherit;padding:.7rem 1rem;background:#096457;color:white;border:0;border-radius:.4rem">Connect read-only property tools</button> <button name="decision" value="deny" style="font:inherit;padding:.65rem 1rem">Cancel</button></form>
+      <details style="margin:1.5rem 0"><summary>Connection details and data terms</summary>
+      <p>Exact callback address: <code style="overflow-wrap:anywhere">${escape(query.redirect_uri)}</code></p>
+      <p>Answers include listing attribution, freshness dates and a source link. This connection cannot read customer records, private research, seller contacts or MLS credentials, or send messages. It does not permit model training, bulk copying or a retained property database.</p>
+      <p>Use this connection under your approved MLS AI-use terms and assistant data controls. Access tokens expire after one hour; an offline connection can renew access for up to seven days per refresh token. Disconnect in your assistant to stop using it.</p></details>
+      <p><a href="/housing/property-terms">Property data terms</a> · <a href="/privacy">Privacy</a></p>`,200,query.redirect_uri);
   }catch(err){return failure(err);}
 }
 export async function POST(request:Request,{params}:Context){

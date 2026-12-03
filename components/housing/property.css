@@ -276,6 +276,16 @@
   background: var(--tolley-raised);
 }
 
+.housing-connect-badges { display:flex; flex-wrap:wrap; gap:.5rem; }
+.housing-connect-badges span { border:1px solid #73949c; border-radius:999px; padding:.3rem .7rem; font-size:.8rem; }
+.housing-app-choices { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.6rem; }
+.housing-app-choice { display:flex; flex-direction:column; align-items:center; gap:.5rem; border:1px solid var(--tolley-line); border-radius:1rem; padding:1rem .4rem; font-size:.9rem; font-weight:700; }
+.housing-app-choice:hover, .housing-app-choice[aria-current="page"] { background:var(--tolley-raised); border-color:var(--tolley-accent); }
+.housing-app-mark { display:grid; place-items:center; width:2.4rem; height:2.4rem; border-radius:.7rem; color:var(--tolley-text); background:var(--tolley-raised); }
+.housing-copy-fallback { width:100%; min-height:10rem; border:1px solid var(--tolley-line); padding:.8rem; border-radius:.7rem; background:var(--tolley-raised); color:var(--tolley-text); }
+#setup { scroll-margin-block-start:1.5rem; }
+@media(max-width:40rem) { .housing-app-choices { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+
 .housing-market-rate-value {
   margin-block-start: .75rem;
   font-size: clamp(2rem, 5vw, 3rem);
@@ -301,4 +311,7 @@
   .housing-market-table :is(th, td) { padding-inline: .22rem; }
   .housing-market-table thead th { font-size: .7rem; }
   .housing-market-yoy { font-size: .625rem; }
+}
+@media (max-width: 22rem) {
+  .housing-app-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
