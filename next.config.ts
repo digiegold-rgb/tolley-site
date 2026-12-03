@@ -151,7 +151,13 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      // OAuth consent supplies its own Referrer-Policy and callback-specific CSP.
+      // Next's local server otherwise overwrites those with the global policies.
+      { source: "/:path((?!housing/connect/?$|api/property-oauth/authorize/?$).*)", headers: securityHeaders },
+      ...["/housing/connect", "/api/property-oauth/authorize"].map(source => ({
+        source,
+        headers: securityHeaders.filter(header => !["Referrer-Policy", "Content-Security-Policy", "Content-Security-Policy-Report-Only"].includes(header.key)),
+      })),
       { source: "/housing/search", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
       { source: "/housing/property/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
       { source: "/heat", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
