@@ -615,6 +615,7 @@ model EmailLead {
 /// gets back a `receiptToken`, then can GET /api/lead/<token> for status.
 /// Distinct from EmailLead (which is unique-per-email and used for "I want updates").
 model LeadAction {
+  acquisition HousingAcquisition?
   housingQualification HousingQualification?
   attribution Json?
   requestKey      String?   @unique
@@ -7206,4 +7207,39 @@ model HousingSparkHealth {
   id String @id
   observedAt DateTime
   snapshot Json
+}
+
+model HousingAcquisition {
+ id String @id
+ lead LeadAction @relation(fields:[id],references:[id],onDelete:Cascade)
+ preferences Json
+ consentText String?
+ consentedAt DateTime? @db.Timestamptz
+ confirmedAt DateTime? @db.Timestamptz
+ stoppedAt DateTime? @db.Timestamptz
+ token String @unique
+ outcome String @default("inquiry")
+ conversationAt DateTime? @db.Timestamptz
+ appointmentAt DateTime? @db.Timestamptz
+ outcomeAt DateTime? @db.Timestamptz
+ reviewerId String?
+ createdAt DateTime @default(now()) @db.Timestamptz
+ deliveries HousingDelivery[]
+}
+model HousingDelivery {
+ id String @id
+ acquisitionId String
+ acquisition HousingAcquisition @relation(fields:[acquisitionId],references:[id],onDelete:Cascade)
+ kind String
+ status String @default("pending")
+ availableAt DateTime @default(now()) @db.Timestamptz
+ attemptedAt DateTime? @db.Timestamptz
+ sentAt DateTime? @db.Timestamptz
+ lastError String?
+ @@index([status,availableAt],map:"HousingDelivery_due")
+}
+model HousingAcquisitionControl {
+ id String @id
+ paused Boolean @default(true)
+ replyCheckedAt DateTime? @db.Timestamptz
 }

@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {PrismaClient} from '@prisma/client';
+if(process.env.DATABASE_URL!=='postgresql://postgres@127.0.0.1:55474/acquisition_browser')throw Error('Dedicated browser database required');
+const db=new PrismaClient();const browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ await page.goto('http://127.0.0.1:3083/housing',{waitUntil:'networkidle'});
+ await page.getByLabel('Looking to buy',{exact:true}).check();
+ await page.getByLabel('Your name',{exact:true}).fill('Acquisition Test');
+ await page.getByLabel('Email',{exact:true}).fill('browser@example.invalid');
+ await page.getByLabel('Preferred contact method').selectOption('email');
+ await page.getByLabel('Maximum price ($)').fill('300000');
+ await page.getByLabel('Minimum bedrooms').fill('3');
+ await page.getByLabel(/^Email me relevant/).check();
+ const request=page.waitForRequest(r=>r.url().endsWith('/api/lead/action')&&r.method()==='POST');
+ const response=page.waitForResponse(r=>r.url().endsWith('/api/lead/action')&&r.request().method()==='POST');
+ await page.getByRole('button',{name:'Ask Jared',exact:true}).click();
+ const original=await request;const receipt=await response;assert.equal(receipt.status(),200,await receipt.text());
+ await page.getByText('Got it — Jared reads every one of these.').waitFor();
+ const repeated=await page.request.post('http://127.0.0.1:3083/api/lead/action',{data:original.postDataJSON()});assert.equal(repeated.status(),200);
+ const rows=await db.$queryRaw`SELECT h.*,a.attribution FROM "HousingAcquisition" h JOIN "LeadAction" a ON a.id=h.id WHERE a.email='browser@example.invalid'`;
+ assert.equal(rows.length,1);assert.equal(rows[0].preferences.budgetMax,300000);assert.equal(rows[0].preferences.minBeds,3);assert.ok(rows[0].consentedAt);assert.equal(rows[0].confirmedAt,null);
+ const deliveries=await db.$queryRaw`SELECT * FROM "HousingDelivery" WHERE "acquisitionId"=${rows[0].id}`;assert.equal(deliveries.length,1);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.goto('http://127.0.0.1:3083/housing/email?token='+rows[0].token+'&action=stop');
+ await page.getByRole('button',{name:'Stop these emails'}).click();await page.getByText('These emails have been stopped.').waitFor();
+ const stopped=await db.$queryRaw`SELECT "stoppedAt" FROM "HousingAcquisition" WHERE id=${rows[0].id}`;assert.ok(stopped[0].stoppedAt);
+ const owner=await page.request.get('http://127.0.0.1:3083/hq/housing-acquisition',{maxRedirects:0});assert.ok([302,303,307].includes(owner.status()));
+ const endpoint=await page.request.post('http://127.0.0.1:3083/api/hq/housing-acquisition',{data:{action:'pause',paused:false}});assert.equal(endpoint.status(),401);
+ await page.goto('http://127.0.0.1:3083/housing/sell',{waitUntil:'networkidle'});assert.equal(await page.getByLabel(/^Email me relevant/).count(),1);
+ console.log('Browser passed: mobile buyer inquiry, durable receipt, retry dedupe, shared preferences, consent, unsubscribe, owner access denial, seller opt-in.');
+}finally{await browser.close();await db.$disconnect();}

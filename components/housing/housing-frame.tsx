@@ -12,6 +12,7 @@ const initialTheme = `try {
 } catch {}`;
 
 const hqNavigation = [
+  { href: "/hq/housing-acquisition", label: "Calls and inquiries" },
   { href: "/hq?tab=housing", label: "Housing overview" },
   { href: "/hq/foreclosure", label: "Foreclosure" },
   { href: "/hq/housing-intelligence", label: "Housing intelligence" },

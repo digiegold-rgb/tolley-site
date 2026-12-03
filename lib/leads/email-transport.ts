@@ -36,6 +36,7 @@ export interface PlainEmail {
   to: string;
   subject: string;
   text: string;
+  replyTo?: string;
 }
 
 /** One plain-text personal email from the Jared/leads identity. No HTML. */
@@ -45,6 +46,7 @@ export async function sendPlainEmail(opts: PlainEmail): Promise<void> {
     from: leadsEmailFrom,
     to: opts.to,
     subject: opts.subject,
+    ...(opts.replyTo ? { replyTo: opts.replyTo } : {}),
     text: opts.text,
   });
 }

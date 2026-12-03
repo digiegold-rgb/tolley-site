@@ -1,4 +1,5 @@
 "use client";
+import { CONSENT_TEXT } from "@/lib/acquisition/policy";
 import { visitorSessionId } from "@/lib/lead-capture-client";
 
 import { HeardAbout } from "@/components/discovery/inquiry";
@@ -23,6 +24,13 @@ const TIMELINES = [
 
 export function AskJaredForm({property,initialNotes}: {property?: {address:string;zip:string;mlsId:string};initialNotes?:string} = {}) {
   const fieldId = useId();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [emailUpdates, setEmailUpdates] = useState(false);
+  const [preferredContact, setPreferredContact] = useState("phone");
+  const [budgetMax, setBudgetMax] = useState("");
+  const [minBeds, setMinBeds] = useState("");
+  const [city, setCity] = useState("");
+  const [propertyState, setPropertyState] = useState("MO");
   const [intent, setIntent] = useState(property ? "buying" : "curious_value");
   const [timeline, setTimeline] = useState("exploring");
   const [zip, setZip] = useState(property?.zip || "");
@@ -51,6 +59,7 @@ export function AskJaredForm({property,initialNotes}: {property?: {address:strin
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          requestId,
           sessionId: visitorSessionId(),
           attribution: browserAttribution(reported),
           subsite: "housing",
@@ -61,6 +70,7 @@ export function AskJaredForm({property,initialNotes}: {property?: {address:strin
             phone: phone.trim() || undefined,
           },
           fields: {
+            acquisition: { emailUpdates, preferredContact, city: city || undefined, state: propertyState, budgetMax: budgetMax ? Number(budgetMax) : undefined, minBeds: minBeds ? Number(minBeds) : undefined },
             intent,
             timeline,
             zip: zip.trim() || undefined,
@@ -98,7 +108,7 @@ export function AskJaredForm({property,initialNotes}: {property?: {address:strin
       <div className="housing-notice p-8 text-center">
         <p className="text-lg font-semibold">Got it — Jared reads every one of these.</p>
         <p className="mt-2 text-sm opacity-80">
-          Expect a call or text back, usually the same day.
+          Your request is saved. Jared can follow up using the contact details you provided.
         </p>
         {receipt ? <p className="mt-3 text-xs opacity-50">Ref: {receipt}</p> : null}
       </div>
@@ -223,6 +233,14 @@ export function AskJaredForm({property,initialNotes}: {property?: {address:strin
         className="w-full resize-y rounded-lg border border-zinc-300 px-3.5 py-2.5 text-sm dark:border-zinc-700"
       />
 
+      <label className="grid gap-2">Preferred contact method<select value={preferredContact} onChange={e=>setPreferredContact(e.target.value)} className="rounded border p-3"><option value="phone">Phone</option><option value="email">Email</option></select></label>
+      {(intent === "buying" || intent === "investing") && <fieldset className="grid gap-3 sm:grid-cols-2"><legend>Optional search preferences</legend>
+        <label>City<input className="block w-full rounded border p-3" value={city} maxLength={100} onChange={e=>setCity(e.target.value)}/></label>
+        <label>State<select className="block w-full rounded border p-3" value={propertyState} onChange={e=>setPropertyState(e.target.value)}><option>MO</option><option>KS</option></select></label>
+        <label>Maximum price ($)<input className="block w-full rounded border p-3" type="number" min="1" max="100000000" value={budgetMax} onChange={e=>setBudgetMax(e.target.value)}/></label>
+        <label>Minimum bedrooms<input className="block w-full rounded border p-3" type="number" min="0" max="30" value={minBeds} onChange={e=>setMinBeds(e.target.value)}/></label>
+      </fieldset>}
+      <label className="flex gap-3"><input type="checkbox" checked={emailUpdates} disabled={!email.trim()} onChange={e=>setEmailUpdates(e.target.checked)}/><span>{CONSENT_TEXT} Confirm through the email we send you.</span></label>
       <HeardAbout value={reported} onChange={setReported} />
 
       {status === "error" && (

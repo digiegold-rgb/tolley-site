@@ -1,0 +1,9 @@
+[Unit]
+Description=KC organic buyer and seller offers
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=%h/tolley-kc-acquisition
+ExecStart=/usr/bin/python3 %h/tolley-kc-acquisition/ops/housing/acquisition/publish.py --publish
+TimeoutStartSec=240
+UMask=0077

@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.88.1';
+export const APP_VERSION = '1.89';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.89', date: '2026-12-03', title: 'KC inquiries and follow-up controls', items: ['Housing inquiries can include shared search preferences and optional confirmed email updates.', 'The private acquisition workspace records conversations and appointments by campaign, with pause and unsubscribe controls. Email delivery requires deployment configuration.'] },
   { version: '1.88.1', date: '2026-12-03', title: 'Clearer housing maps on phones', items: ['Nearby homes group together when zoomed out, keeping streets readable; zoom in or use the address list to explore individual listings.'] },
   { version: '1.88', date: '2026-12-03', title: 'Explore homes on a street map', items: ['Buyer and seller area views include interactive streets, neighborhood context and available listing price pins.', 'The mortgage percentage and its change are visible for every city, with independent hourly source checks.', 'Seller pages explain listing fees starting at 1% with no extra or hidden listing fees; seasonal accents and a compact mobile city picker make the first visit easier.'] },
   { version: '1.87', date: '2026-12-03', title: 'Local housing views and seller tools', items: ['Choose from 26 KC-area cities, remember your area and see a clearly labeled approximate city suggestion on arrival.', 'Published city trends and a regional map support buyers and sellers, with a new proceeds worksheet and property-specific pricing-review request.'] },

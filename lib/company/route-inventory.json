@@ -1,4 +1,10 @@
 [
+  {"file":"app/api/cron/housing-acquisition/route.ts","path":"/api/cron/housing-acquisition","audience":"private"},
+  {"file":"app/api/housing/delivery-event/route.ts","path":"/api/housing/delivery-event","audience":"private"},
+  {"file":"app/api/housing/email/route.ts","path":"/api/housing/email","audience":"endpoint"},
+  {"file":"app/api/hq/housing-acquisition/route.ts","path":"/api/hq/housing-acquisition","audience":"private"},
+  {"file":"app/housing/email/page.tsx","path":"/housing/email","audience":"private"},
+  {"file":"app/hq/housing-acquisition/page.tsx","path":"/hq/housing-acquisition","audience":"private"},
   {"file":"app/(housing-map)/housing/map/page.tsx","path":"/housing/map","audience":"supporting"},
   {"file":"app/housing/sell/page.tsx","path":"/housing/sell","audience":"supporting"},
   {"file":"app/housing/sign-in/page.tsx","path":"/housing/sign-in","audience":"private"},
