@@ -22,7 +22,7 @@ try {
  equal((await req('/api/hq/foreclosure',{key:randomUUID(),action:'enrich',pipelineId,ownerName:'Browser Automation Fixture',propertyAddress:address,mailingAddress:'456 Example Avenue, Independence MO 64050',parcelKey:'MO:Jackson:browser-'+suffix,sourceUrl:'https://example.invalid/assessor/'+suffix,livingContactVerified:true,business:'your_kc_homes'})).status,200,'fixture verification');
  equal((await req('/api/hq/foreclosure',{key:randomUUID(),action:'promote',pipelineId})).status,200,'fixture promotion');
  equal((await req('/api/hq/foreclosure',{key:randomUUID(),action:'contract',pipelineId,kind:'purchase',version:'fixture',documentRef:'fixture-doc-'+suffix})).status,200,'fixture contract reference');
- browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ browser=await chromium.launch({headless:true});const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'UTC'});
  await context.addCookies(session.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));
  await context.route('**/*',route=>{const u=new URL(route.request().url());return ['localhost','127.0.0.1'].includes(u.hostname)?route.continue():route.abort();});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -51,4 +51,4 @@ try {
  await page.screenshot({path:'/tmp/foreclosure-automation-desktop.png',fullPage:true});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/foreclosure-automation-mobile.png',fullPage:true});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));checks++;assert.deepEqual(errors,[]);checks++;
  equal(await p.pipelineTouch.count({where:{pipelineId,status:{in:['sent','calling_owner','dialing']}}}),0,'no dispatch');
  console.log(JSON.stringify({ok:true,checks,realMfa:true,csvPreviewAndCommit:true,registryChunks:2,documentDates:true,mobile:true,realOutreach:0}));
-}finally{if(browser)await browser.close();if(session)await session.cleanup();await p.$disconnect();}
+}catch(e){if(browser){const page=browser.contexts()[0]?.pages()[0];if(page){console.error('Visible alerts:',await page.getByRole('alert').allTextContents());await page.screenshot({path:'/tmp/foreclosure-automation-browser-failure.png',fullPage:true});}}throw e;}finally{if(browser)await browser.close();if(session)await session.cleanup();await p.$disconnect();}
