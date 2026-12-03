@@ -74,6 +74,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Curated extras not represented as standalone subsites
   const extras: MetadataRoute.Sitemap = [
+    { url: `${BASE}/housing/agents`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${BASE}/housing/property-terms`, changeFrequency: "monthly", priority: 0.2 },
     { url: `${BASE}/animate/demo`, changeFrequency: "monthly", priority: 0.3 },
     { url: `${BASE}/animate/beta`, changeFrequency: "monthly", priority: 0.3 },
     { url: `${BASE}/animate/terms`, changeFrequency: "monthly", priority: 0.3 },

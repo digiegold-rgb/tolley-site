@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://www.tolley.io/housing" },
   title: "Your KC Homes | Jared Tolley | United Real Estate Kansas City",
   description:
-    "Connect with Jared Tolley of Your KC Homes LLC at United Real Estate Kansas City. Brokerage information, Kansas City housing updates, and home-buying and selling guidance. IDX preview pending approval.",
+    "Connect with Jared Tolley of Your KC Homes LLC at United Real Estate Kansas City. Brokerage information, Kansas City housing updates, and home-buying and selling guidance. Property facts and assistant connections.",
 };
 
 type StatCard = { label: string; value: string; delta: string };
@@ -91,9 +91,11 @@ async function HousingPage() {
       </header>
 
       <section aria-labelledby="idx-preview-title" className="my-8 rounded-xl border border-sky-200 bg-sky-50 p-5 text-slate-900">
-        <h2 id="idx-preview-title" className="text-base font-semibold">Home search preview · IDX approval pending</h2>
-        <p className="mt-2 text-sm leading-relaxed">This is the staging homepage for our planned property search. No MLS listings are displayed here. Listing search will be available only after Heartland MLS approval and license activation. For help buying or selling now, contact Jared above.</p>
+        <h2 id="idx-preview-title" className="text-base font-semibold">Find a home. Check the source.</h2>
+        <p className="mt-2 text-sm leading-relaxed">Our property search shows permitted listing facts with brokerage attribution and feed-check dates. View current connection status on the search page, or ask Jared about a specific home.</p>
       </section>
+
+      <nav aria-label="Property search" className="flex flex-wrap gap-4"><a href="/housing/search" className="rounded-xl bg-[#082249] px-5 py-3 text-base font-semibold text-white">Open property search</a><a href="/housing/agents" className="px-2 py-3 text-base font-semibold underline">Connect your assistant</a></nav>
 
       {/* Masthead */}
       <section aria-labelledby="market-update-title" className="mt-12 text-center">

@@ -1297,5 +1297,13 @@
   {"file":"app/api/route/history/route.ts","path":"/api/route/history","audience":"endpoint"},
   {"file":"app/wd/activity/page.tsx","path":"/wd/activity","audience":"supporting"},
   {"file":"app/wd/activity/share/route.tsx","path":"/wd/activity/share","audience":"endpoint"},
-  {"file":"app/api/wd/activity/route.ts","path":"/api/wd/activity","audience":"endpoint"}
+  {"file":"app/api/wd/activity/route.ts","path":"/api/wd/activity","audience":"endpoint"},
+  {"file":"app/housing/search/page.tsx","path":"/housing/search","audience":"supporting"},
+  {"file":"app/housing/property/[mlsId]/page.tsx","path":"/housing/property/[mlsId]","audience":"supporting"},
+  {"file":"app/housing/agents/page.tsx","path":"/housing/agents","audience":"supporting"},
+  {"file":"app/housing/property-terms/page.tsx","path":"/housing/property-terms","audience":"supporting"},
+  {"file":"app/api/housing/properties/route.ts","path":"/api/housing/properties","audience":"endpoint"},
+  {"file":"app/api/housing/property/route.ts","path":"/api/housing/property","audience":"endpoint"},
+  {"file":"app/api/housing/property-capabilities/route.ts","path":"/api/housing/property-capabilities","audience":"endpoint"},
+  {"file":"app/api/property-mcp/route.ts","path":"/api/property-mcp","audience":"endpoint"}
 ]

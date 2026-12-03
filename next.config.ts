@@ -152,6 +152,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      { source: "/housing/search", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
+      { source: "/housing/property/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
       { source: "/heat", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       // Rapier's bundled physics runs as WebAssembly. Keep this permission
       // confined to game routes; JavaScript eval remains forbidden in production.

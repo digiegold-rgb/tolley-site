@@ -7061,3 +7061,29 @@ model PipelineEmailPermission {
   @@unique([pipelineId, email])
   @@index([email])
 }
+
+// Separate, replaceable IDX publication cache. No relation to private Listing,
+// Lead, customer records or research scores. Publish in one transaction.
+model PublicPropertyFeed {
+  id          String   @id
+  checkedAt   DateTime
+  publishedAt DateTime @default(now())
+  available   Boolean  @default(false)
+  recordCount Int      @default(0)
+}
+
+model PublicProperty {
+  mlsId            String   @id
+  addressSearch    String
+  citySearch       String
+  state            String
+  zip              String
+  status           String
+  price            Float
+  beds             Float?
+  sourceModifiedAt DateTime
+  payload          Json
+
+  @@index([citySearch, state, price])
+  @@index([zip, price])
+}

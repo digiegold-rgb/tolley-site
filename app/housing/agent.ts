@@ -5,10 +5,10 @@ export const manifest: SubsiteManifest = {
   name: "housing",
   title: "Your KC Homes — Housing & Market Updates",
   purpose:
-    `${HM_AGENT_NAME} of ${HM_COMPANY} at ${HM_BROKERAGE}: Kansas City housing updates and help buying, selling, or investing. Property-search staging homepage; IDX approval is pending and no MLS listings are displayed.`,
+    `${HM_AGENT_NAME} of ${HM_COMPANY} at ${HM_BROKERAGE}: Kansas City housing updates and help buying, selling, or investing. Property search and read-only assistant connections: check /api/housing/property-capabilities for current activation and access requirements.`,
   url: "/housing",
   schemaType: "Service",
-  jsonEndpoints: ["/api/housing/pulse"],
+  jsonEndpoints: ["/api/housing/pulse", "/api/housing/property-capabilities"],
   leadEndpoint: "/api/lead/action",
   leadSource: "housing",
   shareEndpoint: "/api/share",
