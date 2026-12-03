@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { isIP } from "node:net";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -22,10 +23,18 @@ export function requireOAuth(){if(!oauthEnabled())throw new OAuthError("temporar
 export function approvedPropertyUser(email?:string|null){return !!email && (process.env.PROPERTY_OAUTH_ALLOWED_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).includes(email.toLowerCase());}
 export function allowedPropertyRedirect(value:string){
   try {
+    if(/[\s\\\u0000-\u001f\u007f]/.test(value))return false;
     const u=new URL(value);
-    if(u.protocol!=="https:"||u.username||u.password||u.port||u.search||u.hash)return false;
-    return (u.hostname==="chatgpt.com" && (u.pathname==="/connector_platform_oauth_redirect" || /^\/connector\/oauth\/[A-Za-z0-9_-]+$/.test(u.pathname))) ||
-      (u.hostname==="claude.ai" && u.pathname==="/api/mcp/auth_callback");
+    if(u.username||u.password||u.hash)return false;
+    if(["code","state","iss","error"].some(k=>u.searchParams.has(k)))return false;
+    // OAuth callback registration is provider-neutral. These URLs are never
+    // fetched by this server. Authorization still requires exact URI matching,
+    // the approved user's explicit consent and a client-bound S256 verifier.
+    if(["localhost","127.0.0.1","[::1]"].includes(u.hostname))return ["http:","https:"].includes(u.protocol);
+    if(u.protocol!=="https:"||isIP(u.hostname.replace(/[\[\]]/g,"")))return false;
+    const host=u.hostname.toLowerCase();
+    if(!host.includes(".")||host.endsWith(".")||/\.(localhost|local|internal|invalid|test|example)$/.test(host))return false;
+    return host.split(".").every(label=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
   } catch{return false;}
 }
 const Client=z.object({client_id:z.string(),client_name:z.string(),redirect_uris:z.array(z.string()).min(1).max(5)});
@@ -46,11 +55,10 @@ async function get(db:DB,kind:string,token:string,consume=false){
 }
 export async function registerPropertyClient(input:unknown){
   requireOAuth();
-  const schema=z.object({redirect_uris:z.array(z.string().max(500)).min(1).max(5),client_name:z.string().max(120).optional(),
+  const schema=z.object({redirect_uris:z.array(z.string().max(500)).min(1).max(5),client_name:z.string().trim().min(1).max(120).regex(/^[^\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+$/).optional(),
     token_endpoint_auth_method:z.literal("none").optional(),grant_types:z.array(z.enum(["authorization_code","refresh_token"])).optional(),response_types:z.array(z.literal("code")).optional()}).passthrough();
   const p=schema.safeParse(input);if(!p.success||!p.data.redirect_uris.every(allowedPropertyRedirect))throw new OAuthError("invalid_client_metadata");
-  const origins=new Set(p.data.redirect_uris.map(x=>new URL(x).origin));if(origins.size!==1)throw new OAuthError("invalid_client_metadata");
-  const client={client_id:secret(),client_name:origins.has("https://chatgpt.com")?"ChatGPT":"Claude",redirect_uris:p.data.redirect_uris};
+  const client={client_id:secret(),client_name:p.data.client_name||new URL(p.data.redirect_uris[0]).hostname,redirect_uris:[...new Set(p.data.redirect_uris)]};
   await put(prisma,"client",client.client_id,client,365*86400);
   await prisma.$executeRaw`DELETE FROM "PropertyOAuthRecord" WHERE "expiresAt"<NOW()`;
   return {...client,token_endpoint_auth_method:"none",grant_types:["authorization_code","refresh_token"],response_types:["code"],scope:PROPERTY_SCOPE+" offline_access"};
