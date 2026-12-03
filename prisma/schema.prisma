@@ -7087,3 +7087,77 @@ model PublicProperty {
   @@index([citySearch, state, price])
   @@index([zip, price])
 }
+
+// Foreclosure automation: resumable imports, registry snapshots, job evidence.
+model PipelineImportBatch {
+  id String @id @default(cuid())
+  actor String
+  kind String
+  fileName String
+  fileHash String
+  status String @default("preview")
+  payload Json
+  result Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([kind, createdAt])
+}
+model PipelineRegistrySnapshot {
+  id String @id @default(cuid())
+  registry String
+  mode String
+  areas String[]
+  asOf DateTime
+  baseId String?
+  sourceRef String
+  fileHash String
+  expectedRows Int
+  expectedParts Int
+  status String @default("uploading")
+  actor String
+  createdAt DateTime @default(now())
+  activatedAt DateTime?
+  entries PipelineRegistryEntry[]
+  parts PipelineRegistryPart[]
+  @@index([registry, status, asOf])
+}
+model PipelineRegistryEntry {
+  snapshotId String
+  phoneHash String
+  listed Boolean
+  snapshot PipelineRegistrySnapshot @relation(fields: [snapshotId], references: [id])
+  @@id([snapshotId, phoneHash])
+}
+model PipelineRegistryPart {
+  snapshotId String
+  part Int
+  hash String
+  rows Int
+  snapshot PipelineRegistrySnapshot @relation(fields: [snapshotId], references: [id])
+  @@id([snapshotId, part])
+}
+model PipelineAutomationRun {
+  key String @id
+  kind String
+  status String
+  result Json?
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+  @@index([kind, startedAt])
+}
+model PipelineAutomationSettings {
+  id String @id @default("owner")
+  paused Boolean @default(false)
+  notifications String @default("hq")
+  updatedAt DateTime @updatedAt
+}
+model PipelineBriefing {
+  key String @id
+  kind String
+  body String @db.Text
+  stats Json
+  delivery String @default("hq")
+  createdAt DateTime @default(now())
+  sentAt DateTime?
+  @@index([createdAt])
+}

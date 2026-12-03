@@ -1,5 +1,7 @@
 # Foreclosure-to-close implementation and activation
 
+Current automation scope: [December 2 automation release](foreclosure-automation-20261202.md). The initial-release status below is retained as historical evidence.
+
 ## December 2 evening recovery and release
 
 The interrupted session was recovered from the local session log. Jared's saved follow-up authorizes the production migration and deployment with `FORECLOSURE_LIVE_SMS` **unset**. It does not authorize owner outreach, paid data, or fake production leads.

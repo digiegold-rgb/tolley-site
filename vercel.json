@@ -428,7 +428,7 @@
     },
     {
       "path": "/api/cron/foreclosure-maintenance",
-      "schedule": "15 13 * * *"
+      "schedule": "15 * * * *"
     }
   ]
 }
