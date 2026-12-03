@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { consumeRateLimit } from "@/lib/rate-limit";
-import { OAuthError, OAUTH_HEADERS, OAUTH_ISSUER, approvedPropertyUser, createPropertyConsent, exchangePropertyToken, finishPropertyConsent, registerPropertyClient, requireOAuth, revokePropertyToken, validatePropertyAuthorization } from "@/lib/property-oauth";
+import { OAuthError, OAUTH_HEADERS, OAUTH_ISSUER, eligiblePropertyUser, createPropertyConsent, exchangePropertyToken, finishPropertyConsent, registerPropertyClient, requireOAuth, revokePropertyToken, validatePropertyAuthorization } from "@/lib/property-oauth";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 type Context={params:Promise<{action:string}>};
@@ -12,7 +12,7 @@ function authorizationPage(content:string,status=200,callback?:string){
   // Browsers also apply form-action to the POST's redirect to the assistant.
   // callback has already passed exact registered-redirect validation.
   const formAction=callback?`'self' ${new URL(callback).origin}`:"'self'";
-  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect T-Agent Property Facts</title><body style="font:18px/1.6 system-ui;margin:3rem auto;max-width:38rem;padding:1rem;color:#10233d;background:#f8fafc"><main>${content}</main></body></html>`,{status,headers:{...OAUTH_HEADERS,"Referrer-Policy":"same-origin","Content-Type":"text/html; charset=utf-8","Content-Security-Policy":`default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`}});
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect T-Agent Property Facts</title><body style="font:18px/1.6 system-ui;margin:3rem auto;max-width:38rem;padding:1rem;color:#10233d;background:#f8fafc"><main><p><a href="tel:+19132833826">Call Jared · 913-283-3826</a></p>${content}</main></body></html>`,{status,headers:{...OAUTH_HEADERS,"Referrer-Policy":"same-origin","Content-Type":"text/html; charset=utf-8","Content-Security-Policy":`default-src 'none'; style-src 'unsafe-inline'; form-action ${formAction}; frame-ancestors 'none'; base-uri 'none'`}});
 }
 async function rate(request:Request){
   const ip=request.headers.get("x-vercel-forwarded-for")?.split(",")[0]||request.headers.get("x-forwarded-for")?.split(",")[0]||"unknown";
@@ -27,10 +27,12 @@ async function body(request:Request){
 }
 async function user(){
   const {auth}=await import("@/auth");const session=await auth();
-  if(!session?.user?.id||!session.user.email||session.mfaRequired||session.impersonatedBy||!approvedPropertyUser(session.user.email))return null;
+  if(!session?.user?.id||!session.user.email||session.mfaRequired||session.impersonatedBy)return null;
   // Use the primary login identity, not a selected Jelly Studio workspace tab.
   const {readMfaIdentity}=await import("@/lib/auth/mfa-session");const identity=await readMfaIdentity();
-  return identity?.email?.toLowerCase()===session.user.email.toLowerCase()?{id:identity.userId,email:identity.email}:null;
+  if(!identity || identity.email.toLowerCase()!==session.user.email.toLowerCase())return null;
+  const account={id:identity.userId,email:identity.email};
+  return await eligiblePropertyUser(account)?account:null;
 }
 export async function GET(request:Request,{params}:Context){
   try {
@@ -43,13 +45,13 @@ export async function GET(request:Request,{params}:Context){
       const {auth}=await import("@/auth");const session=await auth();
       if(session?.user?.id&&!session.mfaRequired){
         const next=new URL(request.url);const signout=new URL("/api/auth/signout",OAUTH_ISSUER);signout.searchParams.set("callbackUrl",OAUTH_ISSUER+next.pathname+next.search);
-        const message=approvedPropertyUser(session.user.email)?"Your sign-in needs to be refreshed before this connection can be authorized.":"This Tolley account is not enabled for property assistant connections.";
-        return authorizationPage(`<h1>Check your Tolley sign-in</h1><p>Signed in as ${escape(session.user.email||"your current account")}.</p><p>${message}</p><p>Use an approved Tolley account. Your assistant provider is not the account used to sign in here.</p><p><a href="${escape(signout.toString())}">Sign out and reconnect with the correct account</a></p><p><a href="/housing/agents">Connection help</a></p>`,403);
+        const message="Verify your Tolley email using the email sign-in link, then return to your assistant and reconnect. If access has been disabled, contact Jared.";
+        return authorizationPage(`<h1>Check your Tolley sign-in</h1><p>Signed in as ${escape(session.user.email||"your current account")}.</p><p>${message}</p><p>Your Tolley account must have a verified email. Sign out below, then choose email sign-in to verify it. Approval here grants read-only tools to your assistant; it does not give access to private client records.</p><p><a href="${escape(signout.toString())}">Sign out and reconnect with the correct account</a></p><p><a href="/housing/agents">Connection help</a></p>`,403);
       }
       const next=new URL(request.url);const login=new URL(session?.mfaRequired?"/login/mfa-challenge":"/login",OAUTH_ISSUER);login.searchParams.set("callbackUrl",next.pathname+next.search);return new Response(null,{status:303,headers:{...OAUTH_HEADERS,Location:login.toString()}});
     }
     const {consent,client}=await createPropertyConsent(query,account);
-    return authorizationPage(`<h1>Connect ${escape(client.client_name)} to property facts</h1><p>Client name supplied by the connecting app. Verify its callback address before connecting:</p><p><code style="overflow-wrap:anywhere">${escape(query.redirect_uri)}</code></p><p>Signed in as ${escape(account.email)}.</p><p>Allow this assistant to search current permitted Heartland residential listings and look up a specific home. Answers include listing attribution, freshness dates and a source link.</p><p>This connection cannot read customer records, private research, seller contacts or MLS credentials, or send messages. It does not permit model training, bulk copying or a retained property database.</p><p>Use this connection under your approved MLS AI-use terms and assistant data controls. Access tokens expire after one hour; an offline connection can renew access for up to seven days per refresh token. Disconnect in your assistant to stop using it.</p><form method="post" action="/api/property-oauth/authorize"><input type="hidden" name="consent" value="${escape(consent)}"><button name="decision" value="allow" style="font:inherit;padding:.7rem 1rem">Connect read-only property tools</button> <button name="decision" value="deny" style="font:inherit;padding:.7rem 1rem">Cancel</button></form><p><a href="/housing/property-terms">Property data terms</a> · <a href="/privacy">Privacy</a></p>`,200,query.redirect_uri);
+    return authorizationPage(`<h1>Connect ${escape(client.client_name)} to property facts</h1><p>Client name supplied by the connecting app. Verify its callback address before connecting:</p><p><code style="overflow-wrap:anywhere">${escape(query.redirect_uri)}</code></p><p>Signed in as ${escape(account.email)}.</p><p>Allow this assistant to search current permitted Heartland residential listings and look up a specific home, estimate costs using editable assumptions, or get directions links. Answers include listing attribution, freshness dates and a source link.</p><p>This connection cannot read customer records, private research, seller contacts or MLS credentials, or send messages. It does not permit model training, bulk copying or a retained property database.</p><p>Use this connection under your approved MLS AI-use terms and assistant data controls. Access tokens expire after one hour; an offline connection can renew access for up to seven days per refresh token. Disconnect in your assistant to stop using it.</p><form method="post" action="/api/property-oauth/authorize"><input type="hidden" name="consent" value="${escape(consent)}"><button name="decision" value="allow" style="font:inherit;padding:.7rem 1rem">Connect read-only property tools</button> <button name="decision" value="deny" style="font:inherit;padding:.7rem 1rem">Cancel</button></form><p><a href="/housing/property-terms">Property data terms</a> · <a href="/privacy">Privacy</a></p>`,200,query.redirect_uri);
   }catch(err){return failure(err);}
 }
 export async function POST(request:Request,{params}:Context){

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { PropertyBrand, PropertyCard, PropertyFooter, dateTime } from "@/components/housing/property-ui";
+import { PropertyCard, PropertyFooter, dateTime } from "@/components/housing/property-ui";
 import { PropertySearchSchema } from "@/lib/property-public";
 import { searchPublicProperties, publicPropertiesEnabled, PropertyError } from "@/lib/property-store";
 import { propertyRateLimit } from "@/lib/property-access";
@@ -18,16 +18,16 @@ export default async function Search({searchParams}:{searchParams:Promise<Record
     else try{await propertyRateLimit(new Headers(await headers()));result=await searchPublicProperties(parsed.data);}
     catch(err){message=err instanceof PropertyError && err.status===429 ? "You’ve reached the search limit. Please try again later." : "Current listing information is temporarily unavailable. Please contact Jared to check a property.";}
   }
-  return <main className="property-portal min-h-screen bg-slate-50 text-slate-950"><div className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><PropertyBrand/>
-    <section className="py-10 sm:py-14"><p className="text-sm font-semibold uppercase tracking-[0.18em] text-blue-800">Your next place, with the facts</p><h1 className="mt-3 max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">Find a home in Kansas City.</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">Search by city, ZIP, street address or MLS number. Each result shows its source, listing brokerage and the last successful feed check.</p></section>
-    {!enabled && <p role="status" className="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5 text-blue-950">Property search is being prepared. <a href="/housing#ask" className="font-semibold underline">Ask Jared about a home</a> while listing access is being connected.</p>}
-    <form action="/housing/search" className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+  return <main className="housing-container"><div className="py-8">
+    <section className="housing-hero mb-6"><h1>Find a home in Kansas City</h1><p className="mt-4 max-w-2xl text-lg leading-8">Search Missouri and Kansas residential listings by city, ZIP, street address or MLS number. Results include the listing brokerage and latest feed check.</p></section>
+    {!enabled && <p role="status" className="housing-notice mb-6">Property search is being prepared. <a href="/housing#ask" className="font-semibold underline">Ask Jared about a home</a> while listing access is being connected.</p>}
+    <form action="/housing/search" className="housing-panel grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <label className="text-sm font-medium sm:col-span-2">City, ZIP, address or MLS number<input name="query" defaultValue={typeof q.query==="string"?q.query:""} placeholder="Independence or 64055" maxLength={120} required className={inputClass}/></label>
       <label className="text-sm font-medium">Maximum price<input name="maxPrice" type="number" min={1} max={100000000} defaultValue={typeof q.maxPrice==="string"?q.maxPrice:""} placeholder="Any price" className={inputClass}/></label>
       <label className="text-sm font-medium">Minimum bedrooms<input name="minBeds" type="number" min={0} max={20} defaultValue={typeof q.minBeds==="string"?q.minBeds:""} placeholder="Any" className={inputClass}/></label>
-      <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-4"><button disabled={!enabled} className="rounded-xl bg-[#082249] px-7 py-3 text-base font-semibold text-white disabled:opacity-50">Search homes</button><p className="text-sm text-slate-600">Residential listings in Missouri and Kansas.</p></div>
+      <div className="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-4"><button disabled={!enabled} className="housing-primary">Search homes</button></div>
     </form>
-    {message && <p role="alert" className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950">{message}</p>}
+    {message && <p role="alert" className="housing-warning mt-6">{message}</p>}
     {result && <section className="mt-9" aria-label="Search results"><div className="mb-5 flex flex-wrap items-end justify-between gap-3"><h2 className="text-2xl font-semibold">{result.properties.length ? `${result.properties.length}${result.moreMatches?"+":""} matching homes` : "No matching listings"}</h2><p className="text-sm text-slate-600">Feed checked {dateTime(result.checkedAt)}</p></div>{!result.properties.length && <p className="text-slate-700">Try a broader search. An absent result does not mean a property is off market.</p>}<div className="grid gap-5 md:grid-cols-2">{result.properties.map(p=><PropertyCard key={p.mlsId} property={p}/>)}</div>{result.moreMatches && <p className="mt-6 text-slate-700">More homes match. Narrow your location, price or bedrooms to refine these results.</p>}</section>}
     <PropertyFooter checkedAt={result?.checkedAt}/>
   </div></main>;

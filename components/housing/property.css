@@ -1,25 +1,208 @@
-/* Scope a light brokerage palette inside Tolley's public-site utility adapters. */
-.property-portal {
-  --tolley-bg: #f8fafc;
-  --tolley-surface: #ffffff;
-  --tolley-raised: #eff6ff;
-  --tolley-text: #0f172a;
-  --tolley-muted: #475569;
-  --tolley-accent: #1e40af;
-  --tolley-accent-hover: #1e3a8a;
-  --tolley-on-accent: #ffffff;
-  --tolley-line: #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
-  color-scheme: light;
+.property-portal.tolley-site {
+  color-scheme: light dark;
+  --tolley-bg: light-dark(#eff5f5, #091624);
+  --tolley-surface: light-dark(#fff, #122335);
+  --tolley-raised: light-dark(#e4f1ef, #19364a);
+  --tolley-text: light-dark(#10243c, #f0f7fa);
+  --tolley-muted: light-dark(#445a6d, #afc3d2);
+  --tolley-accent: light-dark(#00695d, #63e6c4);
+  --tolley-accent-hover: light-dark(#00594e, #91f4dc);
+  --tolley-on-accent: light-dark(#fff, #092831);
+  --tolley-line: light-dark(#bfd1d9, #395367);
+  --housing-impact: #c8f57a;
+  --housing-navy: #102841;
+  --housing-warning: light-dark(#fff0d1, #382c1d);
+  --housing-warning-text: light-dark(#664400, #ffdf9a);
 }
-.property-portal button,
-.property-portal .property-primary {
-  background: #082249;
-  color: #ffffff;
+
+.property-portal.tolley-site[data-housing-theme="light"] { color-scheme: light; }
+.property-portal.tolley-site[data-housing-theme="dark"] { color-scheme: dark; }
+
+.housing-container {
+  width: min(100% - 2 * clamp(1rem, 4vw, 2.5rem), 74rem);
+  margin-inline: auto;
 }
-.property-portal :is(input, button, a):focus-visible {
-  outline: 3px solid #2563eb;
-  outline-offset: 3px;
+
+.housing-header {
+  border-bottom: 1px solid var(--tolley-line);
+  background: var(--tolley-surface);
 }
+
+.housing-header-inner,
+.housing-header-actions,
+.housing-nav {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+
+.housing-header-inner {
+  min-height: 4.75rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.housing-wordmark {
+  font-size: clamp(1.05rem, 3vw, 1.4rem);
+  font-weight: 750;
+  letter-spacing: -.055em;
+  white-space: nowrap;
+}
+
+.housing-nav { flex-wrap: wrap; gap: .25rem; }
+.housing-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .45rem .65rem;
+  border-radius: .5rem;
+  color: var(--tolley-muted);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.housing-nav a:hover,
+.housing-nav a[aria-current="page"] {
+  background: var(--tolley-raised);
+  color: var(--tolley-accent);
+}
+
+.housing-theme-label select {
+  min-height: 2.75rem;
+  padding: .45rem .5rem;
+  border: 1px solid var(--tolley-line);
+  background: var(--tolley-surface);
+  border-radius: .5rem;
+  font-size: .8125rem;
+}
+
+.housing-skip {
+  position: fixed;
+  z-index: 20;
+  inset: .75rem auto auto .75rem;
+  transform: translateY(-200%);
+  background: var(--tolley-accent);
+  color: var(--tolley-on-accent);
+  border-radius: .5rem;
+  padding: .75rem;
+}
+
+.housing-skip:focus { transform: none; }
+
+.property-portal .housing-primary,
+.property-portal .housing-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 2.75rem;
+  padding: .6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: .65rem;
+  background: var(--tolley-accent);
+  color: var(--tolley-on-accent);
+  font-size: .875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.property-portal .housing-primary:hover { background: var(--tolley-accent-hover); }
+.property-portal .housing-primary:disabled { opacity: .5; cursor: not-allowed; }
+.property-portal .housing-secondary {
+  background: var(--tolley-surface);
+  color: var(--tolley-text);
+  border-color: var(--tolley-line);
+}
+
+.property-portal .housing-secondary:hover { background: var(--tolley-raised); }
+
+.housing-hero {
+  background: radial-gradient(ellipse at top right, #1b5260, transparent 68%), var(--housing-navy);
+  color: #f5fbff;
+  border-radius: 1.35rem;
+  padding: clamp(1.5rem, 5vw, 3.75rem);
+}
+
+.housing-hero h1 {
+  max-width: 20ch;
+  font-size: clamp(2.25rem, 6vw, 4.4rem);
+  line-height: 1.04;
+  letter-spacing: -.065em;
+  font-weight: 680;
+  text-wrap: balance;
+}
+
+.housing-hero p { color: #d1e5eb; }
+.housing-hero .housing-primary {
+  background: var(--housing-impact);
+  color: #132819;
+}
+
+.housing-hero .housing-primary:hover { background: #dcffa2; }
+.housing-hero :focus-visible { outline-color: var(--housing-impact); }
+
+.housing-panel {
+  background: var(--tolley-surface);
+  border: 1px solid var(--tolley-line);
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+.housing-notice,
+.housing-warning {
+  background: var(--tolley-raised);
+  border: 1px solid var(--tolley-line);
+  border-radius: .75rem;
+  padding: 1rem;
+}
+
+.housing-warning { background: var(--housing-warning); color: var(--housing-warning-text); }
+
+.housing-credit-logos {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: fit-content;
+  background: white;
+  padding: .45rem .8rem;
+  border-radius: .55rem;
+}
+
+.housing-connector-url { display: flex; align-items: stretch; flex-wrap: wrap; gap: .65rem; }
+.housing-connector-url input {
+  flex: 1 1 18rem;
+  width: 100%;
+  padding: .6rem .75rem;
+  border: 1px solid var(--tolley-line);
+  border-radius: .55rem;
+  background: var(--tolley-bg);
+  color: var(--tolley-text);
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-size: clamp(.75rem, 3.3vw, .875rem);
+}
+
+.housing-copy-status { min-height: 1.45rem; margin-top: .4rem; color: var(--tolley-muted); font-size: .875rem; }
+.housing-steps { list-style: decimal; padding-inline-start: 1.5rem; }
+.housing-steps li { padding-inline-start: .25rem; }
+.housing-steps li::marker { color: var(--tolley-accent); font-weight: 700; }
+
+.property-portal .housing-link { color: var(--tolley-accent); }
+.property-portal .housing-muted { color: var(--tolley-muted); }
 .property-portal input { min-width: 0; }
+#market, #ask { scroll-margin-block-start: 1rem; }
+
+@media (max-width: 56rem) {
+  .housing-header-inner { padding-block: .65rem; gap: .25rem .65rem; }
+  .housing-nav { order: 1; flex-basis: 100%; margin-inline: -.4rem; }
+}
+
+@media (max-width: 29rem) {
+  .housing-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .housing-nav a { padding-inline: .45rem; }
+}
+
+@media (max-width: 25rem) {
+  .housing-header-actions { gap: .35rem; }
+  .housing-header-actions .housing-primary { padding-inline: .65rem; white-space: nowrap; }
+  .housing-nav a { font-size: .8rem; padding-inline: .48rem; }
+}

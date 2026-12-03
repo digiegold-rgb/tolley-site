@@ -4,7 +4,7 @@ import {chromium} from 'playwright';
 import {PrismaClient} from '@prisma/client';
 import {PDFDocument,StandardFonts} from 'pdf-lib';
 import {createOwnerSession,requireIsolatedServer} from './helpers/owner-session.mjs';
-const base='http://localhost:3072';requireIsolatedServer(base);
+const base=process.env.PROPERTY_TEST_URL || 'http://localhost:3072';requireIsolatedServer(base);
 const p=new PrismaClient();let browser,session;let checks=0;
 const equal=(a,b,message)=>{assert.equal(a,b,message);checks++;};
 try {
@@ -26,7 +26,7 @@ try {
  await context.addCookies(session.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));
  await context.route('**/*',route=>{const u=new URL(route.request().url());return ['localhost','127.0.0.1'].includes(u.hostname)?route.continue():route.abort();});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'/hq/foreclosure');await page.getByRole('button',{name:'Resume automation',exact:true}).waitFor();
+ await page.goto(base+'/hq/foreclosure');await page.getByText('Automation, registry imports and exports',{exact:true}).click();await page.getByRole('button',{name:'Resume automation',exact:true}).waitFor();
  await page.getByText('Import PropStream contacts',{exact:true}).click();
  await page.getByLabel('PropStream CSV').setInputFiles({name:'fixture.csv',mimeType:'text/csv',buffer:Buffer.from(`Property Address,Phone 1\n"${address}",8165550300\n"999 Unmatched St, Independence MO 64050",8165550301`)});
  await page.getByText('2 rows · 1 selected matches',{exact:true}).waitFor();await page.getByRole('button',{name:'Import selected matches',exact:true}).click();await page.getByText('Imported 1 selected rows as unverified contact candidates.',{exact:true}).waitFor();

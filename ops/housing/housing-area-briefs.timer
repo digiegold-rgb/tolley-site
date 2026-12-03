@@ -1,0 +1,7 @@
+[Unit]
+Description=Check eligible Census area brief delivery daily
+[Timer]
+OnCalendar=*-*-* 10:05:00 America/Chicago
+Persistent=true
+[Install]
+WantedBy=timers.target

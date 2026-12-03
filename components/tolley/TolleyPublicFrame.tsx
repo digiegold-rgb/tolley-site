@@ -12,21 +12,20 @@ export default function TolleyPublicFrame({
   const pathname = usePathname();
   // These landing pages provide their own navigation and footer.
   if (pathname === "/start" || pathname === "/sales") return children;
+  if (pathname === "/housing" || pathname.startsWith("/housing/")) return children;
   const theme = tolleyThemeForPath(pathname);
   if (!theme) return children;
-  // The IDX review homepage supplies prominent brokerage branding and contacts.
-  const housingHomepage = pathname === "/housing";
   return (
     <div
       className={`tolley-site${pathname === "/" || pathname === "/about" ? " tolley-flagship" : ""}`}
       data-tolley-kind={theme.kind}
       data-tolley-service={theme.service}
     >
-      {!housingHomepage && <TolleyHeader />}
+      <TolleyHeader />
       <div id="tolley-content" tabIndex={-1} className="tolley-content">
         {children}
       </div>
-      {!housingHomepage && <TolleyFooter />}
+      <TolleyFooter />
     </div>
   );
 }

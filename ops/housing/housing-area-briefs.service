@@ -1,0 +1,8 @@
+[Unit]
+Description=Publish approved Census area brief and record channel receipts
+[Service]
+Type=oneshot
+WorkingDirectory=%h/tolley-housing-intelligence
+ExecStart=/usr/bin/python3 ops/housing/distribute.py --publish
+TimeoutStartSec=10min
+UMask=0077
