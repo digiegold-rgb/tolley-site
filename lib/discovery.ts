@@ -40,7 +40,7 @@ export function discoveryText(full = false) {
     if (full) for (const faq of discoveryQuestions(s)) lines.push(`Q: ${faq.q}`, `A: ${faq.a}`);
     lines.push("");
   }
-  lines.push("## Developer discovery", "Jelly Studio API manifest: https://www.tolley.io/api/v1/mcp", "Agent index: https://www.tolley.io/api/agent-index", "Sitemap: https://www.tolley.io/sitemap.xml", "API access and paid actions require their documented authorization. A listing here does not authorize a transaction.");
+  lines.push("## Developer discovery", "Property lookup integration and current access status: https://www.tolley.io/api/housing/property-capabilities — separate approved access is required. No bulk MLS feed or training permission is offered.", "Jelly Studio API manifest: https://www.tolley.io/api/v1/mcp", "Agent index: https://www.tolley.io/api/agent-index", "Sitemap: https://www.tolley.io/sitemap.xml", "API access and paid actions require their documented authorization. A listing here does not authorize a transaction.");
   return lines.join("\n") + "\n";
 }
 /** FAQPage JSON-LD for an offering with a real FAQ; null when there is nothing quotable. */

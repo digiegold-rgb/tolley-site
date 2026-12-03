@@ -44,6 +44,8 @@ export async function GET(_req: Request) {
         capabilities: `${BASE}/api/v1/capabilities`,
         documentation: `${BASE}/services/agent`,
         openapi: `${BASE}/api/openapi.json`,
+        propertyCapabilities: `${BASE}/api/housing/property-capabilities`,
+        propertyGuide: `${BASE}/housing/agents`,
       },
       endpoints: {
         leadCapture: `${BASE}/api/email-capture`,

@@ -21,16 +21,16 @@ const TIMELINES = [
   { value: "exploring", label: "Just exploring" },
 ];
 
-export function AskJaredForm() {
-  const [intent, setIntent] = useState("curious_value");
+export function AskJaredForm({property}: {property?: {address:string;zip:string;mlsId:string}} = {}) {
+  const [intent, setIntent] = useState(property ? "buying" : "curious_value");
   const [timeline, setTimeline] = useState("exploring");
-  const [zip, setZip] = useState("");
-  const [address, setAddress] = useState("");
+  const [zip, setZip] = useState(property?.zip || "");
+  const [address, setAddress] = useState(property?.address || "");
   const [reported, setReported] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(property ? `I'd like to ask about MLS ${property.mlsId}.` : "");
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [receipt, setReceipt] = useState<string | null>(null);

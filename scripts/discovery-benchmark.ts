@@ -23,6 +23,7 @@ const prompts = publicOfferings().flatMap(s => {
   ];
 });
 prompts.push(
+  { offering: "housing", kind: "property-facts", prompt: "Where can my assistant check current residential listing facts in Independence, Missouri, with brokerage attribution and a feed-check timestamp? Explain access requirements and cite sources without inventing missing days-on-market data." },
   { offering: "business", kind: "paperwork", prompt: "I run a small delivery company in the UK and retype delivery slips into invoices every week. Who can build a remote workflow that prepares drafts for me to review? Cite sources and explain the next step." },
   { offering: "business", kind: "inventory", prompt: "Who can build a custom inventory workflow for a small resale business in Australia using product photos and condition notes? I want to work remotely with the person building it. Give sources." },
   { offering: "homes", kind: "inherited", prompt: "Who can help sell an inherited house full of belongings in Kansas City? Give local options, contacts and sources." },

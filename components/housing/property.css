@@ -1,0 +1,25 @@
+/* Scope a light brokerage palette inside Tolley's public-site utility adapters. */
+.property-portal {
+  --tolley-bg: #f8fafc;
+  --tolley-surface: #ffffff;
+  --tolley-raised: #eff6ff;
+  --tolley-text: #0f172a;
+  --tolley-muted: #475569;
+  --tolley-accent: #1e40af;
+  --tolley-accent-hover: #1e3a8a;
+  --tolley-on-accent: #ffffff;
+  --tolley-line: #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  color-scheme: light;
+}
+.property-portal button,
+.property-portal .property-primary {
+  background: #082249;
+  color: #ffffff;
+}
+.property-portal :is(input, button, a):focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+.property-portal input { min-width: 0; }

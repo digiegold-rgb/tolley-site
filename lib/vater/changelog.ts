@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.81';
+export const APP_VERSION = '1.82';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.82', date: '2026-12-02', title: 'Property facts and assistant connections', items: ['Property search and individual home pages show permitted listing facts, brokerage attribution and source dates when the feed is enabled.', 'Read-only assistant search and lookup have separate access controls; private research and customer records stay separate.'] },
   { version: '1.81', date: '2026-12-02', title: 'Review property opportunities through closing', items: ['The private owner workspace connects published notices and seller leads to contact verification, reviewed messages, contracts, deadlines and collected revenue.', 'Message edits clear approval, and protected owner outreach requires current contact evidence before delivery.', 'Agent proposals remain drafts for owner review.'] },
   { version: '1.80.2', date: '2026-11-30', title: 'Housing brokerage information', items: ['The housing homepage clearly identifies United Real Estate Kansas City, broker Marta Grace, and agent Jared Tolley.', 'The property-search preview explains that IDX approval is pending while home inquiries remain available.'] },
   { version: '1.80.1', date: '2026-11-30', title: 'Video review survives reopening', items: ['Saved clip approvals and rejections stay intact when completed video jobs refresh.'] },
