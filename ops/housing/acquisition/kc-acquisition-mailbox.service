@@ -1,0 +1,10 @@
+[Unit]
+Description=KC inquiry reply and bounce suppression
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=%h/tolley-kc-acquisition
+EnvironmentFile=%h/.config/tolley-acquisition/mailbox.env
+ExecStart=/usr/bin/python3 %h/tolley-kc-acquisition/ops/housing/acquisition/mailbox.py
+TimeoutStartSec=240
+UMask=0077

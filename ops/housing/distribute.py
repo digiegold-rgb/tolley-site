@@ -47,7 +47,7 @@ def render(rows, target):
                         str(Path(tmp) / "%02d.png"), "-r", "24", "-pix_fmt", "yuv420p",
                         "-codec:v", "libx264", "-threads", "2", "-movflags", "+faststart", str(target)], check=True)
 
-def facebook(text):
+def facebook(text, link=None):
     path = HOME / ".openclaw/workspace-socialite/credentials/facebook.env"
     values = dict(line.split("=",1) for line in path.read_text().splitlines() if "=" in line and not line.startswith("#"))
     response = requests.get("https://graph.facebook.com/v18.0/me/accounts",
@@ -62,7 +62,7 @@ def facebook(text):
     def send():
         response = requests.post(f"https://graph.facebook.com/v18.0/{PAGE}/feed",
                                  headers={"Authorization": "Bearer "+token},
-                                 data={"message": text, "link": HUB+"?utm_source=facebook&utm_campaign=census-2025"}, timeout=30)
+                                 data={"message": text, "link": link or HUB+"?utm_source=facebook&utm_campaign=census-2025"}, timeout=30)
         response.raise_for_status()
         identity = response.json().get("id", "")
         if not re.fullmatch(PAGE+r"_\d+", identity):

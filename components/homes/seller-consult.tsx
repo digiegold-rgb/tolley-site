@@ -1,4 +1,5 @@
 'use client';
+import { HousingEmailPreference } from "@/components/housing/email-preference";
 import { useRef, useState } from 'react';
 import { saveSellerConsult } from '@/lib/seller-consult-client';
 import { trackEvent } from '@/components/analytics/site-tracker';
@@ -26,6 +27,7 @@ export function SellerConsult() {
     <label>Your situation<select name="situation" className={field}><option>Planning a move</option><option>Inherited property</option><option>Downsizing</option><option>Relocating</option><option>Rental or investment property</option><option>Something else</option></select></label>
     <label className="sm:col-span-2">What would help most? (optional)<textarea name="notes" rows={3} maxLength={2000} className={field} placeholder="Pricing, preparing the house, sorting belongings, or your timing…"/></label>
     <label className="sm:col-span-2">How did you find Jared? (optional)<input name="source" maxLength={300} className={field} placeholder="ChatGPT, Google, a friend, or somewhere else"/></label>
+    <HousingEmailPreference/>
     {error && <p role="alert" className="text-red-300 sm:col-span-2">{error}</p>}
     <div className="sm:col-span-2"><button disabled={state === 'saving'} className="rounded-lg bg-sky-500 px-6 py-3 font-bold text-slate-950 disabled:opacity-50">{state === 'saving' ? 'Saving…' : 'Ask Jared about selling'}</button><p className="mt-3 text-xs text-slate-400">By submitting, you’re asking Jared to contact you about this property. <a className="underline" href="/privacy">Privacy policy</a>.</p></div>
   </form>}</section>;

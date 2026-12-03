@@ -1,4 +1,5 @@
 "use client";
+import { HousingEmailPreference } from "@/components/housing/email-preference";
 import { useRef, useState, type FormEvent } from "react";
 import { trackEvent } from "@/components/analytics/site-tracker";
 import { HM_CONTACT_PHONE } from "@/lib/homes";
@@ -45,7 +46,8 @@ export function SellerPricingReview({areaLabel}:{areaLabel:string}) {
         <div className="grid gap-4 sm:grid-cols-2"><label>Phone<input name="phone" type="tel" autoComplete="tel" maxLength={40} className={input}/></label>
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={200} className={input}/></label></div></fieldset>
       <label className="sm:col-span-2">How did you find Jared? (optional)<input name="source" maxLength={300} className={input}/></label>
-      {error && <p role="alert" className="housing-warning sm:col-span-2">{error}</p>}
+      <HousingEmailPreference/>
+    {error && <p role="alert" className="housing-warning sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2"><button className="housing-primary" disabled={state==="saving"}>{state==="saving"?"Saving…":"Request my pricing review"}</button>
         <p className="housing-muted mt-2 text-sm">By submitting, you’re asking Jared to contact you about this property. <a className="underline" href="/privacy">Privacy policy</a></p></div>
     </form>}

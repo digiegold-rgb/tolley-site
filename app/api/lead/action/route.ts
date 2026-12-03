@@ -8,6 +8,8 @@ import { validateActionFields } from "@/lib/agent-manifest";
 import { enqueueLeadNotifications, deliverLeadNotifications } from "@/lib/lead-notification-outbox";
 import { rateLimitByIp } from "@/lib/rate-limit";
 import crypto from "node:crypto";
+import { enroll } from "@/lib/acquisition/store";
+import { preferencesSchema } from "@/lib/acquisition/policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -85,6 +87,10 @@ export async function POST(req: Request) {
     );
   }
 
+  const acquisition = process.env.HOUSING_ACQUISITION_ENABLED === "1" && ((subsite === "housing" && action === "ask_about_my_home") || (subsite === "homes" && action === "request_realtor_consult"));
+  const preferences = acquisition ? preferencesSchema.safeParse(fields.acquisition ?? {}) : null;
+  if (preferences && !preferences.success) return NextResponse.json({ error: "Check your contact and property preferences." }, { status: 400 });
+
   const normalizedContact = {
     email: contact.email?.trim().toLowerCase() || null,
     phone: contact.phone?.trim() || null, name: contact.name?.trim() || null,
@@ -103,6 +109,7 @@ export async function POST(req: Request) {
     await enqueueLeadNotifications(tx, "action", lead.id, {
       subsite, action, ...normalizedContact, fields, receiptToken: lead.receiptToken,
     });
+    if (acquisition && preferences?.success) await enroll(tx, lead, preferences.data);
     return lead;
   });
   after(() => deliverLeadNotifications(row.id));

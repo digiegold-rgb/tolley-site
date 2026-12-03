@@ -1,0 +1,7 @@
+[Unit]
+Description=KC buyer and seller offers twice weekly
+[Timer]
+OnCalendar=Tue,Thu *-*-* 10:00:00 America/Chicago
+Persistent=false
+[Install]
+WantedBy=timers.target
