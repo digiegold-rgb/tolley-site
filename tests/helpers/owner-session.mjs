@@ -3,7 +3,7 @@ import { createHmac, randomBytes, scryptSync } from 'node:crypto';
 
 export function requireIsolatedServer(base) {
   const database = new URL(process.env.DATABASE_URL || 'postgresql://invalid');
-  const foreclosure = ["http://127.0.0.1:3072", "http://localhost:3072"].includes(base) && database.port === "55472" && database.pathname === "/tolley_foreclosure_test";
+  const foreclosure = ["http://127.0.0.1:3072", "http://localhost:3072"].includes(base) && database.port === "55472" && /^\/tolley_foreclosure_test(?:_[a-z0-9_]+)?$/.test(database.pathname);
   const company = ['http://127.0.0.1:3063', 'http://localhost:3063'].includes(base) && database.port === '55463' && database.pathname === '/tolley_company';
   const customers = ['http://127.0.0.1:3061', 'http://localhost:3061'].includes(base) && database.port === '55460' && database.pathname === '/tolley_customers';
   const revenue = base === 'http://127.0.0.1:3018' && database.port === '55438' && database.pathname === '/tolley_revenue_test';

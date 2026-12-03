@@ -8,7 +8,7 @@ import { deliverApprovedSms } from "../lib/foreclosure/delivery";
 import { maintainPipeline } from "../lib/foreclosure/maintenance";
 import { assertSmsBoundary,isProtectedPhone } from "../lib/foreclosure/send-guard";
 const url=new URL(process.env.DATABASE_URL||"postgresql://invalid");
-assert.equal(url.hostname,"127.0.0.1");assert.equal(url.port,"55472");assert.equal(url.pathname,"/tolley_foreclosure_test");
+assert.equal(url.hostname,"127.0.0.1");assert.equal(url.port,"55472");assert.match(url.pathname,/^\/tolley_foreclosure_test(?:_[a-z0-9_]+)?$/);
 const actor=`fixture-owner-${randomUUID()}`;
 let checks=0;
 const check=(value:unknown,message:string)=>{assert(value,message);checks++;};

@@ -1,5 +1,22 @@
 # Foreclosure-to-close implementation and activation
 
+## December 2 evening recovery and release
+
+The interrupted session was recovered from the local session log. Jared's saved follow-up authorizes the production migration and deployment with `FORECLOSURE_LIVE_SMS` **unset**. It does not authorize owner outreach, paid data, or fake production leads.
+
+- Recreated the current-main schema in a new disposable database, `tolley_foreclosure_test_recovery_20261202`, applied the exact additive migration, and obtained an empty Prisma schema diff. All 12 unit/regression tests and 45 integration checks passed again. The real owner/MFA desktop/mobile browser acceptance also passed against the existing production build. All provider sends were mocked.
+- Test database guards now allow named disposable copies on the same loopback host and port. Other applications' test database restrictions are unchanged.
+- Completed the previously interrupted share with the dedicated Sheets service account. The actual exporter wrote and read back the ten headers in the `Foreclosure pipeline` tab of spreadsheet `1IthZrXQgOqWP9-RQ4V_AQRKxsC0OI2ElTzezQOuZJ0Y`. Acceptance used an empty isolated database; nonempty live export acceptance remains pending. No fixture leads were written to the live Sheet. Header formatting was verified through native API metadata; a Google-rendered visual check was unavailable.
+- Set `FORECLOSURE_SHEET_ID`, `FORECLOSURE_GOOGLE_SERVICE_ACCOUNT_JSON`, and a new sensitive `GROK_BOT_PLUGIN_TOKEN` in Vercel production. The Grok token was generated in memory and stored only in Vercel. No value was printed or sent. `FORECLOSURE_LIVE_SMS` remains absent.
+- Captured an 831,741,487-byte PostgreSQL custom backup and validated its archive listing before applying the migration. Private backup and migration evidence are under `/home/jelly/.config/tolley-foreclosure/release-20261202/` on Spark.
+- Applied only `20261202090000_foreclosure_pipeline` in a single production transaction, with lock/statement timeouts, and recorded its SHA-256 checksum `b52e15d149c3a6c142ef0e1a56908765ccaf1ffe114c4d232ffc677adacd655e` in migration history. All 15 target tables were verified. No application leads or contacts were inserted.
+- Confirmed the production Git deployment was based on `a8907851`: its SMS webhook saves AI replies as drafts. Its sole `sendSms` call is the fixed opt-in confirmation.
+- Direct ESLint of the pre-existing integration fixture reports nine `no-explicit-any` violations; these existed before recovery. The modified browser isolation helper passes ESLint, and `git diff --check` passes. This does not supersede the earlier targeted application lint results.
+
+Deployment verification will be recorded below after release. The county collector, 10–20 real-notice parsing benchmark, PropStream file importer, registry-file importer, and approved outbound call bridge remain unfinished. The existing manual evidence forms do not constitute those integrations.
+
+## Original implementation record
+
 This branch adds the owner workspace at `/hq/foreclosure`, linked from HQ Business. It is a **reviewable implementation, not an activated acquisition campaign**. Live SMS defaults off. No source subscription, vendor account, real notice import, customer contact, production database write, or deployment was performed during development.
 
 ## Implemented behavior
