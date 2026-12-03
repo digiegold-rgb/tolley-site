@@ -96,3 +96,13 @@
 .housing-street-frame-links { display: flex; flex-wrap: wrap; gap: .55rem 1rem; border-top: 1px solid var(--tolley-line); }
 .property-portal.housing-street-document { min-height: 0; }
 .housing-street-document > .housing-street-map { border: 0; border-radius: 0; }
+
+.housing-street-cluster > span { background: #00695d; }
+.housing-street-cluster > span::after { border-top-color: #00695d; }
+.housing-street-cluster:focus-visible > span,
+.housing-street-cluster:hover > span { background: #004f46; outline-color: #004f46; }
+.housing-street-group { display: block; }
+.housing-street-group ul { max-height: 10rem; margin-top: .3rem; overflow: auto; list-style: none; }
+.housing-street-group button { padding: .24rem 0; text-align: left; color: var(--tolley-accent); text-decoration: underline; }
+.housing-street-group small { display: block; font-size: .75rem; line-height: 1.3; color: var(--tolley-muted); }
+.housing-street-group li + li { margin-top: .35rem; }
