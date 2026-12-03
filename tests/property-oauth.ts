@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import {createHash,randomBytes} from "node:crypto";
+import {readFile} from "node:fs/promises";
+import {prisma} from "../lib/prisma";
+import {allowedPropertyRedirect,registerPropertyClient,createPropertyConsent,finishPropertyConsent,exchangePropertyToken,verifyPropertyOAuthToken,revokePropertyToken,PROPERTY_RESOURCE,propertyOAuthMetadata} from "../lib/property-oauth";
+import {GET as mcpGet} from "../app/api/property-mcp/route";
+async function main(){
+  if(!process.env.DATABASE_URL?.startsWith("postgresql://postgres@127.0.0.1:55473/"))throw new Error("Dedicated property test database required");
+  process.env.PROPERTY_PUBLIC_ENABLED="1";process.env.PROPERTY_AI_ENABLED="1";process.env.PROPERTY_OAUTH_ENABLED="1";process.env.PROPERTY_OAUTH_ALLOWED_EMAILS="oauth-property@example.invalid";
+  const user={id:"property-oauth-test",email:"oauth-property@example.invalid"};
+  try{
+    await prisma.$executeRawUnsafe('DROP TABLE IF EXISTS "PropertyOAuthRecord"');
+    for(const s of (await readFile('prisma/migrations/20261203040000_property_oauth/migration.sql','utf8')).split(';').filter(x=>x.trim()))await prisma.$executeRawUnsafe(s);
+    await prisma.user.upsert({where:{id:user.id},create:user,update:{sessionVersion:0}});
+    const redirect="https://chatgpt.com/connector_platform_oauth_redirect";
+    for(const url of ["https://evil.example/callback","https://chatgpt.com.evil.example/connector_platform_oauth_redirect",redirect+"?next=evil",redirect+"#x","http://chatgpt.com/connector_platform_oauth_redirect","https://x@chatgpt.com/connector_platform_oauth_redirect"])assert.equal(allowedPropertyRedirect(url),false);
+    await assert.rejects(()=>registerPropertyClient({redirect_uris:["https://evil.example/callback"]}));
+    const client=await registerPropertyClient({redirect_uris:[redirect],client_name:"Untrusted display label",token_endpoint_auth_method:"none"});assert.equal(client.client_name,"ChatGPT");
+    const verifier=randomBytes(32).toString("base64url");
+    const request={client_id:client.client_id,redirect_uri:redirect,response_type:"code",resource:PROPERTY_RESOURCE,scope:"properties:read offline_access",code_challenge:createHash("sha256").update(verifier).digest("base64url"),code_challenge_method:"S256",state:"state<&>test"};
+    await assert.rejects(()=>createPropertyConsent({...request,redirect_uri:"https://claude.ai/api/mcp/auth_callback"},user));
+    await assert.rejects(()=>createPropertyConsent({...request,resource:"https://evil.example"},user));
+    await assert.rejects(()=>createPropertyConsent({...request,scope:"properties:write"},user));
+    await assert.rejects(()=>createPropertyConsent(request,{id:user.id,email:"stranger@example.invalid"}));
+    const declined=await createPropertyConsent(request,user);const denied=new URL(await finishPropertyConsent(declined.consent,user,false));assert.equal(denied.searchParams.get("error"),"access_denied");assert.equal(denied.searchParams.get("iss"),"https://www.tolley.io");
+    const consent=await createPropertyConsent(request,user);
+    await assert.rejects(()=>finishPropertyConsent(consent.consent,{id:"wrong-user",email:user.email},true));
+    const callback=new URL(await finishPropertyConsent(consent.consent,user,true));assert.equal(callback.searchParams.get("state"),request.state);
+    await assert.rejects(()=>finishPropertyConsent(consent.consent,user,true));
+    const exchange={grant_type:"authorization_code",client_id:client.client_id,resource:PROPERTY_RESOURCE,redirect_uri:redirect,code:callback.searchParams.get("code")!,code_verifier:verifier};
+    await assert.rejects(()=>exchangePropertyToken({...exchange,code_verifier:"x".repeat(43)}));
+    await assert.rejects(()=>exchangePropertyToken({...exchange,client_id:"wrong-client"}));
+    const attempts=await Promise.allSettled([exchangePropertyToken(exchange),exchangePropertyToken(exchange)]);
+    assert.equal(attempts.filter(x=>x.status==="fulfilled").length,1);
+    const tokens=(attempts.find(x=>x.status==="fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof exchangePropertyToken>>>).value;
+    assert.ok(await verifyPropertyOAuthToken(tokens.access_token));
+    const serialized=JSON.stringify(await prisma.$queryRaw`SELECT id,payload FROM "PropertyOAuthRecord"`);assert.ok(!serialized.includes(tokens.access_token));assert.ok(!serialized.includes(tokens.refresh_token!));
+    assert.equal((await mcpGet(new Request(PROPERTY_RESOURCE))).status,401);
+    const challenge=(await mcpGet(new Request(PROPERTY_RESOURCE))).headers.get("www-authenticate");assert.ok(challenge?.includes("oauth-protected-resource/api/property-mcp"));
+    assert.equal((await mcpGet(new Request(PROPERTY_RESOURCE,{headers:{authorization:`Bearer ${tokens.access_token}`}}))).status,405);
+    const renewal={grant_type:"refresh_token",client_id:client.client_id,resource:PROPERTY_RESOURCE,refresh_token:tokens.refresh_token!};
+    const renewed=await exchangePropertyToken(renewal);assert.notEqual(tokens.refresh_token,renewed.refresh_token);
+    await assert.rejects(()=>exchangePropertyToken(renewal));
+    await revokePropertyToken(renewed.refresh_token!,client.client_id);
+    assert.equal(await verifyPropertyOAuthToken(tokens.access_token),null);assert.equal(await verifyPropertyOAuthToken(renewed.access_token),null);
+    await assert.rejects(()=>exchangePropertyToken({...renewal,refresh_token:renewed.refresh_token!}));
+    const again=await createPropertyConsent(request,user);const code=new URL(await finishPropertyConsent(again.consent,user,true)).searchParams.get("code")!;
+    const second=await exchangePropertyToken({...exchange,code});
+    await prisma.user.update({where:{id:user.id},data:{sessionVersion:{increment:1}}});assert.equal(await verifyPropertyOAuthToken(second.access_token),null);
+    assert.deepEqual(propertyOAuthMetadata().code_challenge_methods_supported,["S256"]);
+    process.env.PROPERTY_OAUTH_ENABLED="0";assert.equal(await verifyPropertyOAuthToken(second.access_token),null);
+    console.log("PASS: redirect/resource/scope/user restrictions, consent/PKCE, concurrent replay prevention, token hashing, refresh rotation, revocation, session reset, HTTP auth discovery and disable gate");
+  }finally{await prisma.user.deleteMany({where:{id:user.id}});await prisma.$disconnect();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

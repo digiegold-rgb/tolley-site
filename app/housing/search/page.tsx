@@ -29,6 +29,6 @@ export default async function Search({searchParams}:{searchParams:Promise<Record
     </form>
     {message && <p role="alert" className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5 text-amber-950">{message}</p>}
     {result && <section className="mt-9" aria-label="Search results"><div className="mb-5 flex flex-wrap items-end justify-between gap-3"><h2 className="text-2xl font-semibold">{result.properties.length ? `${result.properties.length}${result.moreMatches?"+":""} matching homes` : "No matching listings"}</h2><p className="text-sm text-slate-600">Feed checked {dateTime(result.checkedAt)}</p></div>{!result.properties.length && <p className="text-slate-700">Try a broader search. An absent result does not mean a property is off market.</p>}<div className="grid gap-5 md:grid-cols-2">{result.properties.map(p=><PropertyCard key={p.mlsId} property={p}/>)}</div>{result.moreMatches && <p className="mt-6 text-slate-700">More homes match. Narrow your location, price or bedrooms to refine these results.</p>}</section>}
-    <PropertyFooter/>
+    <PropertyFooter checkedAt={result?.checkedAt}/>
   </div></main>;
 }
