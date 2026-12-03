@@ -3,12 +3,12 @@
 ## Surfaces
 
 - `/housing/search`: server-rendered residential search, bounded to 20 results, refine criteria for more.
-- `/housing/property/[mlsId]`: current permitted facts, adjacent brokerage attribution, source-modified and feed-check timestamps, contact link.
+- `/housing/property/[mlsId]`: current permitted facts, adjacent brokerage attribution, source-modified and feed-check timestamps, property-prefilled inquiry form.
 - `/housing/agents` and `/api/housing/property-capabilities`: discoverable integration documentation and actual activation status. Listed in the existing agent directory and llms guide.
 - `/api/property-mcp`: stateless Streamable HTTP with `search_properties` and `get_property` only.
 - `/api/housing/properties` and `/api/housing/property`: equivalent credentialed GET interfaces. No unauthenticated JSON export.
 
-The initial public subset is Residential, Missouri/Kansas, Active/Active Under Contract/Pending, with `MlgCanView=true`, an IDX `MlgCanUse` label, both Internet display flags true, a complete address, price and listing-office attribution. Coming Soon and all off-market statuses are excluded. No photos are offered in this release; signed media URLs are never published. All facts pass a positive field allowlist before publication and strict schema validation again before reading. There are no links to private Listing, Lead, customer or research tables. Original price, days on market and price history remain explicitly unavailable.
+The initial public subset is Residential, Missouri/Kansas, Active/Active Under Contract/Pending, with `MlgCanView=true`, an IDX `MlgCanUse` label, both Internet display flags true, a complete address, price, listing-office name, listing-agent name and attribution contact. Coming Soon and all off-market statuses are excluded. No photos are offered in this release; signed media URLs are never published. All facts pass a positive field allowlist before publication and strict schema validation again before reading. There are no links to private Listing, Lead, customer or research tables. Original price, days on market and price history remain explicitly unavailable.
 
 ## Activation
 
@@ -40,5 +40,7 @@ npm run build
 Integration tests cover real PostgreSQL atomic replacement, withdrawn display permission, missing/ambiguous matches, stale snapshots, failed publication preservation, HTTP authorization and a real MCP handshake/list/call. Browser checks use desktop and mobile, verify layout and server-rendered attribution, and check private-field exclusion. The browser server must use only the dedicated DB with synthetic fixtures and test credentials. Never point these tests at production.
 
 Initial implementation verification: six public-boundary unit tests and twelve existing discovery tests passed. The dedicated database integration passed, including a deliberately failing database constraint after the replacement began, proving that the prior public snapshot survives rollback. Desktop (1280px) and mobile (390px) form search/detail navigation passed. A visual inspection caught the global Tolley dark-palette adapter overriding the new pages; a scoped light brokerage palette fixed that without changing other pages. Route coverage, link audit and TypeScript checks passed.
+
+The full production build passed. The built app then passed desktop/mobile search and detail navigation, property inquiry prefill, unauthorized API rejection, missing-property 404, and actual HTTP MCP initialize/list/call plus batch rejection. All of these used synthetic records in the isolated local database. Vercel's branch deployment was canceled by the repository's Ignored Build Step; a successful GitHub deployment status alone is not evidence of a preview or live release. No production migration, public snapshot publication or activation flags were applied.
 
 Rollback: disable the application flags and redeploy; remove only the publisher stage from the MLS service. Leave private replication and unrelated jobs intact. The public cache can be invalidated via `publish-public-properties.ts --invalidate`; no private records are changed.

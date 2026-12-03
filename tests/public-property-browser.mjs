@@ -19,6 +19,9 @@ try{
     await page.locator('article h2 a').first().click();
     await page.getByRole('heading',{name:'Know where the facts came from.'}).waitFor();
     assert.ok((await page.locator('body').innerText()).includes('Original price, MLS days on market and price history.'));
+    assert.match(await page.locator('#housing-address').inputValue(),/Example Lane/);
+    assert.match(await page.locator('#housing-zip').inputValue(),/^\d{5}$/);
+    assert.match(await page.locator('textarea').inputValue(),/MLS HMSTEST/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.screenshot({path:`/tmp/tolley-property-detail-${width}.png`,fullPage:true});
     await page.close();
@@ -27,5 +30,14 @@ try{
   const missing=await fetch(base+'/housing/property/HMSTESTMISSING');assert.equal(missing.status,404);
   const robots=await (await fetch(base+'/robots.txt')).text();assert.ok(robots.includes('Disallow: /housing/property/'));
   const caps=await (await fetch(base+'/api/housing/property-capabilities')).json();assert.equal(caps.agentAccessEnabled,true);
-  console.log('PASS: desktop/mobile form search, detail links, attribution, unavailable fields, no overflow, private-field exclusion, unauthorized HTTP, missing listing and robots');
+  const headers={authorization:'Bearer property-test-only-credential-0123456789','content-type':'application/json',accept:'application/json, text/event-stream'};
+  const rpc=async(method,params)=>{
+    const response=await fetch(base+'/api/property-mcp',{method:'POST',headers,body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+    assert.equal(response.status,200);return response.json();
+  };
+  assert.ok((await rpc('initialize',{protocolVersion:'2025-03-26',capabilities:{},clientInfo:{name:'property-browser-test',version:'1'}})).result.serverInfo);
+  assert.equal((await rpc('tools/list',{})).result.tools.length,2);
+  assert.equal(JSON.parse((await rpc('tools/call',{name:'get_property',arguments:{mlsId:'HMSTEST000'}})).result.content[0].text).outcome,'matched');
+  const batch=await fetch(base+'/api/property-mcp',{method:'POST',headers,body:'[]'});assert.equal(batch.status,400);
+  console.log('PASS: desktop/mobile search, detail, inquiry prefill, attribution, no overflow, private-field exclusion, HTTP auth, missing listing, robots, and HTTP MCP initialize/list/call/batch rejection');
 }finally{await browser.close();}
