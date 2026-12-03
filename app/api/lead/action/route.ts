@@ -9,7 +9,7 @@ import { enqueueLeadNotifications, deliverLeadNotifications } from "@/lib/lead-n
 import { rateLimitByIp } from "@/lib/rate-limit";
 import crypto from "node:crypto";
 import { enroll } from "@/lib/acquisition/store";
-import { preferencesSchema } from "@/lib/acquisition/policy";
+import { preferencesSchema, validAcquisitionEmail } from "@/lib/acquisition/policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,6 +88,7 @@ export async function POST(req: Request) {
   }
 
   const acquisition = process.env.HOUSING_ACQUISITION_ENABLED === "1" && ((subsite === "housing" && action === "ask_about_my_home") || (subsite === "homes" && action === "request_realtor_consult"));
+  if (acquisition && contact.email && !validAcquisitionEmail(contact.email.trim())) return NextResponse.json({ error: "Enter one valid email address." }, { status: 400 });
   const preferences = acquisition ? preferencesSchema.safeParse(fields.acquisition ?? {}) : null;
   if (preferences && !preferences.success) return NextResponse.json({ error: "Check your contact and property preferences." }, { status: 400 });
 

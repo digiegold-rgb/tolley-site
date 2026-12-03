@@ -1,4 +1,5 @@
 import { z } from "zod";
+export const validAcquisitionEmail = (value: unknown) => z.email().max(254).safeParse(value).success;
 export const CONSENT_TEXT = "Email me relevant KC property updates and seller guidance, up to twice a week. I can unsubscribe at any time.";
 export const preferencesSchema = z.object({
   preferredContact: z.enum(["phone", "email"]).optional(),

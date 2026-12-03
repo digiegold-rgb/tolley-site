@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { sendPlainEmail } from "@/lib/leads/email-transport";
 import { HM_AGENT_NAME, HM_BROKERAGE, HM_COMPANY, HM_CONTACT_PHONE } from "@/lib/homes";
 import { searchPublicProperties } from "@/lib/property-store";
-import { canFollowUp, preferencesSchema } from "./policy";
+import { canFollowUp, preferencesSchema, validAcquisitionEmail } from "./policy";
 type Row = {id:string; acquisitionId:string; kind:string; email:string; token:string; preferences:unknown; structured:Record<string,unknown>; consentedAt:Date|null; confirmedAt:Date|null; stoppedAt:Date|null; leadStatus:string};
 export async function deliverAcquisition(send = sendPlainEmail) {
   if (process.env.HOUSING_ACQUISITION_ENABLED !== "1" || process.env.HOUSING_EMAIL_ENABLED !== "1") return {status:"disabled",sent:0};
@@ -20,6 +20,7 @@ export async function deliverAcquisition(send = sendPlainEmail) {
     const claim=await prisma.$executeRaw`UPDATE "HousingDelivery" SET status='sending',"attemptedAt"=now() WHERE id=${r.id} AND status='pending'`;
     if(!claim) continue;
     try {
+      if(!validAcquisitionEmail(r.email)) throw new Error("Invalid recipient");
       if(r.kind==='followup') {
         const health=await prisma.$queryRaw<{replyCheckedAt:Date|null}[]>`SELECT "replyCheckedAt" FROM "HousingAcquisitionControl" WHERE id='owner'`;
         if(!health[0]?.replyCheckedAt || Date.now()-Number(health[0].replyCheckedAt)>10*60000) {
