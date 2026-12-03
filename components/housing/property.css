@@ -81,13 +81,14 @@
   z-index: 20;
   inset: .75rem auto auto .75rem;
   transform: translateY(-200%);
+  clip-path: inset(50%);
   background: var(--tolley-accent);
   color: var(--tolley-on-accent);
   border-radius: .5rem;
   padding: .75rem;
 }
 
-.housing-skip:focus { transform: none; }
+.housing-skip:focus { transform: none; clip-path: none; }
 
 .property-portal .housing-primary,
 .property-portal .housing-secondary {
@@ -205,4 +206,99 @@
   .housing-header-actions { gap: .35rem; }
   .housing-header-actions :is(.housing-primary, .housing-secondary) { padding-inline: .65rem; white-space: nowrap; }
   .housing-nav a { font-size: .8rem; padding-inline: .48rem; }
+}
+
+.housing-market-heading,
+.housing-market-local,
+.housing-market-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .85rem 1.25rem;
+  flex-wrap: wrap;
+}
+
+.housing-market-heading {
+  align-items: center;
+  margin-block-end: 1rem;
+}
+
+.housing-market-heading h2 {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+
+.housing-market-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(13rem, .36fr);
+  gap: .8rem;
+}
+
+.housing-market-range {
+  display: grid;
+  gap: .2rem;
+  border-inline-start: 2px solid var(--tolley-accent);
+  padding-inline-start: .75rem;
+  font-size: .75rem;
+  color: var(--tolley-muted);
+}
+
+.housing-market-range strong {
+  font-size: clamp(1rem, 2vw, 1.35rem);
+  line-height: 1.2;
+  color: var(--tolley-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.housing-market-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block-start: 1rem;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.housing-market-table :is(th, td) {
+  padding: .7rem .35rem;
+  border-bottom: 1px solid var(--tolley-line);
+  text-align: end;
+  vertical-align: top;
+}
+
+.housing-market-table th:first-child { text-align: start; }
+.housing-market-table thead th { font-size: .77rem; color: var(--tolley-muted); }
+.housing-market-table td:nth-child(2) { white-space: nowrap; font-weight: 650; }
+.housing-market-yoy { display: block; font-size: .7rem; font-weight: 400; color: var(--tolley-muted); }
+
+.housing-market-rate {
+  background: var(--tolley-raised);
+}
+
+.housing-market-rate-value {
+  margin-block-start: .75rem;
+  font-size: clamp(2rem, 5vw, 3rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.housing-market-actions {
+  align-items: center;
+  border: 1px solid var(--tolley-line);
+  border-radius: 1rem;
+  margin-block-start: .8rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+
+@media (max-width: 48rem) {
+  .housing-market-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 24rem) {
+  .housing-market-table :is(th, td) { padding-inline: .22rem; }
+  .housing-market-table thead th { font-size: .7rem; }
+  .housing-market-yoy { font-size: .625rem; }
 }

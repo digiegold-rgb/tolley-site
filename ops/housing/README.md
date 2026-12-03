@@ -12,24 +12,24 @@ npx --no-install prisma migrate resolve --applied 20261203071000_housing_qualifi
 npx --no-install prisma generate
 ```
 
-Deploy the matching application before starting the publishing timer. The shipped nine county rows are the July 1, 2024 and July 1, 2025 total housing-unit estimates, from the federal Census Bureau Population Estimates Program. Each includes its direct source URL and source workbook SHA-256. Review any subsequent vintage or changed checksum before replacing the checked-in snapshot. Public eligibility is limited to this fixed metric, two specific federal tables and nine named counties. No MLS fields, individual addresses or personally identifying information enter this job.
+The shipped nine county rows are the July 1, 2024 and July 1, 2025 total housing-unit estimates, from the federal Census Bureau Population Estimates Program. Each includes its direct source URL and source workbook SHA-256. Review any subsequent vintage or changed checksum before replacing the checked-in snapshot. Public eligibility is limited to this fixed metric, two specific federal tables and nine named counties. No MLS fields, individual addresses or personally identifying information enter this job.
 
 From the checkout installed at `~/tolley-housing-intelligence` on the housing Spark:
 
 ```sh
 python3 ops/housing/distribute.py --preview-video /tmp/housing-area-brief.mp4
-install -m 0644 ops/housing/*.service ops/housing/*.timer ~/.config/systemd/user/
+install -m 0644 ops/housing/housing-intelligence-health.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now housing-intelligence-health.timer housing-area-briefs.timer
-systemctl --user start housing-intelligence-health.service housing-area-briefs.service
-journalctl --user -u housing-intelligence-health.service -u housing-area-briefs.service -n 30 --no-pager
+systemctl --user enable --now housing-intelligence-health.timer
+systemctl --user start housing-intelligence-health.service
+journalctl --user -u housing-intelligence-health.service -n 30 --no-pager
 ```
 
 The health reporter uses the existing private publication.env database credential. Its database login needs permission to insert and update HousingSparkHealth. It copies only run timestamps, service results, private replica record count and channel receipt evidence. An older than 30-minute reporter snapshot is labeled stale. Disable either new timer independently using systemctl --user disable --now and its unit name. Existing daily market video and weekly listings jobs have separate schedules. December 2 Smithville and Peculiar runs both stopped on blocked Redfin source access. Resuming social listing publication requires an accessible source with confirmed listing and media rights for the destination. The private MLS mirror and IDX publication approval do not supply that evidence. HQ includes the dated failure reason from each corresponding scheduled-run.log.
 
 ## Distribution receipts
 
-The annual roundup reads both original workbooks and checks the deployed public endpoint against the approved snapshot before publishing. The local renderer uses CPU, FFmpeg and Pillow. The once-per-edition per-channel history and pre-submit intent are durable in ~/.local/state/tolley-housing-briefs/receipts.sqlite3. The complete source is entirely federal housing-unit estimates. Website, dedicated @yourkchomes YouTube, the owner-specified Facebook page 61555888952525 (exact managing account ID, business title and CREATE_CONTENT required), and the matching Google Business Profile are independent destinations. The daily timer retries definite provider rejections and preflight failures and skips accepted submissions. Uncertain sends and interrupted in-flight intents require checking the destination for the actual provider ID before a retry. Provider acceptance can precede public visibility or moderation.
+The December 3 Census video was rejected for its silent card-only presentation. The local preview checks both Census workbooks against the approved snapshot. The `--publish` entry point exits before any data fetch, render, delivery or receipt write. Keep housing-area-briefs.timer paused pending a narrated replacement and editorial review of the finished export. Historical channel receipts remain in ~/.local/state/tolley-housing-briefs/receipts.sqlite3. Check the underlying provider ID when investigating an earlier delivery.
 
 ```sh
 sqlite3 -header -column ~/.local/state/tolley-housing-briefs/receipts.sqlite3 'select * from attempts order by rowid desc limit 20'

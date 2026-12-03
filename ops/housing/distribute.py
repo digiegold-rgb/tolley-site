@@ -1,12 +1,8 @@
-"""One annual metro housing stock brief per destination. Default is local preview."""
+"""Preview the annual Census housing-stock cards locally."""
 import argparse
-import fcntl
 import json
-import os
 import re
-import sqlite3
 import subprocess
-import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -74,24 +70,6 @@ def facebook(text):
         return identity
     return send
 
-def youtube(rows, text, workdir):
-    sys.path.insert(0, str(HOME / "content-autopilot"))
-    from publishers.youtube_publisher import _get_youtube_service, upload
-    svc = _get_youtube_service("kchomes")
-    channels = svc.channels().list(part="snippet", mine=True).execute()["items"]
-    if len(channels) != 1 or channels[0]["snippet"].get("customUrl","").lower() != "@yourkchomes":
-        raise ValueError("Expected the Your KC Homes channel")
-    target = workdir / "brief.mp4"
-    render(rows, target)
-    def send():
-        url = upload(str(target), TITLE, text+"\n"+HUB+"?utm_source=youtube&utm_campaign=census-2025\n"+
-                     "\n".join(sorted({r["source"] for r in rows})), ["Kansas City housing", "U.S. Census Bureau"],
-                     channel="kchomes", contains_synthetic_media=False)
-        if not re.fullmatch(r"https://youtu\.be/[\w-]{11}", url or ""):
-            raise ValueError("Expected a YouTube video receipt")
-        return url
-    return send
-
 def google(text):
     path = HOME / ".openclaw/workspace-socialite/credentials/gbp.env"
     values = dict(line.split("=",1) for line in path.read_text().splitlines() if "=" in line and not line.startswith("#"))
@@ -156,38 +134,20 @@ def dispatch(db, channel, prepare):
     record(db,channel,"accepted",receipt)
     return "accepted"
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--publish",action="store_true")
     ap.add_argument("--preview-video",type=Path)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+    if args.publish:
+        ap.error("Publishing disabled. The Census renderer produces silent draft cards. A narrated, editorially reviewed replacement is required.")
     rows = [row for code in STATES for row in fetch(code)]
     if rows != json.loads(SNAPSHOT.read_text()):
         raise SystemExit("Census source changed. Review the new vintage or revision before distribution.")
     text = message(rows)
     if args.preview_video:
         render(rows,args.preview_video)
-    if not args.publish:
-        print(text)
-        return
-    # Require the deployed website to have the same approved facts before sharing links.
-    response = requests.get("https://www.tolley.io/api/housing/area-briefs", timeout=20)
-    response.raise_for_status()
-    live = response.json()["areas"]
-    if [{k:r[k] for k in rows[0]} for r in live] != rows:
-        raise SystemExit("Published website and Census snapshot differ.")
-    os.umask(0o077)
-    STATE.mkdir(parents=True,exist_ok=True)
-    with (STATE/"publish.lock").open("a") as lock, tempfile.TemporaryDirectory() as tmp:
-        fcntl.flock(lock,fcntl.LOCK_EX)
-        db = sqlite3.connect(STATE/"receipts.sqlite3")
-        db.execute("CREATE TABLE IF NOT EXISTS attempts(edition TEXT,channel TEXT,observed TEXT,status TEXT,evidence TEXT)")
-        adapters = {"website":lambda:lambda:response.url,"facebook":lambda:facebook(text),
-                    "google":lambda:google(text),"youtube":lambda:youtube(rows,text,Path(tmp))}
-        outcomes = {channel:dispatch(db,channel,prepare) for channel,prepare in adapters.items()}
-        print(json.dumps(outcomes))
-        if any(v != "accepted" for v in outcomes.values()):
-            raise SystemExit(1)
+    print(text)
 
 if __name__ == "__main__":
     main()

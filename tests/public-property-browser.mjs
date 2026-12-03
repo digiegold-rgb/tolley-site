@@ -72,7 +72,8 @@ try{
     await page.waitForURL(url=>url.hash==='#market');
     assert.equal(new URL(page.url()).hash,'#market');
     assert.equal(await page.locator('#market').count(),1);
-    await page.getByRole('heading',{name:'Housing stock by county'}).waitFor();
+    await page.getByRole('heading',{name:'Kansas City market update'}).waitFor();
+    await page.getByText('Annual housing stock by county',{exact:true}).click();
     await page.getByRole('link',{name:'Kansas estimates (XLSX)'}).waitFor();
     await page.getByRole('link',{name:'Missouri estimates (XLSX)'}).waitFor();
     await page.close();
