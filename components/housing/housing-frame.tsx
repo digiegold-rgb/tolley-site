@@ -12,6 +12,7 @@ const initialTheme = `try {
 } catch {}`;
 
 const hqNavigation = [
+  { href: "/hq?tab=housing", label: "Housing overview" },
   { href: "/hq/foreclosure", label: "Foreclosure" },
   { href: "/hq/housing-intelligence", label: "Housing intelligence" },
   { href: "/hq/housing-workspaces", label: "Buyer workspaces" },
@@ -25,7 +26,7 @@ export function HousingFrame({ children, workspace }: { children: ReactNode; wor
       <a href="#housing-content" className="housing-skip">Skip to housing content</a>
       <header className="housing-header">
         <div className="housing-container housing-header-inner">
-          <Link href={workspace ? "/hq" : "/housing"} className="housing-wordmark">{workspace ? "Tolley HQ" : "Your KC Homes"}</Link>
+          <Link href={workspace ? "/hq?tab=housing" : "/housing"} className="housing-wordmark">{workspace ? "Tolley HQ" : "Your KC Homes"}</Link>
           {workspace ? (
             <nav className="housing-nav" aria-label="HQ housing">
               {hqNavigation.map(({ href, label }) => (
