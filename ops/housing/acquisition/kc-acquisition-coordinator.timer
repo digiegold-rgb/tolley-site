@@ -1,0 +1,8 @@
+[Unit]
+Description=Review KC opportunities hourly on Spark
+[Timer]
+OnCalendar=*-*-* *:20:00 America/Chicago
+Persistent=true
+RandomizedDelaySec=30
+[Install]
+WantedBy=timers.target

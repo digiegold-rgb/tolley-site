@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.89.1';
+export const APP_VERSION = '1.90';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.90', date: '2026-12-03', title: 'Hourly housing coordination', items: ['HQ shows hourly inquiry review, current listing research, deduplicated T-Agent tasks and connection issues.', 'An owner checklist identifies the real conversations, buyer preferences and source access still needed.'] },
   { version: '1.89.1', date: '2026-12-03', title: 'Read prose foreclosure notices', items: ['The private pipeline reads sale dates, times, original deed references and trustee details across newspaper line breaks.', 'Conflicting dates remain unresolved for owner review; every outreach approval and contact block stays in place.'] },
   { version: '1.89', date: '2026-12-03', title: 'KC inquiries and follow-up controls', items: ['Housing inquiries can include shared search preferences and optional confirmed email updates.', 'The private acquisition workspace records conversations and appointments by campaign, with pause and unsubscribe controls. Email delivery requires deployment configuration.'] },
   { version: '1.88.1', date: '2026-12-03', title: 'Clearer housing maps on phones', items: ['Nearby homes group together when zoomed out, keeping streets readable; zoom in or use the address list to explore individual listings.'] },

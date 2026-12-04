@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly KC opportunity coordination and local AI priorities
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=%h/tolley-kc-acquisition
+EnvironmentFile=%h/.config/tolley-acquisition/coordinator.env
+ExecStart=/usr/bin/python3 %h/tolley-kc-acquisition/ops/housing/acquisition/coordinator.py
+TimeoutStartSec=240
+UMask=0077

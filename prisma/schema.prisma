@@ -7241,5 +7241,15 @@ model HousingDelivery {
 model HousingAcquisitionControl {
  id String @id
  paused Boolean @default(true)
+ coordinatorPaused Boolean @default(true)
+ coordinatorSubscriberId String?
  replyCheckedAt DateTime? @db.Timestamptz
+}
+model HousingCoordinatorRun {
+ key String @id
+ status String @default("running")
+ startedAt DateTime @default(now()) @db.Timestamptz
+ finishedAt DateTime? @db.Timestamptz
+ report Json?
+ @@index([startedAt],map:"HousingCoordinatorRun_recent")
 }
