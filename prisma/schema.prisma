@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  clientDossiers HousingClientDossier[]
   buyerWorkspace BuyerWorkspace?
   id                   String               @id @default(cuid())
   name                 String?
@@ -7252,4 +7253,40 @@ model HousingCoordinatorRun {
  finishedAt DateTime? @db.Timestamptz
  report Json?
  @@index([startedAt],map:"HousingCoordinatorRun_recent")
+}
+
+// Owner-only, requested client analyses; raw SQL maintains append-only versions.
+model HousingClientDossier {
+ id String @id
+ ownerId String
+ owner User @relation(fields:[ownerId],references:[id],onDelete:Cascade)
+ versions HousingDossierVersion[]
+ events HousingDossierEvent[]
+ currentVersion Int @default(0)
+ status String @default("active")
+ approvedVersion Int?
+ approvedAt DateTime? @db.Timestamptz
+ createdAt DateTime @default(now()) @db.Timestamptz
+ updatedAt DateTime @default(now()) @db.Timestamptz
+ @@index([ownerId,updatedAt],map:"HousingClientDossier_owner")
+}
+model HousingDossierVersion {
+ id String @id
+ dossierId String
+ dossier HousingClientDossier @relation(fields:[dossierId],references:[id],onDelete:Cascade)
+ version Int
+ inputHash String
+ input Json
+ estimate Json
+ createdAt DateTime @default(now()) @db.Timestamptz
+ @@unique([dossierId,version])
+}
+model HousingDossierEvent {
+ id String @id
+ dossierId String
+ dossier HousingClientDossier @relation(fields:[dossierId],references:[id],onDelete:Cascade)
+ version Int
+ kind String
+ note String
+ createdAt DateTime @default(now()) @db.Timestamptz
 }
