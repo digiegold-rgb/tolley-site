@@ -1,4 +1,5 @@
 [
+  {"file":"app/api/cron/housing-coordinator/route.ts","path":"/api/cron/housing-coordinator","audience":"endpoint"},
   {"file":"app/api/cron/housing-acquisition/route.ts","path":"/api/cron/housing-acquisition","audience":"private"},
   {"file":"app/api/housing/delivery-event/route.ts","path":"/api/housing/delivery-event","audience":"private"},
   {"file":"app/api/housing/email/route.ts","path":"/api/housing/email","audience":"endpoint"},
