@@ -68,3 +68,7 @@ test("auction-first wording keeps the sale date separate from the deed date", ()
   assert.equal(p.fields.sale_time, '2:00 PM');
   assert.equal(p.fields.sale_place, 'the South Front Door of the Fixture Courthouse');
 });
+
+test("missing recording references do not become ordinary words", () => {
+  for (const raw of ['Instrument Number: not stated', 'Document number unknown', 'Instrument: missing']) assert.equal(parseNotice(raw).fields.instrument_no, null);
+});

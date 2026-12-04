@@ -39,7 +39,7 @@ export function parseNotice(raw: string) {
   const candidates = new Map<string, Candidate[]>();
   const { text, quote } = sourceView(raw);
   function add(field: string, value: string | null, evidence: string) {
-    if (value) candidates.set(field, [...(candidates.get(field) || []), { value: collapse(value), quote: evidence }]);
+    if (value && !/^(?:not[_ ]stated|unknown|not provided|n\/a|none)$/i.test(value.trim())) candidates.set(field, [...(candidates.get(field) || []), { value: collapse(value), quote: evidence }]);
   }
   function match(field: string, pattern: RegExp, transform = trimPunctuation) {
     for (const m of text.matchAll(pattern)) add(field, transform(m[1]), quote(m.index!, m[0].length));
@@ -82,10 +82,10 @@ export function parseNotice(raw: string) {
   if (execution) {
     add("grantor_names", trimPunctuation(execution[1]), quote(execution.index!, execution[0].length));
     const start = execution.index! + execution[0].length;
-    const recording = text.slice(start).match(/\brecorded\b[\s\S]{0,250}?\b(?:instrument|document)(?:\s+(?:number|no\.?))?\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,})\b/i);
+    const recording = text.slice(start).match(/\brecorded\b[\s\S]{0,250}?\b(?:instrument|document)(?:\s+(?:number|no\.?))?\s*[:#]?\s*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,})\b/i);
     if (recording) add("instrument_no", recording[1], quote(start + recording.index!, recording[0].length));
   }
-  if (!candidates.has("instrument_no")) match("instrument_no", /\b(?:instrument(?:\s+(?:number|no\.?))?|document\s+(?:number|no\.?))\s*[:#]?\s*([A-Z0-9][A-Z0-9-]{4,})\b/gi);
+  if (!candidates.has("instrument_no")) match("instrument_no", /\b(?:instrument(?:\s+(?:number|no\.?))?|document\s+(?:number|no\.?))\s*[:#]?\s*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{4,})\b/gi);
   match("property_address", /\b(?:commonly known as|purported property addresses?|which has the address of|known and numbered as)\s*:?\s*(\d[^;]{4,220}?\b(?:MO|Missouri|KS|Kansas),?\s+\d{5}(?:-\d{4})?)/gi);
   // Signatures, not the generic phrase "undersigned successor trustee".
   for (const m of raw.matchAll(/^([^\r\n]{2,110})\r?\n[ \t]*SUCCESSOR TRUSTEE[ \t]*$/gim)) add("trustee_name", trimPunctuation(m[1]), m[0]);
