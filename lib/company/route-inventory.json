@@ -1,4 +1,6 @@
 [
+  {"file":"app/hq/client-dossiers/page.tsx","path":"/hq/client-dossiers","audience":"private"},
+  {"file":"app/api/hq/client-dossiers/route.ts","path":"/api/hq/client-dossiers","audience":"endpoint"},
   {"file":"app/api/cron/housing-coordinator/route.ts","path":"/api/cron/housing-coordinator","audience":"endpoint"},
   {"file":"app/api/cron/housing-acquisition/route.ts","path":"/api/cron/housing-acquisition","audience":"private"},
   {"file":"app/api/housing/delivery-event/route.ts","path":"/api/housing/delivery-event","audience":"private"},

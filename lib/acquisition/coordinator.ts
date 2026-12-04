@@ -12,6 +12,7 @@ export type CoordinatorReport = {
  campaigns:Array<{campaign:string;inquiries:number;conversations:number;appointments:number}>;
  foreclosure:{active:number;needsVerification:number;drafts:number}|null;
  aiReview?:{model:string;reviewedAt:string;priorities:string[]};
+ dossiers?:{active:number;needsReview:number;stale:number};
 };
 type Run = {key:string;status:string;startedAt:Date;finishedAt:Date|null;report:CoordinatorReport|null};
 export async function coordinatorStatus() {
@@ -56,6 +57,11 @@ export async function runCoordinator(observation:Observation={sources:[]},now=ne
   const report:CoordinatorReport={at:now.toISOString(),mode:'Evidence-based rules; internal tasks and listing research. Public publishing and opted-in email retain their existing schedules.',sources:observation.sources,issues:[],counts:{eligible:0,examined:0,tasksCreated:0,existingTasks:0,dueTasks:0,inquiries:0,conversations:0,appointments:0},opportunities:[],campaigns:[],foreclosure:null};
   const subscriberId=await ownerSubscriber();
   if(!subscriberId)report.issues.push({id:'workspace',detail:'No verified active owner T-Agent workspace is configured.',next:'Configure the owner subscriber ID; no other subscriber is selected automatically.'});
+  if(subscriberId)try {
+   const dossiers=await prisma.$queryRaw<{active:number;needsReview:number;stale:number}[]>`SELECT count(*)::int AS active,count(*) FILTER (WHERE d."approvedVersion" IS DISTINCT FROM d."currentVersion")::int AS "needsReview",count(*) FILTER (WHERE (v.input->>'valueDate')::date < current_date-30 OR (v.input->>'asOf')::date < current_date-30)::int AS stale FROM "HousingClientDossier" d JOIN "LeadSubscriber" s ON s."userId"=d."ownerId" JOIN "HousingDossierVersion" v ON v."dossierId"=d.id AND v.version=d."currentVersion" WHERE s.id=${subscriberId} AND d.status='active'`;
+   report.dossiers=dossiers[0];
+   if(report.dossiers?.needsReview||report.dossiers?.stale)report.issues.push({id:'client_dossiers',detail:'Requested client analyses need owner review or refreshed evidence.',next:'Open Client property dossiers in HQ, resolve missing inputs and review the appointment draft. No message has been sent.'});
+  }catch{report.issues.push({id:'client_dossiers',detail:'Client analysis summary unavailable.',next:'Review the Client property dossiers workspace directly.'});}
   const candidates=await prisma.$queryRaw<Inquiry[]>`SELECT h.id,h.preferences,a.structured,h."createdAt" FROM "HousingAcquisition" h JOIN "LeadAction" a ON a.id=h.id WHERE h."stoppedAt" IS NULL AND h.outcome='inquiry' AND a.status='new' AND NOT EXISTS (SELECT 1 FROM "HousingAcquisition" h2 JOIN "LeadAction" a2 ON a2.id=h2.id WHERE h2."stoppedAt" IS NOT NULL AND a.email IS NOT NULL AND lower(a2.email)=lower(a.email)) ORDER BY EXISTS (SELECT 1 FROM "CrmTask" t WHERE t.id='inquiry:' || ${subscriberId||''} || ':' || h.id) ASC,h."createdAt" ASC LIMIT 101`;
   report.counts.eligible=candidates.length;
   if(candidates.length>25)report.issues.push({id:'backlog',detail:'More than 25 eligible inquiries; this run examines 25. Eligible count is capped at 101.',next:'Review older inquiries in HQ; completed or contacted requests leave the automatic queue.'});
