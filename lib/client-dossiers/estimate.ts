@@ -26,6 +26,7 @@ export const dossierInput=z.object({
  if(['current_balance','original_loan'].includes(v.loanMode)&&v.principal===null)issue('principal','Enter the supplied principal, including zero if verified');
  if(v.loanMode==='purchase_scenario' && (v.purchasePrice===null||v.purchasePrice<=0))issue('purchasePrice','A positive supplied purchase price is required; no automatic back-cast');
  if(['original_loan','purchase_scenario'].includes(v.loanMode)&&(v.loanMode==='purchase_scenario'||v.principal!==0)&&v.rateMode==='provided'&&v.rate===null)issue('rate','Enter an explicit rate assumption');
+ if(['original_loan','purchase_scenario'].includes(v.loanMode)&&(v.loanMode==='purchase_scenario'||v.principal!==0)&&v.rateMode==='pmms'&&v.termMonths!==360)issue('rateMode','The PMMS proxy is for 30-year loans. Supply an explicit rate for another term.');
  if(v.sellingCostPercent!==null&&v.sellingCostsSource.length<5)issue('sellingCostsSource','Record the source of the selling-cost assumption');
 });
 export type DossierInput=z.infer<typeof dossierInput>;
@@ -67,7 +68,7 @@ export function estimateDossier(raw:unknown,now=new Date()) {
    else {
     rates={low:Math.max(0,historical.low-0.5),mid:historical.mid,high:historical.high+0.5};
     rateEvidence={source:pmms.source,retrievedAt:pmms.retrievedAt,sha256:pmms.sha256,month:v.loanDate!.slice(0,7),readings:historical.readings,through:historical.through};
-    assumptions.push('PMMS monthly average with an illustrative ±0.5 percentage-point spread around the observed min/max; not the client’s actual rate or a statistical confidence interval.');
+    assumptions.push('PMMS 30-year monthly average with an illustrative ±0.5 percentage-point spread around the observed min/max; not the client’s actual rate or a statistical confidence interval.');
     lower('Market-rate assumption');
    }
   }else {rates={low:v.rate!,mid:v.rate!,high:v.rate!};assumptions.push('Explicit rate supplied with the recorded loan evidence.');}

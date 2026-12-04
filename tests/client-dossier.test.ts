@@ -29,6 +29,8 @@ test('missing liens or costs never become zero by default',()=>{
 test('invalid ranges, dates, absent permission, costs and missing price fail closed',()=>{
  for(const change of [{valueLow:400000},{purchasePrice:null},{loanDate:'2026-12-20'},{valueDate:'2026-02-30'},{analysisRequested:false},{sellingCostPercent:100},{principal:Infinity},{sellingCostsSource:''}])assert.equal(dossierInput.safeParse({...example,...change}).success,false,JSON.stringify(change));
  assert.throws(()=>estimateDossier({...example,asOf:'2027-01-01'},now));
+ assert.equal(dossierInput.safeParse({...example,termMonths:180}).success,false);
+ assert.equal(dossierInput.safeParse({...example,termMonths:180,rateMode:'provided',rate:4}).success,true);
 });
 test('missing historical month and stale evidence are explicit',()=>{
  const v=estimateDossier({...example,loanDate:'1960-01-01'},now);assert.equal(v.balance,null);assert.ok(v.missing.some(x=>x.includes('No PMMS')));
