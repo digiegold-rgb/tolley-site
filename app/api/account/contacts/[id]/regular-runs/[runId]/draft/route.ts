@@ -55,8 +55,8 @@ export async function POST(
 
     let subTotal = 0;
     const lineItems = ordered.map((run, index) => {
-      // FLAT (weight-based): one line, qty 1, unit = the flat default $ (edited
-      // per week before send). MILEAGE: qty = miles, unit = $/mi.
+      // FLAT: one stop, qty 1, unit = the saved per-stop rate.
+      // MILEAGE: qty = miles, unit = $/mi.
       const flat = run.billingMode === 'FLAT';
       const qty = flat
         ? 1
@@ -78,10 +78,9 @@ export async function POST(
       };
     });
 
-    // Weight-based drafts carry a reminder to set the week's amount before send.
     const hasFlat = ordered.some((r) => r.billingMode === 'FLAT');
     const notes = hasFlat
-      ? 'Weight-based billing — adjust the amount to this week\'s weight/weight limit before sending.'
+      ? 'Flat-rate stops are billed at the per-stop amounts shown.'
       : null;
 
     const invoiceNumber = isBuckeye

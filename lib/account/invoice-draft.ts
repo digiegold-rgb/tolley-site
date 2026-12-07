@@ -22,6 +22,7 @@ const FROM =
 
 export interface InvoiceDraftOptions {
   to?: string | null; // contact email (prefilled recipient); blank is fine
+  cc?: string[];
   subject: string;
   text: string;
   html?: string;
@@ -34,6 +35,7 @@ async function composeMime(opts: InvoiceDraftOptions): Promise<Buffer> {
   const composer = new MailComposer({
     from: FROM,
     to: opts.to || undefined,
+    cc: opts.cc,
     subject: opts.subject,
     text: opts.text,
     html: opts.html,

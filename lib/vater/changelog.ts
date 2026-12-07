@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.91';
+export const APP_VERSION = '1.91.1';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.91.1', date: '2026-12-07', title: 'Invoice draft recipients and flat-rate notes', items: ['Saved email drafts include the billing contact’s CC recipients.', 'Flat-rate delivery drafts describe the per-stop charges shown on the invoice.'] },
   { version: '1.91', date: '2026-12-04', title: 'Requested client property analyses', items: ['Prepare private property dossiers with sourced inputs, value and loan scenarios, uncertainty and next verification steps.', 'Save analysis versions, review appointment invitations and record outcomes; edits clear prior draft approval.'] },
   { version: '1.90', date: '2026-12-03', title: 'Hourly housing coordination', items: ['HQ shows hourly inquiry review, current listing research, deduplicated T-Agent tasks and connection issues.', 'An owner checklist identifies the real conversations, buyer preferences and source access still needed.'] },
   { version: '1.89.1', date: '2026-12-03', title: 'Read prose foreclosure notices', items: ['The private pipeline reads sale dates, times, original deed references and trustee details across newspaper line breaks.', 'Conflicting dates remain unresolved for owner review; every outreach approval and contact block stays in place.'] },
