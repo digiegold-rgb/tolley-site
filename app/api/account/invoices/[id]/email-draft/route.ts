@@ -84,6 +84,10 @@ ${invoice.stripePaymentLinkUrl ? `<p>You can <a href="${invoice.stripePaymentLin
 
     await createInvoiceDraft({
       to: invoice.contact?.email ?? null,
+      cc: (invoice.contact?.ccEmails ?? '')
+        .split(/[,;]/)
+        .map((email) => email.trim())
+        .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)),
       subject: `Invoice ${invoice.invoiceNumber} from Your KC Homes LLC — ${amount}`,
       text,
       html,
