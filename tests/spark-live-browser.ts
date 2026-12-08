@@ -68,7 +68,6 @@ async function main() {
     await page.getByText("Viewing paused", { exact: true }).waitFor();
     await page.getByRole("button", { name: "Resume updates", exact: true }).click();
     await db.dossierJob.update({ where: { id: "spark-running" }, data: { status: "complete", progress: 100, currentPhase: "done", currentStep: null, stepsCompleted: ["health-check", "county-assessor"], stepDetails: { "county-assessor": { status: "success", finishedAt: new Date().toISOString() } } } });
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await page.getByText("Research finished; owner review is next", { exact: true }).first().waitFor();
     await db.dgxHealth.update({ where: { id: 1 }, data: { updatedAt: new Date(Date.now() - 600000) } });
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
@@ -84,6 +83,10 @@ async function main() {
     await page.route("**/api/leads/spark-live", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...data, jobs: [], sources: [] }) }));
     await page.getByRole("button", { name: "Refresh", exact: true }).click();
     await page.getByText("Select a lead to see its recorded checks.", { exact: true }).waitFor();
+    await page.unroute("**/api/leads/spark-live");
+    await page.route("**/api/leads/spark-live", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data) }));
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.getByRole("heading", { name: "1200 Example Avenue", exact: true }).waitFor();
     await page.unroute("**/api/leads/spark-live");
     await page.route("**/api/leads/spark-live", route => route.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
     await page.getByRole("button", { name: "Refresh", exact: true }).click();

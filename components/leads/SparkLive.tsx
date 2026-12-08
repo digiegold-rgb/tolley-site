@@ -36,7 +36,7 @@ export default function SparkLive() {
     async function load() {
       setLoading(true);
       try {
-        const response = await fetch("/api/leads/spark-live", { cache: "no-store", signal: controller.signal });
+        const response = await fetch("/api/leads/spark-live", { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12_000)]) });
         if ([401, 403].includes(response.status)) { setData(null); throw new Error("Owner sign-in and MFA are required. Sign in again to continue."); }
         if (!response.ok) throw new Error("Activity updates are unavailable. Last recorded observations may be out of date.");
         const next = await response.json();
@@ -62,7 +62,7 @@ export default function SparkLive() {
   return <div className={styles.root}>
     <header className={styles.header}>
       <div><Link href="/leads" className={styles.back}>← T-Agent Today</Link><p className={styles.eyebrow}>Your research operations</p><h1>Spark Live<span className={styles.sparkMark} aria-hidden="true">✳</span></h1><p className={styles.intro}>Watch the work. Follow the evidence. Know what needs you.</p></div>
-      <div className={styles.controls}><span className={styles.liveBadge} data-live={updating && heartbeatFresh}><i aria-hidden="true" />{paused ? "Viewing paused" : error ? "Updates interrupted" : !data ? "Connecting…" : heartbeatFresh ? "Monitoring" : "Heartbeat stale"}</span>
+      <div className={styles.controls}><span className={styles.liveBadge} data-live={updating && heartbeatFresh}><i aria-hidden="true" />{paused ? "Viewing paused" : error ? "Updates interrupted" : !data ? "Connecting…" : !updating ? "Updates stale" : heartbeatFresh ? "Monitoring" : "Heartbeat stale"}</span>
         <button onClick={() => setPaused(p => !p)}>{paused ? "Resume updates" : "Pause viewing"}</button>
         <button disabled={loading && !paused} onClick={() => { setPaused(false); setRefresh(n => n + 1); }}>Refresh</button>
       </div>
