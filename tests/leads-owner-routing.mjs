@@ -47,12 +47,12 @@ function load(relative){
 load('auth.ts');
 const token={sub:'owner',email:'owner@example.invalid',authSessionId:'sid'};
 const makeSession=()=>({user:{id:'owner',email:token.email},expires:'2099-01-01'});
-for(const route of ['/leads','/leads/pricing','/leads/dashboard','/api/leads','/api/leads/daily/setup','/leads/unclaimed','/api/unclaimed','/api/unclaimed/stats','/api/unclaimed/scan','/api/unclaimed/claim/id/outreach']){
+for(const route of ['/leads','/leads/pricing','/leads/dashboard','/api/leads','/api/leads/daily/setup','/leads/unclaimed','/api/unclaimed','/api/unclaimed/stats','/api/unclaimed/scan','/api/unclaimed/claim/id/outreach','/api/snap/upload','/api/sms/sequences']){
  pathname=route;const s=await options.callbacks.session({session:makeSession(),token});
  assert.equal(s.user.id,'owner',route);assert.equal(s.workspace,undefined,route);
 }
 assert.equal(tabReads,0,'T-Agent does not read Studio workspace cookies');
-for(const route of ['/animate','/api/vater/projects','/leads-other','/api/unclaimed-other']){
+for(const route of ['/animate','/api/vater/projects','/leads-other','/api/unclaimed-other','/api/snap-other','/api/sms-other']){
  pathname=route;const s=await options.callbacks.session({session:makeSession(),token});
  assert.equal(s.user.id,'studio-tab',route);assert.equal(s.workspace.rootUserId,'owner');
 }
@@ -67,7 +67,7 @@ for(const [route,spoof] of [['/leads/pricing','/animate'],['/api/unclaimed/stats
  const response=await proxy(new NextRequest('https://example.invalid'+route,{headers:{'x-tolley-pathname':spoof}}));
  assert.equal(response.headers.get('x-middleware-request-x-tolley-pathname'),route,'Proxy overwrites caller scope');
 }
-for(const path of ['/api/unclaimed/scan','/api/unclaimed/claim/id/outreach']) {
+for(const path of ['/api/unclaimed/scan','/api/unclaimed/claim/id/outreach','/api/snap/upload','/api/sms/sequences']) {
  const denied=await proxy(new NextRequest('https://example.invalid'+path,{method:'POST',headers:{cookie:'jelly_view_as=fixture'}}));
  assert.equal(denied.status,403,'Unclaimed writes remain read-only during support impersonation');
 }
@@ -94,3 +94,11 @@ await Pricing();assert.ok(reads>0);
 process.env.STRIPE_PRICE_STARTER='price_starter';process.env.STRIPE_PRICE_PRO_LEADS='price_pro';process.env.STRIPE_PRICE_TEAM='price_team';
 assert.equal((await POST(request())).status,200);assert.equal(stripeCalls,1);assert.equal(customerCalls,1);
 console.log('PASS: owner/pricing/MFA routing, checkout protection, customer checkout, Studio isolation, support view-as, and forged route-header rejection');
+stubs['@/components/leads/NarrprUpload']=()=>null;
+stubs['./NarrprDashboard']=()=>null;
+const Narrpr=load('app/leads/(workspace)/narrpr/page.tsx').default;
+process.env.SYNC_SECRET='must-not-render-in-browser';
+for(const who of [makeSession(),{user:{id:'customer',email:'customer@example.invalid'}}]){session=who;const page=renderToStaticMarkup(await Narrpr());assert.match(page,/NARRPR Integration/);assert.doesNotMatch(page,/must-not-render-in-browser|javascript:/);}
+session=null;await assert.rejects(Narrpr,/REDIRECT:\/login\?callbackUrl=%2Fleads%2Fnarrpr/);
+session={mfaRequired:'verify'};await assert.rejects(Narrpr,/REDIRECT:\/login\/mfa-challenge\?callbackUrl=%2Fleads%2Fnarrpr/);
+console.log('PASS RPR CSV page renders for signed-in accounts without server event handlers or embedded sync secrets');
