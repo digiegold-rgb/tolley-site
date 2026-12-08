@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { pricingDestination } from "@/lib/leads/navigation";
 
 export default function LeadsPricingActions({
   tierId,
@@ -14,11 +16,12 @@ export default function LeadsPricingActions({
   isLoggedIn: boolean;
   isCurrent: boolean;
 }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   async function handleSubscribe() {
     if (!isLoggedIn) {
-      window.location.href = "/signup?callbackUrl=" + encodeURIComponent("/leads/pricing");
+      router.push("/signup?callbackUrl=" + encodeURIComponent(pricingDestination(tierId, interval)));
       return;
     }
 
@@ -47,7 +50,7 @@ export default function LeadsPricingActions({
   if (!isLoggedIn) {
     return (
       <Link
-        href="/signup?callbackUrl=%2Fleads%2Fpricing"
+        href={"/signup?callbackUrl=" + encodeURIComponent(pricingDestination(tierId, interval))}
         className="block w-full rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-white/20"
       >
         Sign up to subscribe

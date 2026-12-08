@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useState } from "react";
 import { HOUSING_CONNECT_GUIDE } from "@/lib/housing-connect-guide";
@@ -32,7 +33,7 @@ export function HqHousing() {
       <div><p className="hq-housing-eyebrow">Your KC Homes · Owner workspace</p>
         <h1 id="hq-housing-title">Housing</h1>
         <p>Review your private research and buyer comparisons, or send a client the tools to start exploring homes.</p></div>
-      <div className="hq-housing-actions">
+      <div className="hq-housing-actions"><Link className="btn" href="/leads">Back to T-Agent Today</Link>
         <button className="btn btn-primary" onClick={copyClientLink}>Copy client setup link</button>
         <a className="btn" href="/housing/agents">Open client setup</a>
       </div>
@@ -43,7 +44,7 @@ export function HqHousing() {
     <aside className="hq-housing-guide" aria-labelledby="housing-office-guide">
       <div><h2 id="housing-office-guide">Show another agent what we built</h2>
         <p>A practical guide to the client experience, agent benefits, a five-minute demo and the current limits. Safe to share; no private client records.</p></div>
-      <div className="hq-housing-actions">
+      <div className="hq-housing-actions"><Link className="btn" href="/leads">Back to T-Agent Today</Link>
         <a className="btn btn-primary" href={HOUSING_AGENT_GUIDE} target="_blank" rel="noopener noreferrer">Read agent guide</a>
         <a className="btn" href={HOUSING_AGENT_PDF} target="_blank" rel="noopener noreferrer">Open / download PDF</a>
       </div>

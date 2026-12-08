@@ -5,18 +5,21 @@ import { LEADS_TIERS } from "@/lib/leads-subscription";
 import LeadsPricingActions from "./LeadsPricingActions";
 
 type Props = {
+  selectedTier?: string | null;
+  initialInterval?: "monthly" | "annual";
   isLoggedIn: boolean;
   currentTier: string | null;
   annualPrices: Partial<Record<"starter" | "pro" | "team", number>>;
 };
 
-export default function LeadsPricingClient({ isLoggedIn, currentTier, annualPrices }: Props) {
-  const [interval, setInterval] = useState<"monthly" | "annual">("monthly");
+export default function LeadsPricingClient({ isLoggedIn, currentTier, annualPrices, selectedTier, initialInterval = "monthly" }: Props) {
+  const [interval, setInterval] = useState<"monthly" | "annual">(initialInterval);
   const annualAvailable = LEADS_TIERS.every(tier => typeof annualPrices[tier.id] === "number");
   const isAnnual = annualAvailable && interval === "annual";
 
   return (
     <>
+      {initialInterval === "annual" && !annualAvailable && <p role="status">Annual billing is unavailable. Monthly prices are shown.</p>}
       {/* Billing toggle */}
       {annualAvailable && <div className="flex items-center justify-center gap-3 mb-10">
         <span
@@ -60,6 +63,8 @@ export default function LeadsPricingClient({ isLoggedIn, currentTier, annualPric
           return (
             <div
               key={tier.id}
+              aria-label={selectedTier === tier.id ? `${tier.name}, selected plan` : tier.name}
+              style={selectedTier === tier.id ? {outline: "2px solid #5eead4", outlineOffset: 4} : undefined}
               className={`relative rounded-2xl border p-6 ${
                 tier.popular
                   ? "border-purple-500/50 bg-purple-900/10"
@@ -98,7 +103,7 @@ export default function LeadsPricingClient({ isLoggedIn, currentTier, annualPric
 
               <LeadsPricingActions
                 tierId={tier.id}
-                interval={interval}
+                interval={isAnnual ? "annual" : "monthly"}
                 isLoggedIn={isLoggedIn}
                 isCurrent={currentTier === tier.id}
               />

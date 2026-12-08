@@ -1,3 +1,5 @@
+import { loadCrmTasks } from "@/lib/leads/crm-task-query";
+import { dailyBounds } from "@/lib/leads/daily-plan";
 import { customerCrmReferences } from "@/lib/customer-crm-references";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
@@ -42,55 +44,18 @@ export async function GET(request: NextRequest) {
     // Time-based filters
     const now = new Date();
     if (filter === "overdue") {
-      where.dueDate = { lt: now };
+      where.dueDate = { lt: dailyBounds(now).start };
       where.status = { notIn: ["completed", "cancelled"] };
     } else if (filter === "today") {
-      const startOfDay = new Date(now);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(now);
-      endOfDay.setHours(23, 59, 59, 999);
-      where.dueDate = { gte: startOfDay, lte: endOfDay };
+      const {start, end} = dailyBounds(now);
+      where.dueDate = { gte: start, lt: end };
     } else if (filter === "week") {
       const endOfWeek = new Date(now);
       endOfWeek.setDate(endOfWeek.getDate() + 7);
       where.dueDate = { gte: now, lte: endOfWeek };
     }
 
-    const tasks = await prisma.crmTask.findMany({
-      where,
-      include: {
-        Lead: {
-          select: {
-            id: true,
-            ownerName: true,
-            listing: { select: { address: true } },
-          },
-        },
-        Client: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-        Deal: {
-          select: {
-            id: true,
-            title: true,
-          },
-        },
-      },
-      orderBy: { dueDate: "asc" },
-    });
-
-    // Serialize dates
-    const serialized = tasks.map((t) => ({
-      ...t,
-      dueDate: t.dueDate?.toISOString() ?? null,
-      completedAt: t.completedAt?.toISOString() ?? null,
-      createdAt: t.createdAt.toISOString(),
-      updatedAt: t.updatedAt.toISOString(),
-    }));
+    const serialized = await loadCrmTasks(sub.id, where);
 
     return NextResponse.json({ tasks: serialized });
   } catch (err) {

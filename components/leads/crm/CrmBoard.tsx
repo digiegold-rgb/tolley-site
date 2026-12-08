@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import { dailyBounds } from "@/lib/leads/daily-plan";
 import { useState, useCallback, useMemo } from "react";
 import {
   DndContext,
@@ -34,7 +36,7 @@ interface CrmBoardProps {
   initialSmartLists: SmartListDef[];
 }
 
-type ViewMode = "kanban" | "deals";
+type ViewMode = "kanban" | "deals" | "tasks";
 
 function formatPipelineValue(leads: CrmLead[]): string {
   const total = leads.reduce(
@@ -61,7 +63,16 @@ export default function CrmBoard({
     useState<Record<string, CrmLead[]>>(initialLeads);
   const [selectedLead, setSelectedLead] = useState<CrmLead | null>(null);
   const [activeDragLead, setActiveDragLead] = useState<CrmLead | null>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>("kanban");
+  const searchParams = useSearchParams();
+  const requestedView = searchParams.get("view");
+  const viewMode: ViewMode = requestedView === "tasks" || requestedView === "deals" ? requestedView : "kanban";
+
+  const [tasks, setTasks] = useState(initialTasks);
+  function changeView(view: ViewMode) {
+    const url = new URL(window.location.href);
+    if (view === "kanban") url.searchParams.delete("view"); else url.searchParams.set("view", view);
+    window.history.replaceState(null, "", url);
+  }
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -138,18 +149,15 @@ export default function CrmBoard({
     );
     const pipelineValue = formatPipelineValue(pipelineLeads);
 
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
-    const todayEnd = new Date();
-    todayEnd.setHours(23, 59, 59, 999);
-    const tasksDueToday = initialTasks.filter((t) => {
+    const {start: todayStart, end: todayEnd} = dailyBounds(new Date());
+    const tasksDueToday = tasks.filter((t) => {
       if (t.status !== "pending" || !t.dueDate) return false;
       const d = new Date(t.dueDate);
-      return d >= todayStart && d <= todayEnd;
+      return d >= todayStart && d < todayEnd;
     }).length;
 
     return { totalLeads, pipelineValue, tasksDueToday };
-  }, [allLeads, initialTasks]);
+  }, [allLeads, tasks]);
 
   // Available sources for filter dropdown
   const availableSources = useMemo(() => {
@@ -383,6 +391,11 @@ export default function CrmBoard({
     return grouped;
   }, [filteredLeadsByStage, smartListResults]);
 
+  if (viewMode === "tasks") return <section className="min-w-0 space-y-4">
+    <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">All tasks</h1><p className="text-sm text-white/60">{stats.tasksDueToday} due today · America/Chicago</p></div><button className="text-teal-200 underline" onClick={() => changeView("kanban")}>Back to Pipeline</button></header>
+    <TaskPanel initialTasks={tasks} onTasksChange={setTasks} fullWidth />
+  </section>;
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Toolbar */}
@@ -418,9 +431,10 @@ export default function CrmBoard({
           </button>
 
           {/* View toggle */}
+          <button onClick={() => changeView("tasks")} aria-pressed={false} className="px-3 py-2 text-sm">Tasks</button>
           <div className="flex items-center bg-white/5 rounded-lg border border-white/10 overflow-hidden">
             <button
-              onClick={() => setViewMode("kanban")}
+              onClick={() => changeView("kanban")}
               className={`text-xs px-3 py-2 transition-colors ${
                 viewMode === "kanban"
                   ? "bg-white/10 text-white"
@@ -430,7 +444,7 @@ export default function CrmBoard({
               Kanban
             </button>
             <button
-              onClick={() => setViewMode("deals")}
+              onClick={() => changeView("deals")}
               className={`text-xs px-3 py-2 transition-colors ${
                 viewMode === "deals"
                   ? "bg-white/10 text-white"
@@ -589,7 +603,7 @@ export default function CrmBoard({
 
         {/* Task panel */}
         {viewMode === "kanban" && (
-          <TaskPanel initialTasks={initialTasks} />
+          <TaskPanel initialTasks={tasks} onTasksChange={setTasks} />
         )}
       </div>
 

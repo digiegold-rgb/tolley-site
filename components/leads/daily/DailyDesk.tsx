@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import WorkflowGuide from "@/components/leads/WorkflowGuide";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DAILY_TIME_ZONE, phoneHref, taskReason, type DailyDeskData, type DailyOutcome, type DailyTask } from "@/lib/leads/daily-plan";
@@ -122,6 +123,7 @@ export default function DailyDesk({ data, owner }: { data: DailyDeskData; owner:
     finally { setBusy(null); }
   }
   return <div className="mx-auto max-w-5xl space-y-6">
+    <WorkflowGuide owner={owner} />
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-teal-200">T-Agent · Today</p><h1 className="mt-1 text-3xl font-semibold">Three follow-ups. A clear next step.</h1><p className="mt-2 max-w-2xl text-sm text-white/65">Start with people who already know you or asked for help. Handle the next promise, record the result, and get back to your day.</p></div><nav aria-label="Today help and tools" className="flex flex-wrap gap-4 text-sm">{owner && <Link href="/leads/seller-engine" className="text-teal-200 underline">Seller acquisition</Link>}<Link href="/leads/guide" className="text-teal-200 underline">First-week guide</Link><Link href="/leads/overview" className="text-white/65 underline">Research & tools</Link></nav></header>
     <section className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Your logged activity today">
       {[['Follow-ups handled',handled],['Attempts, no conversation',data.progress.attempts],['Conversations',data.progress.conversations],['Appointments booked',data.progress.appointments]].map(([label,value])=><div key={label} className="rounded-xl border border-white/10 p-4"><p className="text-2xl font-semibold">{value}</p><p className="mt-1 text-xs text-white/55">{label}</p></div>)}
@@ -144,7 +146,7 @@ export default function DailyDesk({ data, owner }: { data: DailyDeskData; owner:
         {visible.map((task,i)=><FollowUpCard key={task.id} task={task} index={i} now={new Date(data.asOf)} onSaved={onSaved} />)}
         {!data.tasks.length && <div className="rounded-2xl border border-dashed border-white/20 p-6"><h3 className="font-semibold">{data.upcoming.length ? "Nothing else is due today." : "Start with one real person."}</h3><p className="mt-2 text-sm text-white/65">{data.upcoming.length ? "Your next scheduled commitments are below." : "Add someone who needs a quote, a walkthrough, a referral, or a check-in. You don’t need an MLS import to start."}</p></div>}
         {data.tasks.length > visible.length && <button onClick={()=>setShowAll(true)} className="text-sm text-teal-200 underline">See more follow-ups ({data.pendingCount} due or undated)</button>}
-        {data.pendingCount > 50 && <Link href="/leads/pipeline" className="block text-sm text-white/60 underline">Showing the first 50. Open all tasks in Pipeline.</Link>}
+        {data.pendingCount > 50 && <Link href="/leads/pipeline?view=tasks" className="block text-sm text-white/60 underline">Showing the first 50. Open all tasks in Pipeline.</Link>}
         {data.upcoming.length > 0 && <div className="rounded-xl border border-white/10 p-4"><h3 className="font-semibold">Coming up</h3><ul className="mt-2 space-y-2 text-sm text-white/65">{data.upcoming.map(t=><li key={t.id}>{new Intl.DateTimeFormat('en-US',{timeZone:DAILY_TIME_ZONE,month:'short',day:'numeric'}).format(new Date(t.dueDate!))} · {t.title}</li>)}</ul></div>}
       </section>
       <aside className="space-y-5"><section id="capture" className="scroll-mt-24 rounded-2xl border border-white/15 p-5"><h2 className="text-lg font-semibold">Get it out of your head</h2><p className="mt-1 text-sm text-white/55">Save the person and the promise together.</p><CaptureForm onSaved={onSaved} /></section>
