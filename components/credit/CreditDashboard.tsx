@@ -19,6 +19,7 @@ import { BusinessVentures } from "./BusinessVentures";
 import { OnePayCard } from "./OnePayCard";
 import { KikoffStatusCard } from "./KikoffStatusCard";
 import { AltBureaus } from "./AltBureaus";
+import { ScoreGoalLadder } from "./ScoreGoalLadder";
 import { deltaForDisplayedScore } from "@/lib/credit/score-delta";
 import type {
   AltBureauPlaceholder,
@@ -337,6 +338,13 @@ export function CreditDashboard({
             lastScoreSyncAt={data?.scores?.lastScoreSyncAt ?? null}
           />
 
+          <ScoreGoalLadder
+            goals={data?.goals}
+            latest={data?.scores?.latest}
+            perBureau={data?.scores?.perBureau}
+            bestScore={data?.scores?.bestScore}
+          />
+
           <KikoffStatusCard status={data?.kikoff} />
           <AltBureaus bureaus={data?.altBureaus} />
 
@@ -401,6 +409,12 @@ export function CreditDashboard({
             readiness={data?.helocReadiness}
             mortgage={data?.mortgage}
             onSaved={refresh}
+          />
+          <ScoreGoalLadder
+            goals={data?.goals}
+            latest={data?.scores?.latest}
+            perBureau={data?.scores?.perBureau}
+            bestScore={data?.scores?.bestScore}
           />
           <GoalsTimeline goals={data?.goals} />
         </div>
