@@ -1,3 +1,4 @@
+import { isTAgentRequest } from "@/lib/leads/request-scope";
 import { captureAttribution } from "@/lib/discovery-attribution";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -162,7 +163,7 @@ export async function proxy(request: NextRequest) {
   if (
     request.method !== "GET" &&
     request.cookies.get(VIEW_AS_COOKIE) &&
-    (pathname.startsWith("/api/vater") || pathname.startsWith("/api/stripe") || pathname.startsWith("/api/leads"))
+    (pathname.startsWith("/api/vater") || pathname.startsWith("/api/stripe") || isTAgentRequest(pathname))
   ) {
     return NextResponse.json(
       {

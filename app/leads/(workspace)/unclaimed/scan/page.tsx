@@ -21,7 +21,7 @@ export default async function NewUnclaimedScanPage() {
   }
 
   return (
-    <main className="max-w-2xl mx-auto px-4 py-8">
+    <main className="max-w-2xl mx-auto px-4 py-8 rounded-xl bg-white text-gray-900">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">
           New Unclaimed Funds Scan

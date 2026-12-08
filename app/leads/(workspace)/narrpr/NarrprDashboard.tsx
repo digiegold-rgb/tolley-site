@@ -27,17 +27,18 @@ interface Stats {
   recentImports: ImportRecord[];
 }
 
-export default function NarrprDashboard({ syncKey }: { syncKey: string }) {
+export default function NarrprDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch(`/api/leads/narrpr/status?key=${syncKey}`)
-      .then((r) => r.json())
+    fetch("/api/leads/narrpr/status")
+      .then((r) => { if (!r.ok) throw new Error("Could not load import history. Please reload this page."); return r.json(); })
       .then(setStats)
-      .catch(() => {})
+      .catch(() => setError("Could not load import history. Please reload this page."))
       .finally(() => setLoading(false));
-  }, [syncKey]);
+  }, []);
 
   if (loading) {
     return (
@@ -47,10 +48,12 @@ export default function NarrprDashboard({ syncKey }: { syncKey: string }) {
     );
   }
 
+  if (error) return <p role="alert" className="text-amber-200">{error}</p>;
+
   if (!stats || stats.totalImports === 0) {
     return (
       <div className="rounded-xl bg-white/5 border border-white/10 p-6">
-        <p className="text-sm text-white/40">No NARRPR imports yet. Upload a CSV or use the bookmarklet.</p>
+        <p className="text-sm text-white/40">No NARRPR imports yet. Upload a CSV to get started.</p>
       </div>
     );
   }
