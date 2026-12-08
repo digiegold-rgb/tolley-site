@@ -433,6 +433,39 @@ export function applyLocalLongformBeatPatch(
   return { ...queue, beats };
 }
 
+/** A new keep still or clip duration starts a fresh take of the existing script.
+ * Give clips new identities so polling historical jobs cannot restore old errors.
+ * Provider jobs remain in the library; this only detaches the editable plan.
+ */
+export function applyLongformSettings(previous: LongformQueue, next: LongformQueue): LongformQueue {
+  const sourceChanged = previous.source_image_url.trim() !== next.source_image_url.trim();
+  const durationChanged = previous.beat_seconds !== next.beat_seconds;
+  if (!sourceChanged && !durationChanged) return next;
+  if (previous.beats.some(b => b.status === "generating")) {
+    throw new Error("Wait for the active clip to finish before changing the source or clip duration.");
+  }
+  return {
+    ...next,
+    stitch_job_id: "",
+    stitch_error: "",
+    continuity_error: "",
+    beats: next.beats.map((beat, index) => emptyLongformBeat({
+      ...beat,
+      id: undefined,
+      status: "draft",
+      job_id: "",
+      error: "",
+      last_frame_url: "",
+      seconds: next.beat_seconds,
+      source_image_url: index === 0
+        ? next.source_image_url
+        : beat.from_prev_last ? ""
+          : sourceChanged && beat.source_image_url === previous.source_image_url
+            ? next.source_image_url : beat.source_image_url,
+    })),
+  };
+}
+
 export function setLongformBeatStatus(
   queue: LongformQueue,
   beatId: string,

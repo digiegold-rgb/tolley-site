@@ -101,6 +101,7 @@ import {
   LONGFORM_RECIPE,
   applyLady2LongformStill,
   applyLocalLongformBeatPatch,
+  applyLongformSettings,
   bindLongformQueueToJobs,
   emptyLongformQueue,
   estimateLongformQueue,
@@ -927,6 +928,7 @@ export default function GenerateStudio() {
   }
 
   function commitLongformLocal(next: LongformQueue) {
+    next = applyLongformSettings(longformQueueRef.current, next);
     longformQueueRef.current = next;
     setLongformQueue(next);
     setLongformEstimate(estimateLongformQueue(next));

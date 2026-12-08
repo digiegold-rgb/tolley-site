@@ -7,10 +7,12 @@ import {
   LONGFORM_TARGET_DEFAULT,
   applyLastFrameToNext,
   applyLocalLongformBeatPatch,
+  applyLongformSettings,
   beatCountForDuration,
   canGenerateLongformBeat,
   canStitchLongform,
   estimateLongform,
+  estimateLongformQueue,
   remainingLongformSpend,
   applyChildJobsToLongformQueue,
   bindLongformQueueToJobs,
@@ -37,6 +39,45 @@ import {
 
 const STILL = "https://blob.example/generate/lady2.png";
 const FRAME = "/api/generate/jobs/child1/image?i=1";
+
+describe("changing a planned video's source or duration", () => {
+  it("replaces a failed source and discards stale continuity without rebinding old jobs", () => {
+    const old = planLongformQueue({ targetSeconds: 10, beatSeconds: 5, sourceImageUrl: STILL });
+    old.beats[0] = { ...old.beats[0], status: "rejected", job_id: "missing-child", error: "Spark still not found (404).", last_frame_url: FRAME };
+    old.beats[1] = { ...old.beats[1], source_image_url: FRAME, last_frame_url: FRAME };
+    const url = "https://example.com/new.jpg";
+    const next = applyLongformSettings(old, { ...old, source_image_url: url });
+    assert.equal(next.beats[0].source_image_url, url);
+    assert.equal(next.beats[1].source_image_url, "");
+    assert.ok(next.beats.every(b => b.status === "draft" && !b.error && !b.job_id && !b.last_frame_url));
+    assert.ok(next.beats.every((b, i) => b.id !== old.beats[i].id));
+    const bound = bindLongformQueueToJobs(next, [{ id: "missing-child", status: "failed", error: "old error", card: { beat_id: old.beats[0].id, queue_id: "parent" } }], "parent");
+    assert.equal(bound.beats[0].status, "draft");
+    assert.deepEqual(next.beats.map(b => b.prompt), old.beats.map(b => b.prompt));
+    assert.equal(old.beats[0].status, "rejected");
+  });
+
+  it("applies the selected duration to every clip and the actual spend estimate", () => {
+    const old = planLongformQueue({ targetSeconds: 60, beatSeconds: 30, sourceImageUrl: STILL });
+    const next = applyLongformSettings(old, { ...old, beat_seconds: 5 });
+    assert.deepEqual(next.beats.map(b => b.seconds), [5, 5]);
+    assert.equal(estimateLongformQueue(next).remaining_usd_720p, 1);
+  });
+
+  it("leaves ordinary edits and independent source overrides intact", () => {
+    const old = planLongformQueue({ targetSeconds: 10, beatSeconds: 5, sourceImageUrl: STILL });
+    const edit = { ...old, title: "Edited title" };
+    assert.equal(applyLongformSettings(old, edit), edit);
+    old.beats[1] = { ...old.beats[1], from_prev_last: false, source_image_url: "https://example.com/custom.jpg" };
+    assert.equal(applyLongformSettings(old, { ...old, source_image_url: "https://example.com/new.jpg" }).beats[1].source_image_url, "https://example.com/custom.jpg");
+  });
+
+  it("does not detach an active paid clip", () => {
+    const old = planLongformQueue({ targetSeconds: 5, beatSeconds: 5, sourceImageUrl: STILL });
+    old.beats[0].status = "generating";
+    assert.throws(() => applyLongformSettings(old, { ...old, source_image_url: "https://example.com/new.jpg" }), /active clip/);
+  });
+});
 
 describe("longform duration → beat count", () => {
   it("defaults 180s to 12 × 15s Wan 3.0 beats", () => {
