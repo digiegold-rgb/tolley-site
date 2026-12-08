@@ -1,4 +1,6 @@
 [
+  {"file":"app/api/leads/spark-live/route.ts","path":"/api/leads/spark-live","audience":"private"},
+  {"file":"app/leads/(workspace)/tools/spark/page.tsx","path":"/leads/tools/spark","audience":"private"},
   {"file":"app/api/svc/seller-research/route.ts","path":"/api/svc/seller-research","audience":"private"},
   {"file":"app/api/hq/lead-intelligence/route.ts","path":"/api/hq/lead-intelligence","audience":"private"},
   {"file":"app/api/hq/lead-service-keys/route.ts","path":"/api/hq/lead-service-keys","audience":"private"},
