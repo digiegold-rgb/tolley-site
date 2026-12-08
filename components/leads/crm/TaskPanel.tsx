@@ -1,32 +1,19 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { dailyBounds } from "@/lib/leads/daily-plan";
+import { useState, useMemo } from "react";
 import type { CrmTask } from "@/lib/crm-types";
 
 interface TaskPanelProps {
   initialTasks: CrmTask[];
-}
-
-function timeAgo(dateStr: string): string {
-  const now = Date.now();
-  const then = new Date(dateStr).getTime();
-  const diff = now - then;
-  const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return "just now";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 30) return `${days}d ago`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months}mo ago`;
-  return `${Math.floor(months / 12)}y ago`;
+  fullWidth?: boolean;
+  onTasksChange?: (tasks: CrmTask[]) => void;
 }
 
 function formatDate(dateStr: string): string {
   const d = new Date(dateStr);
   return d.toLocaleDateString("en-US", {
+    timeZone: "America/Chicago",
     month: "short",
     day: "numeric",
   });
@@ -49,33 +36,11 @@ const PRIORITY_COLORS: Record<string, string> = {
   low: "bg-white/10 text-white/40",
 };
 
-function isToday(dateStr: string): boolean {
-  const d = new Date(dateStr);
-  const now = new Date();
-  return (
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate()
-  );
+function isToday(dateStr: string) {
+ const {start,end} = dailyBounds(new Date()); const date = new Date(dateStr); return date >= start && date < end;
 }
-
-function isThisWeek(dateStr: string): boolean {
-  const d = new Date(dateStr);
-  const now = new Date();
-  const startOfWeek = new Date(now);
-  startOfWeek.setDate(now.getDate() - now.getDay());
-  startOfWeek.setHours(0, 0, 0, 0);
-  const endOfWeek = new Date(startOfWeek);
-  endOfWeek.setDate(startOfWeek.getDate() + 7);
-  return d >= startOfWeek && d < endOfWeek;
-}
-
-function isOverdue(dateStr: string): boolean {
-  const d = new Date(dateStr);
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  return d < now;
-}
+function isOverdue(dateStr: string) { return new Date(dateStr) < dailyBounds(new Date()).start; }
+function isThisWeek(dateStr: string) { const date = new Date(dateStr); const now = new Date(); const end = dailyBounds(new Date(now.getTime() + 6 * 86400000)).end; return date >= dailyBounds(now).start && date < end; }
 
 function getContactName(task: CrmTask): string {
   if (task.lead?.ownerName) return task.lead.ownerName;
@@ -85,8 +50,13 @@ function getContactName(task: CrmTask): string {
   return "";
 }
 
-export default function TaskPanel({ initialTasks }: TaskPanelProps) {
-  const [tasks, setTasks] = useState<CrmTask[]>(initialTasks);
+export default function TaskPanel({ initialTasks, onTasksChange, fullWidth = false }: TaskPanelProps) {
+  const [localTasks, setLocalTasks] = useState<CrmTask[]>(initialTasks);
+  const tasks = onTasksChange ? initialTasks : localTasks;
+  const setTasks = (update: CrmTask[] | ((previous: CrmTask[]) => CrmTask[])) => {
+    const next = typeof update === "function" ? update(tasks) : update;
+    if (onTasksChange) onTasksChange(next); else setLocalTasks(next);
+  };
   const [collapsed, setCollapsed] = useState(false);
   const [completing, setCompleting] = useState<string | null>(null);
 
@@ -94,6 +64,7 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
   const [newTitle, setNewTitle] = useState("");
   const [newDueDate, setNewDueDate] = useState("");
   const [adding, setAdding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const pendingTasks = useMemo(
     () => tasks.filter((t) => t.status === "pending"),
@@ -122,7 +93,8 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
     return { overdue: o, today: td, thisWeek: tw, later: lt };
   }, [pendingTasks]);
 
-  const completeTask = useCallback(async (taskId: string) => {
+  const completeTask = async (taskId: string) => {
+    setError(null);
     setCompleting(taskId);
     try {
       const res = await fetch("/api/leads/crm/tasks", {
@@ -134,6 +106,7 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
           completedAt: new Date().toISOString(),
         }),
       });
+      if (!res.ok) throw new Error("Could not save task. Please try again.");
       if (res.ok) {
         setTasks((prev) =>
           prev.map((t) =>
@@ -148,14 +121,15 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
         );
       }
     } catch (err) {
-      console.error("Complete task error:", err);
+      setError(err instanceof Error ? err.message : "Could not save task.");
     } finally {
       setCompleting(null);
     }
-  }, []);
+  };
 
-  const addTask = useCallback(async () => {
+  const addTask = async () => {
     if (!newTitle.trim()) return;
+    setError(null);
     setAdding(true);
     try {
       const res = await fetch("/api/leads/crm/tasks", {
@@ -165,9 +139,10 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
           title: newTitle.trim(),
           type: "task",
           priority: "medium",
-          dueDate: newDueDate || null,
+          dueDate: newDueDate ? dailyBounds(new Date(newDueDate + "T12:00:00Z")).start.toISOString() : null,
         }),
       });
+      if (!res.ok) throw new Error("Could not save task. Please try again.");
       if (res.ok) {
         const created: CrmTask = await res.json();
         setTasks((prev) => [created, ...prev]);
@@ -175,11 +150,11 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
         setNewDueDate("");
       }
     } catch (err) {
-      console.error("Add task error:", err);
+      setError(err instanceof Error ? err.message : "Could not save task.");
     } finally {
       setAdding(false);
     }
-  }, [newTitle, newDueDate]);
+  };
 
   if (collapsed) {
     return (
@@ -215,8 +190,9 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
       >
         {/* Checkbox */}
         <button
+          aria-label={`Complete ${task.title}`}
           onClick={() => completeTask(task.id)}
-          disabled={completing === task.id}
+          disabled={completing !== null || adding || task.status === "completed"}
           className={`mt-0.5 w-4 h-4 rounded border border-white/20 shrink-0 flex items-center justify-center hover:border-white/40 transition-colors ${
             completing === task.id ? "opacity-50" : ""
           }`}
@@ -281,7 +257,7 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
   }
 
   return (
-    <div className="w-72 shrink-0 border-l border-white/10 bg-[#0a0914] flex flex-col max-h-[calc(100vh-120px)]">
+    <div className={`${fullWidth ? "w-full" : "w-72"} shrink-0 border-l border-white/10 bg-[#0a0914] flex flex-col max-h-[calc(100vh-120px)]`}>
       {/* Header */}
       <div className="flex items-center justify-between p-3 border-b border-white/10">
         <div className="flex items-center gap-2">
@@ -317,7 +293,7 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
           />
           <button
             onClick={addTask}
-            disabled={!newTitle.trim() || adding}
+            disabled={!newTitle.trim() || adding || completing !== null}
             className="text-xs bg-blue-500/20 text-blue-300 px-3 py-1 rounded hover:bg-blue-500/30 disabled:opacity-30 transition-colors"
           >
             {adding ? "..." : "Add"}
@@ -325,12 +301,14 @@ export default function TaskPanel({ initialTasks }: TaskPanelProps) {
         </div>
       </div>
 
+      {error && <p role="alert" className="p-3 text-sm text-red-300">{error}</p>}
       {/* Task sections */}
       <div className="flex-1 overflow-y-auto p-3">
         {renderSection("Overdue", overdue, "text-red-300")}
         {renderSection("Today", today, "text-yellow-300")}
         {renderSection("This Week", thisWeek, "text-blue-300")}
         {renderSection("Later", later, "text-white/40")}
+        <details><summary>Completed tasks</summary>{renderSection("Completed", tasks.filter(t => t.status === "completed"), "text-white/40")}</details>
 
         {pendingTasks.length === 0 && (
           <p className="text-center text-white/20 text-xs py-8">

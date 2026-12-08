@@ -35,7 +35,7 @@ export function HpPricing() {
                 ))}
               </ul>
               <Link
-                href="/leads/pricing"
+                href={`/leads/pricing?tier=${tier.id}&interval=monthly`}
                 className="mt-6 block w-full rounded-full border border-violet-200/45 bg-violet-300/20 px-4 py-3 text-center text-xs font-semibold tracking-[0.1em] text-violet-50 uppercase transition-all hover:bg-violet-300/28 hover:shadow-[0_0_24px_rgba(139,92,246,0.25)]"
               >
                 Start {tier.name}
@@ -55,7 +55,7 @@ export function HpPricing() {
                 ))}
               </ul>
               <Link
-                href="/leads/pricing"
+                href={`/leads/pricing?tier=${tier.id}&interval=monthly`}
                 className="mt-6 block w-full rounded-full border border-white/22 bg-white/[0.07] px-4 py-3 text-center text-xs font-semibold tracking-[0.1em] text-white uppercase transition-all hover:bg-white/[0.12] hover:border-white/30"
               >
                 Start {tier.name}

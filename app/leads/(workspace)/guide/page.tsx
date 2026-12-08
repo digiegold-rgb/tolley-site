@@ -1,4 +1,5 @@
 import Link from "next/link";
+import WorkflowGuide from "@/components/leads/WorkflowGuide";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { isAdminEmail } from "@/lib/admin-auth";
@@ -26,6 +27,7 @@ export default async function FirstWeekPage() {
       <Link href="/leads#capture" className="mt-5 inline-flex rounded-xl bg-teal-300 px-5 py-3 font-semibold text-slate-950">Start with one real person</Link>
     </header>
 
+    <WorkflowGuide owner={owner} />
     <ol className="space-y-4">
       {steps.map((step, index) => <li key={step.title} className="rounded-2xl border border-white/15 p-5 sm:p-6">
         <p className="text-sm text-teal-200">Step {index + 1}</p>

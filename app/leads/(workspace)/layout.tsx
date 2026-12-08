@@ -111,7 +111,7 @@ export default async function LeadsLayout({
                   totalListings={totalListings}
                 />
                 <nav aria-label="Mobile workspace" className="flex flex-wrap gap-4 border-b border-white/10 px-4 py-3 text-sm text-white/75 md:hidden">
-                  <Link href="/leads">Today</Link><Link href="/leads/pipeline">Pipeline</Link><Link href="/leads/people">People</Link><Link href="/leads/marketing">Marketing</Link><Link href="/leads/admin">Admin</Link>
+                  <Link href="/leads">Today</Link><Link href="/leads/pipeline">Pipeline</Link><Link href="/leads/people">People</Link><Link href="/leads/marketing">Marketing</Link><Link href="/leads/admin">Admin</Link><Link href="/leads/guide">First-week guide</Link>
                   {owner && <Link href="/leads/tools" className="text-teal-200">Business tools</Link>}
                 </nav>
                 <main className="min-w-0 flex-1 px-4 py-6 md:px-6">

@@ -1,3 +1,4 @@
+import { loadCrmTasks } from "@/lib/leads/crm-task-query";
 import { customerLeads } from "@/lib/customer-leads";
 import { requireLeadSubscriber } from "@/lib/lead-subscriber";
 import { auth } from "@/auth";
@@ -15,12 +16,13 @@ export const revalidate = 0;
  * existing CrmBoard with the extended 8-stage funnel: new → contacted →
  * interested → showing → referred → closed → past_client (+ dead).
  */
-export default async function PipelinePage() {
+export default async function PipelinePage({searchParams}: {searchParams: Promise<{view?: string}>}) {
+  const {view} = await searchParams;
   const session = await auth();
   const userId = session?.user?.id;
 
   if (!userId) {
-    redirect("/login?callbackUrl=/leads/pipeline");
+    redirect("/login?callbackUrl=" + encodeURIComponent(view === "tasks" ? "/leads/pipeline?view=tasks" : "/leads/pipeline"));
   }
 
   const sub = await prisma.leadSubscriber.findUnique({
@@ -77,10 +79,12 @@ export default async function PipelinePage() {
     }
   }
 
+  const subscriber = await requireLeadSubscriber();
+  const tasks = await loadCrmTasks(subscriber.id);
   return (
     <CrmBoard
       initialLeads={grouped}
-      initialTasks={[]}
+      initialTasks={tasks}
       initialTags={[]}
       initialDeals={[]}
       initialSmartLists={[]}

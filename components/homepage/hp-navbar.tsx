@@ -60,22 +60,22 @@ export function HpNavbar({ isAuthenticated }: HpNavbarProps) {
                 Agents
               </Link>
               <Link
-                href="/leads/dashboard"
+                href="/leads"
                 className="rounded-full border border-violet-200/45 bg-violet-300/20 px-5 py-2 text-xs font-semibold tracking-[0.1em] text-violet-50 uppercase transition hover:bg-violet-300/28"
               >
-                Dashboard
+                Today
               </Link>
             </>
           ) : (
             <>
               <Link
-                href="/login?callbackUrl=%2Fleads%2Fdashboard"
+                href="/login?callbackUrl=%2Fleads"
                 className="text-xs tracking-[0.1em] text-white/72 uppercase transition hover:text-white"
               >
                 Sign In
               </Link>
               <Link
-                href="/signup?callbackUrl=%2Fleads%2Fdashboard"
+                href="/signup?callbackUrl=%2Fleads"
                 className="rounded-full border border-violet-200/45 bg-violet-300/20 px-5 py-2 text-xs font-semibold tracking-[0.1em] text-violet-50 uppercase transition hover:bg-violet-300/28"
               >
                 Get Started
@@ -160,23 +160,23 @@ export function HpNavbar({ isAuthenticated }: HpNavbarProps) {
                   Agents
                 </Link>
                 <Link
-                  href="/leads/dashboard"
+                  href="/leads"
                   onClick={() => setMenuOpen(false)}
                   className="rounded-full border border-violet-200/45 bg-violet-300/20 px-5 py-2.5 text-center text-xs font-semibold tracking-[0.1em] text-violet-50 uppercase transition hover:bg-violet-300/28"
                 >
-                  Dashboard
+                  Today
                 </Link>
               </>
             ) : (
               <>
                 <Link
-                  href="/login?callbackUrl=%2Fleads%2Fdashboard"
+                  href="/login?callbackUrl=%2Fleads"
                   className="text-sm tracking-[0.08em] text-white/72 uppercase transition hover:text-white"
                 >
                   Sign In
                 </Link>
                 <Link
-                  href="/signup?callbackUrl=%2Fleads%2Fdashboard"
+                  href="/signup?callbackUrl=%2Fleads"
                   className="rounded-full border border-violet-200/45 bg-violet-300/20 px-5 py-2.5 text-center text-xs font-semibold tracking-[0.1em] text-violet-50 uppercase transition hover:bg-violet-300/28"
                 >
                   Get Started

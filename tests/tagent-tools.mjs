@@ -2,7 +2,7 @@
 // scans, messages, or production data. PostgreSQL/browser acceptance is separate.
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
@@ -11,6 +11,7 @@ import { createElement } from "react";
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
 const { Prisma } = require("@prisma/client");
+let destination = null;
 let session = null, cookie = null, calls = 0, failActivity = false, retryTransaction = false;
 let state = { listing: [], probateSignal: [], distressSignal: [], lead: [], leadSubscriber: [{ id: "owner-sub", userId: "owner", status: "active" }, { id: "other-sub", userId: "other", status: "active" }], customerLeadState: [], crmTask: [], crmActivity: [] };
 const matches = (row, where) => Object.entries(where ?? {}).every(([key, value]) => {
@@ -50,10 +51,11 @@ db.$transaction = (fn, options) => {
   return task;
 };
 const stubs = {
+  "@/lib/leads/research-audit": { researchAudit: async () => ({sample: 0, groups: [], sources: {}}) },
   "@/auth": { auth: async () => session },
   "@/lib/admin-auth": { isAdminEmail: email => email === "owner@example.invalid" },
   "@/lib/prisma": { prisma: db },
-  "next/headers": { cookies: async () => ({ get: () => cookie }) },
+  "next/headers": { headers: async () => new Headers(destination ? {"x-tolley-destination": destination} : {}), cookies: async () => ({ get: () => cookie }) },
   "next/navigation": {
     redirect: path => { throw new Error(`REDIRECT:${path}`); },
     permanentRedirect: path => { throw new Error(`PERMANENT:${path}`); },
@@ -71,6 +73,9 @@ function load(relative) {
     if (name in stubs) return stubs[name];
     if (name.endsWith(".css")) return {};
     if (name.startsWith("@/components/leads/tools/") && !name.endsWith("ToolNavigation")) return { __esModule: true, default: () => null };
+    if (name.startsWith(".")) {
+      for (const ext of [".ts", ".tsx"]) { const target = resolve(dirname(file), name + ext); if (existsSync(target)) return load(target); }
+    }
     if (name.startsWith("@/")) {
       for (const ext of [".ts", ".tsx"]) if (existsSync(resolve(root, name.slice(2) + ext))) return load(name.slice(2) + ext);
     }
@@ -87,15 +92,20 @@ const owner = { user: { id: "owner", email: "owner@example.invalid" }, mfaRequir
 const customer = { user: { id: "customer", email: "customer@example.invalid" } };
 const query = Promise.resolve({ tag: ["one", "two"], product: "a & b" });
 for (const tool of OWNER_TOOLS) {
+  if (tool.legacy !== null) {
   const Old = load(`app/shop/dashboard/${tool.legacy ? `${tool.legacy}/` : ""}page.tsx`).default;
   await assert.rejects(() => Old({ searchParams: query }), new RegExp(`PERMANENT:/leads/tools/${tool.slug}\\?tag=one&tag=two&product=a\\+%26\\+b`));
+  }
   const Page = load(`app/leads/(workspace)/tools/${tool.slug}/page.tsx`).default;
   for (const [who, denial] of [[null, /REDIRECT:\/login\?/], [customer, /NOT_FOUND/], [{ ...owner, mfaRequired: true }, /REDIRECT:\/login\/mfa-challenge/], [{ ...owner, impersonatedBy: "support" }, /NOT_FOUND/]]) {
-    session = who; await assert.rejects(Page, denial);
+    session = who; const before = calls; await assert.rejects(Page, denial); assert.equal(calls, before);
   }
   session = owner; assert.ok(await Page());
 }
-session = null; await assert.rejects(() => Layout({ children: null }), /REDIRECT/);
+destination = "/leads/tools/mls?county=Clay";
+session = null; await assert.rejects(() => Layout({ children: null }), /REDIRECT:\/login\?callbackUrl=%2Fleads%2Ftools%2Fmls%3Fcounty%3DClay/);
+session = {...owner, mfaRequired: true}; await assert.rejects(() => Layout({children: null}), /REDIRECT:\/login\/mfa-challenge\?callbackUrl=%2Fleads%2Ftools%2Fmls%3Fcounty%3DClay/);
+destination = null;
 session = customer; await assert.rejects(Hub, /NOT_FOUND/);
 session = owner;
 const html = renderToStaticMarkup(await Hub());
@@ -103,11 +113,11 @@ for (const tool of OWNER_TOOLS) assert.ok(html.includes(`href="/leads/tools/${to
 const { buildCommands } = load("lib/command-registry.ts");
 assert.equal(buildCommands({ navigate() {} }).filter(command => command.id.startsWith("owner.")).length, 0);
 const commands = buildCommands({ owner: true, navigate() {} }).filter(command => command.id.startsWith("owner."));
-assert.equal(commands.length, OWNER_TOOLS.length);
+assert.deepEqual(commands.map(c => c.id).sort(), [...OWNER_TOOLS.map(t => `owner.${t.slug}`), "owner.tools"].sort());
 const Sidebar = load("components/leads/LeadsSidebar.tsx").default;
 assert.ok(!renderToStaticMarkup(createElement(Sidebar, { owner: false })).includes('/leads/tools'));
 assert.ok(renderToStaticMarkup(createElement(Sidebar, { owner: true })).includes('/leads/tools'));
-assert.equal(calls, 0, "Page/auth checks cannot load business data for denied sessions");
+// Each denied page was checked above for zero database calls.
 
 const { validateShopAdmin, getExpectedToken } = load("lib/shop-auth.ts");
 process.env.AUTH_SECRET = "fixture-only"; process.env.SHOP_ADMIN_PIN = "fixture-only";
@@ -201,5 +211,5 @@ assert.equal((await listed.json()).signals.find(row => row.id === "p1").taskId, 
 const pages = [];
 function walk(dir) { for (const entry of readdirSync(dir, { withFileTypes: true })) { const path = resolve(dir, entry.name); if (entry.isDirectory()) walk(path); else if (entry.name === "page.tsx") pages.push(path); } }
 walk(resolve(root, "app/shop/dashboard"));
-assert.equal(pages.length, OWNER_TOOLS.length);
+assert.equal(pages.length, OWNER_TOOLS.filter(t => t.legacy !== null).length);
 console.log("T-Agent tools passed: all dashboard redirects, owner/MFA/impersonation guards, navigation, shared sign-in, source adoption, private tasks, rollback, transaction retries, completed-task preservation, and request ownership.");

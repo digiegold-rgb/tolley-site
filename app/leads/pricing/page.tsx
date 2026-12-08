@@ -1,3 +1,4 @@
+import { pricingSelection, pricingDestination } from "@/lib/leads/navigation";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -19,9 +20,12 @@ import {
   tAgentSoftwareSchema,
 } from "@/components/seo/structured-data";
 
-export default async function LeadsPricingPage() {
+export default async function LeadsPricingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const query = await searchParams;
+  const selection = pricingSelection(query.tier, query.interval);
+  const destination = pricingDestination(selection.tier ?? "", selection.interval);
   const session = await auth();
-  if (session?.mfaRequired) redirect("/login/mfa-challenge?callbackUrl=%2Fleads");
+  if (session?.mfaRequired) redirect(`/login/mfa-challenge?callbackUrl=${encodeURIComponent(destination)}`);
   const userId = session?.user?.id;
   if (userId && !session?.impersonatedBy && isAdminEmail(session.user?.email)) {
     redirect("/leads");
@@ -57,7 +61,7 @@ export default async function LeadsPricingPage() {
         </div>
 
         {/* Billing toggle + pricing cards (client component for interactivity) */}
-        <LeadsPricingClient isLoggedIn={!!userId} currentTier={currentTier} annualPrices={annualPrices} />
+        <LeadsPricingClient isLoggedIn={!!userId} currentTier={currentTier} annualPrices={annualPrices} selectedTier={selection.tier} initialInterval={selection.interval} />
 
         {/* What's included */}
         <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8 mb-12">

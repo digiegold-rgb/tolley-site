@@ -12,7 +12,7 @@ function Brief({metadata}:{metadata:unknown}){const b=(metadata as {brief?:{iden
 export default async function SellerEngine(){
  const session=await requireOwnerTool('/leads/seller-engine');
  const sub=await prisma.leadSubscriber.findUnique({where:{userId:session.user!.id!}});
- if(!sub||sub.status!=='active')return <p>Activate your owner workspace in Today.</p>;
+ if(!sub||sub.status!=='active')return <p><Link href="/leads">Activate your owner workspace in Today.</Link></p>;
  const [activity,jobs,campaigns,audience,keys,stuck,delivery,control,outcomes,gridRow]=await Promise.all([
  prisma.crmActivity.findMany({where:{subscriberId:sub.id,type:{in:['intelligence_inquiry','intelligence_brief','skip_sherpa_verification','daily_conversation','daily_appointment','seller_reply','seller_bounce','seller_unsubscribe']}},orderBy:{createdAt:'desc'},take:50}),
  prisma.$queryRaw<{status:string;count:number}[]>`SELECT status,count(*)::int AS count FROM "LeadIntelligenceJob" WHERE "subscriberId"=${sub.id} GROUP BY status`,

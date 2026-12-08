@@ -192,6 +192,7 @@ export async function proxy(request: NextRequest) {
   // Server auth uses the actual route to keep Studio tabs out of T-Agent.
   // Always overwrite client input; this header is not a caller-selected scope.
   headers.set("x-tolley-pathname", pathname);
+  headers.set("x-tolley-destination", pathname + request.nextUrl.search);
   if (
     (pathname === "/api/ask" || isApiProtected) &&
     !headers.has("x-request-id")
