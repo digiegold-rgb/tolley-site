@@ -1,4 +1,11 @@
 [
+  {"file":"app/api/hq/lead-intelligence/route.ts","path":"/api/hq/lead-intelligence","audience":"private"},
+  {"file":"app/api/hq/lead-service-keys/route.ts","path":"/api/hq/lead-service-keys","audience":"private"},
+  {"file":"app/api/hq/seller-campaigns/route.ts","path":"/api/hq/seller-campaigns","audience":"private"},
+  {"file":"app/api/svc/lead-jobs/route.ts","path":"/api/svc/lead-jobs","audience":"private"},
+  {"file":"app/api/svc/leads/route.ts","path":"/api/svc/leads","audience":"private"},
+  {"file":"app/api/svc/leads/[id]/[action]/route.ts","path":"/api/svc/leads/[id]/[action]","audience":"private"},
+  {"file":"app/leads/(workspace)/seller-engine/page.tsx","path":"/leads/seller-engine","audience":"private"},
   {"file":"app/hq/client-dossiers/page.tsx","path":"/hq/client-dossiers","audience":"private"},
   {"file":"app/api/hq/client-dossiers/route.ts","path":"/api/hq/client-dossiers","audience":"endpoint"},
   {"file":"app/api/cron/housing-coordinator/route.ts","path":"/api/cron/housing-coordinator","audience":"endpoint"},

@@ -1,0 +1,7 @@
+[Unit]
+Description=Import broker referrals hourly
+[Timer]
+OnCalendar=*-*-* *:07:00
+Persistent=false
+[Install]
+WantedBy=timers.target

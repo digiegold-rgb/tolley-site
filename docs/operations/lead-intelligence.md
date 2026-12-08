@@ -1,46 +1,52 @@
-# Seller acquisition implementation status
+# Seller inquiry research and campaign delivery
 
-Branch: `codex/seller-acquisition`, based on current main `50852156`.
+Owner workspace: `/leads/seller-engine`. Seller offer: `/housing/sell`. This release prepares seller email campaigns and automates inbound research. It does not claim that research records are conversations or clients.
 
-This is an initial, undeployed implementation slice of the approved seller acquisition plan. It is not an operational campaign sender. Do not enable `LEAD_INTELLIGENCE_ENABLED`, issue production service keys, install the worker or apply the migration until release validation is complete.
+## Data and controls
 
-## Implemented
+Website housing inquiries enter a durable research queue in their save transaction when `LEAD_INTELLIGENCE_ENABLED=1`. The existing `LEADS_DESK_SUBSCRIBER_ID` must name an active owner workspace. The queue uses the coordinator's `inquiry:<subscriber>:<inquiry>` task key and preserves a previously adopted client link. Owner intake and broker forwards use the same normalized, tenant-scoped service intake. Invalid phone numbers do not block a valid email anchor. Inbound evidence is required; existing cold FSBO/contact-vault rows are not automatically enriched.
 
-- Additive `20261208030000_lead_intelligence` migration and matching Prisma models: hashed, revocable, expiring scoped service keys; durable inbound research queue; versioned seller campaign configurations.
-- Owner/MFA/same-origin key creation and revocation. The key is returned once and must be saved out-of-band. Agents get lead/brief/enrichment scopes only.
-- `GET/POST /api/svc/leads`: tenant-scoped lookup and idempotent intake, inbound evidence, exact supplied-anchor lookup, source and inquiry timestamps, internal immediate follow-up task.
-- `POST /api/svc/lead-jobs`: single-job claim, five-minute lease, maximum three attempts. Jobs exhausted after interruption require operator recovery; automatic recovery UI is still pending.
-- `POST /api/svc/leads/{id}/enrichment`: use the claimed job ID as `Idempotency-Key`. Evidence cannot assert human confirmation; source/timestamp allowlist and explicit unknowns. Briefs are append-only CRM activities. `GET .../{id}/brief` returns the latest scoped brief.
-- Website housing enrollment queues research in the same transaction when explicitly enabled. Other entrypoints, the broker mailbox parser, and the existing manual T-Agent intake still require wiring.
-- Inbound-only Spark worker uses the shared Skip Sherpa budget and produces a no-match/conflict brief on provider failure. It currently retains candidate names only, not comprehensive enriched profiles. It has not been installed or live-tested.
-- Seller campaign create/approve/pause API. Content changes invalidate approval; optimistic versions prevent stale approvals. No dispatch path consumes these approvals yet.
-- `/leads/seller-engine` links existing seller offer, client dossiers and acquisition outcomes, and displays research counts, briefs and campaign previews. Today links to it. Seller page emphasizes the personalized selling plan.
+Service keys are hashed, scoped, revocable and expire after at most 90 days. Owner/MFA and same-origin checks protect key, review and campaign operations. Authenticated service requests log key, method, path, scope and authorization decision without request bodies or tokens. Agent keys cannot approve campaigns, confirm identity or send messages. The connection UI displays a new key once.
 
-## Validation completed
+The Spark researcher claims one five-minute job lease per run, at most three attempts before owner recovery. It uses the shared Skip Sherpa ledger at `~/.local/share/skip-sherpa/ledger.sqlite3`: 200 attempted paid requests per conservative rolling 31 days, at most 150 automatic and five automatic per 24 hours. Fifty are reserved for manual work. Provider failures reserve a hit; cached successes and no-matches avoid repeated billing. Provider remaining-credit headers lower the allowance and never automatically replenish it. Four external research attempts from the handoff are reserved. The local allowance is not proof of the vendor account balance. No additional vendor subscription is introduced.
 
-- Seven policy tests pass: inbound anchors, phone normalization, identity conflicts, strict evidence fields, explicit unknowns, campaign caps/cadence.
-- Isolated integration on PostgreSQL `127.0.0.1:55476/tolley_seller_acquisition` passes concurrent intake/replay, content conflict, strict anchor lookup, exclusive queue claims, brief replay, forbidden confirmation, website enqueue, scopes and revocation.
-- TypeScript build typecheck and targeted ESLint pass.
-- The isolated database was created from the schema; testing the additive SQL migration against the previous schema remains required.
-- Full production build, browser checks, source freshness integration, sender transport tests and production rollout have not been completed.
+Vendor identity is always unconfirmed. Conflicting names and multiple matching candidates remain explicit unknowns. Only allowlisted evidence enters the brief, with source and observed time; owner review records its reason and selected facts. Research removal deletes briefs, redacts queued input and prevents enrichment of the same normalized anchors while retaining original business records. Interrupted jobs can be retried from the owner workspace without bypassing the shared vendor cache/budget.
 
-## Remaining before the accepted plan is complete
+## Email campaigns
 
-1. Scoped request audit, key-management UI, human identity decisions, deletion/suppression and queue recovery; prevent incomplete phone anchors from breaking valid email-only inbound research.
-2. All intake adapters including real estate HQ and broker-forwarded email. Preserve the existing coordinator's client linkage instead of creating duplicate contact views. Tie the same inquiry, CRM lead/client and brief into one timeline.
-3. MLS research opportunity bridge and current representation checks. Never substitute a missing replica record for proof that a listing expired or that a home is available.
-4. Shared Skip Sherpa provider-header usage reconciliation and replacement of the older private-draft worker. The older installation is still active; this branch has not changed it.
-5. Campaign enrollment, eligibility snapshots, idempotent dispatch ledger, 0/3/8 cadence, daily caps, delivery uncertainty handling, source rechecks and stop events. Email and SMS permissions remain separate. No live send is authorized merely by campaign creation.
-6. Direct mailbox/SMS reply ingestion with message content, verified event linkage, reply notifications, appointment requests and source-attributed outcomes. Reuse existing acquisition/mailbox/outbox components; do not depend on the Instantly poller for direct SMTP replies.
-7. Full seller-plan generation from supported comparables and owner-reviewed proceeds assumptions, and readable integrated briefs with confirmed evidence and source links.
-8. Controlled inbox end-to-end tests, browser checks, production backup, migration verification, release and worker setup. Present the finished campaign audience and messages for owner approval as the final activation step.
+Campaign content is versioned and hashed. Editing invalidates approval. The owner reviews the actual saved version, audience and eligibility before enrollment. Enrollment requires a linked seller inquiry, confirmed email permission, an allowed city, current approval and no stop event. Existing generic follow-ups are suppressed on enrollment. SMS steps cannot enroll: a separate verified SMS permission/integration is not part of this release.
 
-## Commands
+`SELLER_CAMPAIGNS_ENABLED=1` is an additional release activation gate. Keep it **off** until the owner reviews the first real audience and messages. `/api/cron/housing-acquisition` checks every 15 minutes. Its `seller` result is separate from the existing `acquisition` result. Delivery is weekdays 9 am–5 pm America/Chicago; maximum five first contacts and fifteen total attempts per rolling 24 hours. Follow-ups wait at least three and then five days after the previous successful send (day 0/3/8). A stale mailbox scan (>10 minutes), owner pause, consent withdrawal, changed campaign or handled inquiry prevents sending.
 
-```sh
-node --import /home/jelly/.npm-global/lib/node_modules/tsx/dist/loader.mjs --test tests/lead-intelligence.test.ts
-DATABASE_URL=postgresql://postgres@127.0.0.1:55476/tolley_seller_acquisition node --import /home/jelly/.npm-global/lib/node_modules/tsx/dist/loader.mjs tests/lead-intelligence-integration.ts
-node node_modules/typescript/bin/tsc --noEmit -p tsconfig.build.json
-```
+An attempt is committed before the SMTP call. Timeout, provider uncertainty or interrupted sending becomes `review`, never an automatic resend. Daily caps count uncertain attempts. Reconcile the monitored mailbox before any manual recovery. No delivery-retry button is provided in this release.
 
-The test database contains synthetic contacts only. Do not point mutation tests at production. The worktree uses the existing property runtime dependencies through a symlink; do not regenerate that shared Prisma client or run install/build commands that mutate shared dependencies. Provision isolated dependencies before the production build.
+The read-only mailbox adapter fetches bounded plain-text content from known senders and deduplicates by Message-ID. Replies, bounces and opt-outs stop pending follow-ups. Reply content and an immediate response task appear in T-Agent. Existing HQ outcomes and linked Today conversations/appointments stop automation. Counts show actual sent messages, reply events, owner-recorded conversations and appointments; no speculative revenue is reported.
+
+## Workers
+
+- `lead-intelligence.timer`: every two minutes; research credential only, no messaging credential.
+- `broker-intake.timer`: hourly at :07; read-only IMAP on the existing mailbox, exact Marta sender and recognized referral markers, tolerates `Eamil`, preserves Central inquiry times, never opens tracking links. Seven-day bounded lookback; API idempotency prevents duplicate imports.
+- `kc-acquisition-mailbox.timer`: existing five-minute reply/bounce scanner; deploy the revised adapter only after its compatible endpoint is live.
+- Replace the older `skip-sherpa-verify.timer` automatic cold-draft verifier with the inbound researcher. Manual Skip Sherpa tools retain the same shared ledger.
+
+Runtime files live under `~/tolley-lead-intelligence`; protected keys under `~/.config/tolley-lead-intelligence`, mode 0700/0600. Logs contain statuses and counts, not lead bodies or keys. Review worker/key expiry and stopped-job counts regularly.
+
+## Release validation
+
+Completed locally on the disposable PostgreSQL instance `127.0.0.1:55476/tolley_seller_acquisition`:
+
+- 24 policy/discovery/proceeds tests; 16 synthetic Skip Sherpa tests; two worker, three broker parser and two mailbox tests.
+- Service integration: concurrent idempotent intake, strict anchors, exclusive queue claims, scoped access/revocation, website enqueue, evidence replay and forbidden vendor confirmation.
+- Owner controls: tenant isolation, phone fallback, human review, interrupted-job recovery and removal/suppression.
+- Delivery integration: confirmed permission, tenant isolation, version invalidation, parallel claims, cadence, daily caps without follow-up starvation, stale mailbox, reply deduplication and uncertain-transport hold. All sends use a fake transport.
+- Full optimized production build (627 generated pages), TypeScript, targeted ESLint and diff checks.
+- Browser: real credentials/MFA, anonymous/origin denial, campaign edit invalidation, mobile layout, manual intake and public-form retry preserving the request ID. Screenshots inspected.
+- All three exact additive migrations applied to the prior main schema; Prisma schema diff reports no differences.
+
+Release order: encrypted production backup; apply only the three named migrations using `ops/housing/apply-intelligence-migrations.ts`; configure inquiry flag and retain campaign delivery off; deploy the reviewed branch; issue scoped runtime keys; install workers; verify API scope denial, queue claim, public offer and two timer cycles. Never run unrelated historical migrations. Rollback: disable the new timers/feature flags and restore the prior application; retain additive tables and the shared budget ledger.
+
+## Deliberate limits and remaining work
+
+The broader acquisition plan is not fully complete. MLS Grid's private candidate report still needs a durable bridge into this campaign workspace and current representation review. Remine's existing private research/weekday tasks remain separate and are not permission to contact an owner. Existing client dossiers support owner-reviewed values, comparables references and proceeds assumptions; automatic closed-comparable selection is not implemented here. Social/employer search providers and automatic SMS are not connected. Reply alerts currently create immediate CRM tasks; a dedicated push notification remains to be added. Service request auditing records access decisions, not full response outcomes. Research suppression does not delete original inquiries, contracts, receipts or backups.
+
+No claim of live delivery or client acquisition should be made without production receipts and recorded outcomes. A release receipt should record the deployed commit, migration checksums, worker health, feature flags and actual funnel baseline.

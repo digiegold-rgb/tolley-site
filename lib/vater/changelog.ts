@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.92';
+export const APP_VERSION = '1.93';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.93',date:'2026-12-07',title:'Seller inquiries, research and reviewed follow-up',items:['T-Agent brings inquiry briefs, identity review, campaign messages and eligible audiences together.','Seller email follow-ups have approval versions, daily limits, reply stops and delivery review. Live delivery remains gated by owner activation.']},
   { version: '1.92', date: '2026-12-08', title: 'Furnace supply and return on Heat', items: ['The private Heat page shows upstairs supply and return temperatures, the rise between them, and the shaded deck probe as the outdoor temperature.', 'A 24-hour chart marks heating cycles. Snapshots from before these probes still load.'] },
   { version: '1.91.1', date: '2026-12-07', title: 'Invoice draft recipients and flat-rate notes', items: ['Saved email drafts include the billing contact’s CC recipients.', 'Flat-rate delivery drafts describe the per-stop charges shown on the invoice.'] },
   { version: '1.91', date: '2026-12-04', title: 'Requested client property analyses', items: ['Prepare private property dossiers with sourced inputs, value and loan scenarios, uncertainty and next verification steps.', 'Save analysis versions, review appointment invitations and record outcomes; edits clear prior draft approval.'] },

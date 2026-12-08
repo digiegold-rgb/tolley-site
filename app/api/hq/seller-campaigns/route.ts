@@ -6,7 +6,9 @@ import {body,response,failure} from '@/lib/foreclosure/http';
 import {PipelineError} from '@/lib/foreclosure/policy';
 import {digest} from '@/lib/leads/service-auth';
 import {campaignSchema} from '@/lib/leads/intelligence-policy';
+import {enrollSeller} from '@/lib/leads/seller-delivery';
 const schema=z.discriminatedUnion('action',[
+ z.object({action:z.literal('enroll'),id:z.uuid(),inquiryId:z.string().min(1).max(150),expectedVersion:z.number().int().positive()}).strict(),
  z.object({action:z.literal('save'),id:z.uuid().optional(),expectedVersion:z.number().int().nonnegative(),config:campaignSchema}).strict(),
  z.object({action:z.enum(['approve','pause']),id:z.uuid(),expectedVersion:z.number().int().positive()}).strict(),
 ]);
@@ -15,6 +17,7 @@ export async function POST(req:Request){try{
  if(req.headers.get('origin')!==new URL(req.url).origin)throw new PipelineError('Invalid origin',403);
  const sub=await prisma.leadSubscriber.findUnique({where:{userId:session.user.id}});if(!sub||sub.status!=='active')throw new PipelineError('Active owner workspace required',403);
  const v=schema.parse(await body(req,15000));
+ if(v.action==='enroll')return response(await enrollSeller(sub.id,v.id,v.inquiryId,v.expectedVersion));
  return response(await prisma.$transaction(async tx=>{
  if(v.action==='save'&&!v.id){
  if(v.expectedVersion!==0)throw new PipelineError('Invalid new version',409);

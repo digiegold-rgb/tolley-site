@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """One inbound job per run; private shared vendor budget, no outbound capabilities."""
 import json,os,sys
-from pathlib import Path
 import requests
 sys.path.insert(0,'/home/jelly/skip-sherpa')
 from sherpa import Client, SherpaError
@@ -21,17 +20,28 @@ def run():
     if parts:lookup.update(first_name=parts[0],last_name=parts[-1])
     try:
         evidence=Client().lookup('person',lookup,'Verify an inbound real estate inquiry before owner callback',automatic=True)
+        matches=0
         for result in evidence.get('results',[]):
-            for person in result.get('persons',[]):
+            for person in result.get('persons',[])[:3]:
                 name=person.get('name','')
-                # Never let phone-dominant results silently replace the inquirer.
                 if not name or name.casefold().split()[-1:]!=source['name'].casefold().split()[-1:]:
                     identity='conflict';unknowns.append('Provider returned a conflicting name; owner review required.');continue
+                phones=[p.get('e164_format') for p in person.get('phone_numbers',[])]
+                emails=[p.get('email_address','').lower() for p in person.get('emails',[])]
+                anchored=(source.get('phone') in phones if source.get('phone') else False) or (source.get('email','').lower() in emails if source.get('email') else False)
                 if identity!='conflict':identity='unconfirmed'
-                facts.append({'type':'name','value':name,'sourceUrl':evidence['source'],'observedAt':evidence['checked_at'],'confidence':'unconfirmed'})
+                def add(kind,value):
+                    if value:facts.append({'type':kind,'value':value[:500],'sourceUrl':evidence['source'],'observedAt':evidence['checked_at'].replace('+00:00','Z'),'confidence':'unconfirmed'})
+                add('name',name)
+                if anchored:
+                    matches+=1
+                    if source.get('phone') in phones:add('phone',source['phone'])
+                    if source.get('email','').lower() in emails:add('email',source['email'])
+                else:unknowns.append('Same-name candidate lacks an exact phone or email match.')
+        if matches>1:unknowns.append('Multiple candidates share an anchor. Do not assume a unique identity.')
         if not facts:unknowns.append('No confirmed person found. Ask the inquirer directly.')
     except (SherpaError,ValueError):unknowns.append('Verification unavailable or budget reached; inquiry still needs a response.')
-    unknowns.extend(['Selling or moving timeline must be confirmed.','No financial or ownership assumptions established.'])
+    unknowns.extend(['Social and employment search are not connected; no employer or social profile claimed.','Selling or moving timeline must be confirmed.','No financial or ownership assumptions established.'])
     result=session.post(base+'/api/svc/leads/'+job['leadId']+'/enrichment',
         headers={'Idempotency-Key':job['id']},json={'facts':facts[:40],'unknowns':unknowns[:20],'identity':identity},timeout=30)
     result.raise_for_status()

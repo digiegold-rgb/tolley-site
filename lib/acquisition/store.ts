@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { CONSENT_TEXT, preferencesSchema } from "./policy";
+import {recordSellerReply} from '@/lib/leads/seller-replies';
 import {enqueueHousingInquiry} from '@/lib/leads/intelligence-queue';
 export async function enroll(tx: Prisma.TransactionClient, lead: {id:string; email:string|null}, input: unknown) {
   const preferences = preferencesSchema.parse(input ?? {});
@@ -18,6 +19,10 @@ export async function manage(token: string, action: "stop" | "confirm") {
     if (!rows[0]) return false;
     const id = rows[0].id;
     if (action === "stop") {
+      if(process.env.SELLER_CAMPAIGNS_ENABLED==='1'){
+        const lead=await tx.leadAction.findUnique({where:{id},select:{email:true}});
+        if(lead?.email)await recordSellerReply(tx,{email:lead.email,event:'unsubscribe'});
+      }
       await tx.$executeRaw`UPDATE "HousingAcquisition" SET "stoppedAt"=now() WHERE id=${id}`;
       await tx.$executeRaw`UPDATE "HousingDelivery" SET status='suppressed' WHERE "acquisitionId"=${id} AND status='pending'`;
     } else {

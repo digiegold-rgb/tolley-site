@@ -38,6 +38,8 @@ export function SellerPricingReview({areaLabel}:{areaLabel:string}) {
     <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
       {areaLabel && <p className="housing-muted text-sm sm:col-span-2">Market area included with this request: {areaLabel}.</p>}
       <label className="sm:col-span-2">Property street address and city<input name="address" autoComplete="street-address" maxLength={200} className={input} required/></label>
+      <label>Property city<input name="sellerCity" autoComplete="address-level2" maxLength={100} className={input} required/></label>
+      <label>Preferred reply<select name="preferredContact" className={input}><option value="phone">Phone call</option><option value="email">Email</option></select></label>
       <label>When are you thinking of selling?<select name="timeline" className={input} defaultValue="exploring"><option value="exploring">Exploring my options</option><option value="asap">As soon as possible</option><option value="30_days">Within 30 days</option><option value="90_days">Within 90 days</option></select></label>
       <label>Where are you with preparation?<select name="situation" className={input}>{preparationChoices.map(choice=><option key={choice}>{choice}</option>)}</select></label>
       <label className="sm:col-span-2">What should Jared know about the home? (optional)<textarea name="notes" rows={3} maxLength={1600} className={input} placeholder="Size, recent improvements, condition, or a question about selling as-is…"/></label>

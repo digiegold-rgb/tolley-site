@@ -20,12 +20,13 @@ export async function POST(req:Request,ctx:Context){try{
  const idem=req.headers.get('idempotency-key');if(!idem||idem.length>150)throw new PipelineError('Idempotency-Key required',400);
  const result=await prisma.$transaction(async tx=>{
  const lead=await tx.lead.findFirst({where:{id,ownerSubscriberId:key.subscriberId},select:{id:true}});if(!lead)throw new PipelineError('Lead unavailable',404);
- const jobs=await tx.$queryRaw<{id:string;input:unknown}[]>`SELECT id,input FROM "LeadIntelligenceJob" WHERE id=${idem} AND "leadId"=${id} AND "subscriberId"=${key.subscriberId} LIMIT 1`;
+ const jobs=await tx.$queryRaw<{id:string;input:unknown;status:string}[]>`SELECT id,input,status FROM "LeadIntelligenceJob" WHERE id=${idem} AND "leadId"=${id} AND "subscriberId"=${key.subscriberId} LIMIT 1`;
  if(!jobs[0])throw new PipelineError('Inbound evidence required',409);
  const rid='brief:'+digest(key.subscriberId+':'+id+':'+idem),hash=digest(JSON.stringify(v));
  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${rid}))`;
  const previous=await tx.crmActivity.findUnique({where:{id:rid}});
  if(previous){if((previous.metadata as {hash?:string})?.hash!==hash)throw new PipelineError('Retry key content changed',409);return {id:rid,replayed:true};}
+ if(jobs[0].status!=='running')throw new PipelineError('Claim an active research job first',409);
  const brief=makeBrief(intakeSchema.parse(jobs[0].input),v);
  await tx.crmActivity.create({data:{id:rid,subscriberId:key.subscriberId,leadId:id,type:'intelligence_brief',title:'Pre-call brief ready',metadata:{hash,brief,candidates:v.facts,serviceKeyId:key.id}}});
  await tx.$executeRaw`UPDATE "LeadIntelligenceJob" SET status='complete',"leaseUntil"=NULL,"updatedAt"=now() WHERE id=${jobs[0].id}`;

@@ -564,6 +564,8 @@ model ListingEnrichment {
 }
 
 model LeadSubscriber {
+  researchSuppressions LeadResearchSuppression[]
+  sellerEnrollments SellerEnrollment[]
   intelligenceKeys LeadServiceKey[]
   intelligenceJobs LeadIntelligenceJob[]
   sellerCampaigns SellerCampaign[]
@@ -620,6 +622,7 @@ model EmailLead {
 /// gets back a `receiptToken`, then can GET /api/lead/<token> for status.
 /// Distinct from EmailLead (which is unique-per-email and used for "I want updates").
 model LeadAction {
+  sellerEnrollments SellerEnrollment[]
   acquisition HousingAcquisition?
   housingQualification HousingQualification?
   attribution Json?
@@ -7302,6 +7305,7 @@ model HousingDossierEvent {
 }
 
 model LeadServiceKey {
+  audit LeadServiceAudit[]
  id String @id
  subscriberId String
  subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
@@ -7329,6 +7333,7 @@ model LeadIntelligenceJob {
  @@index([subscriberId,status,createdAt],map:"LeadIntelligenceJob_queue")
 }
 model SellerCampaign {
+ enrollments SellerEnrollment[]
  id String @id
  subscriberId String
  subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
@@ -7341,4 +7346,68 @@ model SellerCampaign {
  approvedAt DateTime? @db.Timestamptz
  createdAt DateTime @default(now()) @db.Timestamptz
  updatedAt DateTime @default(now()) @db.Timestamptz
+}
+
+model SellerEnrollment {
+ id String @id
+ campaignId String
+ campaign SellerCampaign @relation(fields:[campaignId],references:[id])
+ subscriberId String
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ inquiryId String
+ inquiry LeadAction @relation(fields:[inquiryId],references:[id],onDelete:Cascade)
+ campaignVersion Int
+ approvedHash String
+ email String
+ status String @default("active")
+ createdAt DateTime @default(now()) @db.Timestamptz
+ stoppedAt DateTime? @db.Timestamptz
+ deliveries SellerDelivery[]
+ replies SellerReply[]
+ @@unique([subscriberId,inquiryId])
+ @@unique([subscriberId,email])
+}
+model SellerDelivery {
+ id String @id
+ enrollmentId String
+ enrollment SellerEnrollment @relation(fields:[enrollmentId],references:[id],onDelete:Cascade)
+ step Int
+ status String @default("pending")
+ availableAt DateTime @db.Timestamptz
+ attemptedAt DateTime? @db.Timestamptz
+ sentAt DateTime? @db.Timestamptz
+ lastError String?
+ @@unique([enrollmentId,step])
+ @@index([status,availableAt],map:"SellerDelivery_due")
+}
+model SellerReply {
+ id String @id
+ enrollmentId String
+ enrollment SellerEnrollment @relation(fields:[enrollmentId],references:[id],onDelete:Cascade)
+ kind String
+ messageId String
+ receivedAt DateTime @db.Timestamptz
+ body String?
+ createdAt DateTime @default(now()) @db.Timestamptz
+ @@unique([enrollmentId,messageId])
+}
+
+model LeadServiceAudit {
+ id String @id
+ keyId String
+ key LeadServiceKey @relation(fields: [keyId], references: [id], onDelete: Cascade)
+ method String
+ path String
+ scope String
+ allowed Boolean
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ @@index([keyId, createdAt], map: "LeadServiceAudit_recent")
+}
+model LeadResearchSuppression {
+ id String @id
+ subscriberId String
+ subscriber LeadSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+ anchorHash String
+ createdAt DateTime @default(now()) @db.Timestamptz(6)
+ @@unique([subscriberId, anchorHash])
 }
