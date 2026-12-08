@@ -155,7 +155,7 @@ export function remainingLongformSpend(queue: LongformQueue): {
 } {
   const drafts = remainingLongformDrafts(queue);
   const seconds = drafts.reduce((s, b) => s + b.seconds, 0);
-  const usd = wan30UsdForSeconds(seconds, "720p");
+  const usd = Math.round(drafts.reduce((n,b)=>n+wan30UsdForSeconds(b.seconds,b.resolution),0)*100)/100;
   return {
     beats: drafts.length,
     seconds,
@@ -163,7 +163,7 @@ export function remainingLongformSpend(queue: LongformQueue): {
     needs_confirm: needsSpendConfirm(usd, SPEND_CONFIRM_USD),
     message:
       `About $${usd.toFixed(2)} for ${drafts.length} remaining Wan 3.0 beat(s) ` +
-      `(${seconds}s × $0.10/s @720p). Continue?`,
+      `(${seconds}s at selected resolutions). Continue?`,
   };
 }
 
@@ -176,6 +176,11 @@ export function estimateLongformQueue(queue: LongformQueue): LongformEstimate {
   const remaining = remainingLongformSpend(queue);
   return {
     ...base,
+    beat_count: queue.beats.length,
+    fal_calls: queue.beats.length,
+    planned_seconds: queue.beats.reduce((n,b)=>n+b.seconds,0),
+    usd_720p: queue.beats.reduce((n,b)=>n+wan30UsdForSeconds(b.seconds,b.resolution),0),
+    usd_1080p: queue.beats.reduce((n,b)=>n+wan30UsdForSeconds(b.seconds,"1080p"),0),
     remaining_seconds: remaining.seconds,
     remaining_usd_720p: remaining.usd,
     needs_confirm: remaining.needs_confirm,
@@ -433,14 +438,13 @@ export function applyLocalLongformBeatPatch(
   return { ...queue, beats };
 }
 
-/** A new keep still or clip duration starts a fresh take of the existing script.
+/** A new keep still starts a fresh take of the existing script.
  * Give clips new identities so polling historical jobs cannot restore old errors.
  * Provider jobs remain in the library; this only detaches the editable plan.
  */
 export function applyLongformSettings(previous: LongformQueue, next: LongformQueue): LongformQueue {
   const sourceChanged = previous.source_image_url.trim() !== next.source_image_url.trim();
-  const durationChanged = previous.beat_seconds !== next.beat_seconds;
-  if (!sourceChanged && !durationChanged) return next;
+  if (!sourceChanged) return next;
   if (previous.beats.some(b => b.status === "generating")) {
     throw new Error("Wait for the active clip to finish before changing the source or clip duration.");
   }
@@ -451,12 +455,12 @@ export function applyLongformSettings(previous: LongformQueue, next: LongformQue
     continuity_error: "",
     beats: next.beats.map((beat, index) => emptyLongformBeat({
       ...beat,
-      id: undefined,
+      id: beat.status === "draft" && !beat.job_id && !beat.last_frame_url ? beat.id : undefined,
       status: "draft",
       job_id: "",
       error: "",
       last_frame_url: "",
-      seconds: next.beat_seconds,
+      seconds: beat.seconds,
       source_image_url: index === 0
         ? next.source_image_url
         : beat.from_prev_last ? ""
@@ -864,3 +868,13 @@ export function longformProgress(queue: LongformQueue): {
 
 export { BEAT_STATUSES };
 export type { BeatStatus };
+
+/** Detach changed clips and their downstream continuity, retaining historical jobs. */
+export function reconcileSceneEdits(previous: LongformQueue, next: LongformQueue): LongformQueue {
+  const signature = (b: LongformBeat) => JSON.stringify([b.id,b.prompt,b.seconds,b.audio,b.resolution,b.source_image_url,b.end_image_url,b.aspect,b.negative_prompt,b.seed,b.slow_mo,b.from_prev_last]);
+  const first = next.beats.findIndex((b,i) => !previous.beats[i] || signature(b) !== signature(previous.beats[i]));
+  if (first < 0 && next.beats.length === previous.beats.length) return next;
+  if (previous.beats.some(b=>b.status === 'generating')) throw new Error('Wait for the active clip before editing scenes.');
+  const start = first < 0 ? next.beats.length : first;
+  return {...next, stitch_job_id:'',stitch_error:'',continuity_error:'',beats:next.beats.map((b,i)=>i<start?b:({...b,id:b.status==='draft' && !b.job_id && !b.last_frame_url?b.id:newLongformBeatId(),status:'draft' as const,job_id:'',last_frame_url:'',error:'',source_image_url:i===0?next.source_image_url:b.from_prev_last?(i===start?next.beats[i-1]?.last_frame_url || '':''):b.source_image_url}))};
+}

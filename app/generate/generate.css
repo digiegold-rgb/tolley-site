@@ -1207,3 +1207,9 @@
   .gen-grid.gen-grid-longform { grid-template-columns: minmax(260px, .65fr) minmax(580px, 1.65fr); }
   .gen-grid-longform .gen-chat { align-self: start; position: sticky; top: 1rem; height: min(70vh, 720px); }
 }
+
+/* Keep portrait previews stable and smaller than the viewport. */
+.gen-gated-clip video, .gen-result video { width: 100%; height: min(65svh, 640px); object-fit: contain; background: #08070f; }
+.gen-main-player { margin: 1rem auto; width: min(100%, 720px); }
+.gen-clip-thumbnail { display: flex; align-items: center; gap: 1rem; border: 1px solid var(--gen-line); border-radius: .6rem; padding: .5rem; color: inherit; background: transparent; cursor: pointer; }
+.gen-clip-thumbnail img { width: 64px; height: 96px; object-fit: contain; }

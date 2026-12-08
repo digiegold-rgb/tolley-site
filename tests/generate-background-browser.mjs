@@ -27,7 +27,7 @@ try {
   await slider.focus(); await slider.press("Home");
   for (let i = 0; i < 6; i++) await slider.press("ArrowRight");
   await p.getByTestId("motion2-script").fill("A garden in sunlight.\nContinue the garden pan.\nSlow to a quiet ending.");
-  await p.getByRole("button", { name: "Plan 3 clips", exact: true }).click();
+  await p.getByRole("button", { name: "Build manual scene plan", exact: true }).click();
   await p.locator(".gen-longform-beat").nth(2).waitFor();
   const queueId = new URL(p.url()).searchParams.get("queue");
   assert.ok(queueId);

@@ -8,6 +8,7 @@ import {
   applyLastFrameToNext,
   applyLocalLongformBeatPatch,
   applyLongformSettings,
+  reconcileSceneEdits,
   beatCountForDuration,
   canGenerateLongformBeat,
   canStitchLongform,
@@ -50,7 +51,7 @@ describe("changing a planned video's source or duration", () => {
     assert.equal(next.beats[0].source_image_url, url);
     assert.equal(next.beats[1].source_image_url, "");
     assert.ok(next.beats.every(b => b.status === "draft" && !b.error && !b.job_id && !b.last_frame_url));
-    assert.ok(next.beats.every((b, i) => b.id !== old.beats[i].id));
+    assert.notEqual(next.beats[0].id, old.beats[0].id);
     const bound = bindLongformQueueToJobs(next, [{ id: "missing-child", status: "failed", error: "old error", card: { beat_id: old.beats[0].id, queue_id: "parent" } }], "parent");
     assert.equal(bound.beats[0].status, "draft");
     assert.deepEqual(next.beats.map(b => b.prompt), old.beats.map(b => b.prompt));
@@ -59,7 +60,9 @@ describe("changing a planned video's source or duration", () => {
 
   it("applies the selected duration to every clip and the actual spend estimate", () => {
     const old = planLongformQueue({ targetSeconds: 60, beatSeconds: 30, sourceImageUrl: STILL });
-    const next = applyLongformSettings(old, { ...old, beat_seconds: 5 });
+    const defaults = applyLongformSettings(old, { ...old, beat_seconds: 5 });
+    assert.equal(defaults.beats[0].seconds, 30);
+    const next = reconcileSceneEdits(old, { ...defaults, beats: defaults.beats.map(b=>({...b,seconds:5})) });
     assert.deepEqual(next.beats.map(b => b.seconds), [5, 5]);
     assert.equal(estimateLongformQueue(next).remaining_usd_720p, 1);
   });
