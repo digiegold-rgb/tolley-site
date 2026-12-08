@@ -40,9 +40,11 @@ function snap(
     kitchenRh: 40,
     loftRh: 38,
     outdoorF: 35,
+    outdoorDeckF: null,
     upstairs: zone(up),
     downstairs: { setpoint: 68, mode: "heat", hvac: down, fanMode: null },
     loftFan: fan(loftFan),
+    furnace: { supplyF: null, returnF: null, deltaF: null },
   };
 }
 
@@ -162,6 +164,21 @@ describe("heat view", () => {
     assert.equal(view.today.source, "estimated");
     assert.ok((view.today.costLow ?? 0) > 0);
     assert.equal(view.latest?.upstairs.hvac, "fan");
+    assert.equal(view.furnace.hasData, true);
+    assert.equal(view.furnace.now?.state, "idle");
+    assert.equal(view.furnace.now?.lowRise, false);
+    assert.ok((view.furnace.todayHeatMin ?? 0) > 0);
+    assert.equal(view.latest?.outdoorF != null, true);
+    assert.equal(view.latest?.outdoorDeckF != null, true);
+    assert.notEqual(view.latest?.outdoorDeckF, view.latest?.outdoorF);
+    assert.equal(view.series24h[view.series24h.length - 1]?.outdoorF, view.latest?.outdoorDeckF);
+    assert.ok(view.furnace.series.some((point) => point.heating && point.supplyF != null && point.deckF != null));
+    const sampleYesterday = view.days.find((row) => row.date === "2026-11-17");
+    assert.ok((sampleYesterday?.furnaceHeatMin ?? 0) > 0);
+    assert.equal(typeof sampleYesterday?.outdoorDeckAvg, "number");
+    const sampleOlder = view.days.find((row) => row.date === "2026-11-10");
+    assert.equal(sampleOlder?.furnaceHeatMin, null);
+    assert.equal(sampleOlder?.outdoorDeckAvg, null);
     assert.equal(view.fan.hasData, true);
     assert.equal(view.fan.now?.on, true);
     assert.equal(view.fan.rateUsdPerKwh, 0.12495);
@@ -621,6 +638,215 @@ describe("humidifiers", () => {
     assert.match(read("lib/heat/ensure-columns.ts"), new RegExp(checksum));
     for (const column of ["humidOn", "humidTargetRh", "humidTodayH", "humidDecision", "humidOnH", "humidCycles", "humidKwh", "humidCost", "humidWaterGal"]) {
       assert.match(read("prisma/schema.prisma"), new RegExp(column));
+      assert.match(read("lib/heat/ensure-columns.ts"), new RegExp(`"${column}"`));
+    }
+  });
+});
+
+describe("furnace ducts and deck probe", () => {
+  const zones = {
+    upstairs: { setpoint: 70, mode: "heat", hvac: "off" as const },
+    downstairs: { setpoint: 68, mode: "heat", hvac: "off" as const },
+  };
+
+  function ducts(
+    iso: string,
+    supply: number | null,
+    ret: number | null,
+    delta: number | null,
+    deck: number | null = null,
+  ): HeatSnapshot {
+    return {
+      ...snap(iso, "off"),
+      outdoorDeckF: deck,
+      furnace: { supplyF: supply, returnF: ret, deltaF: delta },
+    };
+  }
+
+  it("accepts old payloads, explicit nulls, and the new fields", () => {
+    const legacy = parseHeatBody(
+      {
+        timestamp: "2026-11-18T19:55:00Z",
+        kitchen_f: 71.2,
+        outdoor_f: 34,
+        ...zones,
+        ignored: true,
+      },
+      now,
+    );
+    assert.equal(legacy.ok, true);
+    assert.equal(legacy.ok && legacy.batch.snapshots[0].outdoorF, 34);
+    assert.equal(legacy.ok && legacy.batch.snapshots[0].outdoorDeckF, null);
+    assert.deepEqual(legacy.ok && legacy.batch.snapshots[0].furnace, {
+      supplyF: null,
+      returnF: null,
+      deltaF: null,
+    });
+
+    const nulled = parseHeatBody(
+      {
+        timestamp: "2026-11-18T19:55:00Z",
+        outdoor_f: 34,
+        outdoor_deck_f: null,
+        furnace_supply_f: null,
+        furnace_return_f: null,
+        supply_minus_return_f: null,
+        ...zones,
+      },
+      now,
+    );
+    assert.equal(nulled.ok, true);
+    assert.equal(nulled.ok && nulled.batch.snapshots[0].outdoorDeckF, null);
+    assert.deepEqual(nulled.ok && nulled.batch.snapshots[0].furnace, {
+      supplyF: null,
+      returnF: null,
+      deltaF: null,
+    });
+
+    const withDucts = parseHeatBody(
+      {
+        timestamp: "2026-11-18T19:55:00Z",
+        outdoor_f: 34,
+        outdoor_deck_f: 31.4,
+        furnace_supply_f: 118.2,
+        furnace_return_f: 68.5,
+        supply_minus_return_f: 49.7,
+        ...zones,
+      },
+      now,
+    );
+    assert.equal(withDucts.ok, true);
+    assert.equal(withDucts.ok && withDucts.batch.snapshots[0].outdoorF, 34);
+    assert.equal(withDucts.ok && withDucts.batch.snapshots[0].outdoorDeckF, 31.4);
+    assert.deepEqual(withDucts.ok && withDucts.batch.snapshots[0].furnace, {
+      supplyF: 118.2,
+      returnF: 68.5,
+      deltaF: 49.7,
+    });
+
+    for (const extra of [
+      { furnace_supply_f: 221 },
+      { furnace_supply_f: -41 },
+      { furnace_supply_f: "hot" },
+      { furnace_return_f: Number.NaN },
+      { supply_minus_return_f: 221 },
+      { supply_minus_return_f: -151 },
+      { outdoor_deck_f: 141 },
+      { outdoor_deck_f: true },
+    ]) {
+      const bad = parseHeatBody({ timestamp: "2026-11-18T19:55:00Z", ...zones, ...extra }, now);
+      assert.equal(bad.ok, false, JSON.stringify(extra));
+    }
+  });
+
+  it("keeps a view renderable with and without the new fields", () => {
+    const plain = snap("2026-11-18T20:00:00.000Z", "heat");
+    const without = buildHeatView(
+      {
+        latest: plain,
+        snapshots: [plain],
+        days: [day({ date: "2026-11-17", upstairsHeatH: 1, estCostLow: 1, estCostHigh: 2 })],
+        review: null,
+      },
+      now,
+    );
+    assert.equal(without.furnace.hasData, false);
+    assert.equal(without.furnace.now, null);
+    assert.equal(without.furnace.series.length, 0);
+    assert.equal(without.furnace.todayHeatMin, null);
+    assert.equal(without.latest?.outdoorF, 35);
+    assert.equal(without.latest?.outdoorDeckF, null);
+    assert.equal(without.days[0].furnaceHeatMin, null);
+    assert.equal(without.days[0].outdoorDeckAvg, null);
+
+    const shots = [
+      ducts("2026-11-18T15:00:00.000Z", 110, 68, 42, 30),
+      ducts("2026-11-18T15:10:00.000Z", 112, 69, 43, 31),
+      ducts("2026-11-18T15:20:00.000Z", 90, 68, 22, 32),
+      ducts("2026-11-18T15:30:00.000Z", 72, 70, 2, 33),
+    ];
+    const at = new Date("2026-11-18T15:40:00.000Z");
+    const withFields = buildHeatView(
+      {
+        latest: shots[3],
+        snapshots: shots,
+        days: [
+          day({ date: "2026-11-17", upstairsHeatH: 1 }),
+          day({ date: "2026-11-18", upstairsHeatH: 1 }),
+        ],
+        review: null,
+      },
+      at,
+    );
+    assert.equal(withFields.furnace.hasData, true);
+    assert.equal(withFields.furnace.now?.state, "idle");
+    assert.equal(withFields.furnace.now?.lowRise, false);
+    assert.equal(withFields.furnace.now?.supplyF, 72);
+    assert.equal(withFields.furnace.now?.deltaF, 2);
+    assert.equal(withFields.latest?.outdoorF, 35);
+    assert.equal(withFields.latest?.outdoorDeckF, 33);
+    assert.equal(withFields.series24h[withFields.series24h.length - 1]?.outdoorF, 33);
+    assert.equal(withFields.furnace.todayHeatMin, 30);
+    assert.equal(withFields.furnace.todayDeckAvg, 31.5);
+    assert.equal(withFields.days.find((row) => row.date === "2026-11-18")?.furnaceHeatMin, 30);
+    assert.equal(withFields.days.find((row) => row.date === "2026-11-18")?.outdoorDeckAvg, 31.5);
+    assert.equal(withFields.days.find((row) => row.date === "2026-11-17")?.furnaceHeatMin, null);
+    assert.equal(withFields.days.find((row) => row.date === "2026-11-17")?.outdoorDeckAvg, null);
+    assert.equal(withFields.furnace.series.filter((point) => point.heating).length, 3);
+    assert.ok(withFields.furnace.series.every((point) => point.deckF != null));
+  });
+
+  it("treats a 20° rise as heating, warns under 30°, and prefers Spark's delta", () => {
+    function stateAt(delta: number | null, supply: number | null = null, ret: number | null = null) {
+      const row = ducts("2026-11-18T20:00:00.000Z", supply, ret, delta, 28);
+      return buildHeatView({ latest: row, snapshots: [row], days: [], review: null }, now).furnace.now;
+    }
+    assert.equal(stateAt(19.9)?.state, "idle");
+    assert.equal(stateAt(19.9)?.lowRise, false);
+    assert.equal(stateAt(20)?.state, "heating");
+    assert.equal(stateAt(20)?.lowRise, true);
+    assert.equal(stateAt(29.9)?.state, "heating");
+    assert.equal(stateAt(29.9)?.lowRise, true);
+    assert.equal(stateAt(30)?.state, "heating");
+    assert.equal(stateAt(30)?.lowRise, false);
+    assert.equal(stateAt(55)?.state, "heating");
+    assert.equal(stateAt(55)?.lowRise, false);
+    const computed = stateAt(null, 100, 70);
+    assert.equal(computed?.deltaF, 30);
+    assert.equal(computed?.state, "heating");
+    assert.equal(computed?.lowRise, false);
+    const explicit = stateAt(15, 100, 70);
+    assert.equal(explicit?.deltaF, 15);
+    assert.equal(explicit?.state, "idle");
+
+    const hole = [
+      ducts("2026-11-18T15:00:00.000Z", 120, 70, 50, 20),
+      ducts("2026-11-18T16:00:00.000Z", 72, 70, 2, 21),
+    ];
+    const capped = buildHeatView(
+      { latest: hole[1], snapshots: hole, days: [day({ date: "2026-11-18" })], review: null },
+      new Date("2026-11-18T16:05:00.000Z"),
+    );
+    assert.equal(capped.furnace.todayHeatMin, 20);
+    assert.equal(capped.days[0].furnaceHeatMin, 20);
+    assert.equal(capped.days[0].outdoorDeckAvg, 20.5);
+  });
+
+  it("documents the payload fields and the nullable migration", () => {
+    for (const field of ["furnace_supply_f", "furnace_return_f", "supply_minus_return_f", "outdoor_deck_f"]) {
+      assert.match(read("docs/heat-ingest.md"), new RegExp(field));
+    }
+    assert.match(read("docs/heat-ingest.md"), /not a weather forecast/);
+    assert.match(read("docs/heat-ingest.md"), /measured outdoor temperature/);
+    assert.doesNotMatch(read("docs/heat-ingest.md"), /weather-forecast temperature/);
+    assert.match(read("docs/heat-ingest.md"), /No new environment variable/);
+    const sql = read("prisma/migrations/20261208013000_heat_furnace_ducts/migration.sql");
+    const checksum = createHash("sha256").update(sql).digest("hex");
+    assert.equal(checksum, "7888dd5857b4e62f41941e97c1cd7f3cb99d0a890275295ce9d23cf2375f178e");
+    assert.match(read("lib/heat/ensure-columns.ts"), new RegExp(checksum));
+    for (const column of ["furnaceSupplyF", "furnaceReturnF", "supplyMinusReturnF", "outdoorDeckF"]) {
+      assert.match(read("prisma/schema.prisma"), new RegExp(column));
+      assert.match(sql, new RegExp(`"${column}"`));
       assert.match(read("lib/heat/ensure-columns.ts"), new RegExp(`"${column}"`));
     }
   });

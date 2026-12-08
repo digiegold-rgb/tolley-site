@@ -17,7 +17,7 @@ Set these in Vercel (Production, and Preview if you use it). Do not commit them.
 
 Optional: `HEAT_SAMPLE=1` shows built-in sample rows when the tables are empty or unreachable. Preview deployments do that automatically. Production does not.
 
-Apply `prisma/migrations/20261118150000_heat_dashboard` before the first real push. It only creates `HeatSnapshot`, `HeatDay`, and `HeatReview`. Apply `prisma/migrations/20261121210000_heat_loft_fan` before the loft fan fields are stored. It adds nullable columns on `HeatSnapshot` and does not change existing rows.
+Apply `prisma/migrations/20261118150000_heat_dashboard` before the first real push. It only creates `HeatSnapshot`, `HeatDay`, and `HeatReview`. Apply `prisma/migrations/20261121210000_heat_loft_fan` before the loft fan fields are stored. It adds nullable columns on `HeatSnapshot` and does not change existing rows. Apply `prisma/migrations/20261208013000_heat_furnace_ducts` before the duct and deck fields are stored. It adds four nullable columns on `HeatSnapshot` and does not change existing rows. No new environment variable is required. The app also adds those columns on the first read or ingest, the same way it does for the loft fan and humidifier.
 
 ```bash
 npx prisma migrate deploy
@@ -77,6 +77,30 @@ The four `loft_fan_*` fields are optional. Omit them, or send null, and the row 
 | `loft_fan_decision` | string | Why the controller turned the fan on or off, up to 280 characters. Example: `on: loft-living 3.4F, heat on` or `off: quiet hours`. |
 
 Kitchen (`kitchen_f`) is the living-room temperature. Loft is `loft_f`. The page does not need a separate living-room field.
+
+`outdoor_deck_f` is the shaded probe on the back deck. That probe is the measured outdoor temperature, not a weather forecast. Send it whenever the probe has a reading. `outdoor_f` is the existing outdoor field: put the same probe reading there if you want, and do not send a forecast. The page shows `outdoor_deck_f` as Outside when it is present, and uses `outdoor_f` only when the deck probe is missing or null. The duct and deck fields below are optional. Omit them, or send null, and the row is stored like a snapshot from before those probes. A payload that includes them replaces that timestamp's previous values. Old payloads that only send `outdoor_f` keep working.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `furnace_supply_f` | number or null | Upstairs furnace supply-duct temperature, °F. Finite, `-40` to `220`. |
+| `furnace_return_f` | number or null | Upstairs furnace return-duct temperature, °F. Finite, `-40` to `220`. |
+| `supply_minus_return_f` | number or null | Supply minus return, °F. Finite, `-150` to `220`. When this is omitted or null and both duct temperatures are present, the page uses supply minus return. When this number is present, the page uses it for the heating state even if it differs from the two temperatures. |
+| `outdoor_deck_f` | number or null | Shaded back-deck probe, °F. This is the measured outdoor temperature. Finite, `-80` to `140`, the same bounds as `outdoor_f`. |
+
+```json
+{
+  "timestamp": "2026-11-18T19:55:00Z",
+  "kitchen_f": 71.2,
+  "loft_f": 68.4,
+  "outdoor_f": 31.4,
+  "outdoor_deck_f": 31.4,
+  "furnace_supply_f": 118.2,
+  "furnace_return_f": 68.5,
+  "supply_minus_return_f": 49.7,
+  "upstairs": { "setpoint": 70, "mode": "heat", "hvac": "heat", "fan_mode": "auto" },
+  "downstairs": { "setpoint": 68, "mode": "heat", "hvac": "off" }
+}
+```
 
 ### Daily row
 
@@ -174,9 +198,10 @@ Use the current time in production. The timestamp above is only an example and i
 
 ## What the page does with the rows
 
-- Live cards use the newest snapshot: kitchen, loft, outdoor, each furnace (`heat` / `fan` / `off`) and setpoint, plus how old the reading is.
+- Live cards use the newest snapshot: kitchen, loft, outside, each thermostat (`heat` / `fan` / `off`) and setpoint, plus how old the reading is. Outside is the deck probe when `outdoor_deck_f` is present, and `outdoor_f` otherwise. The Furnace card shows upstairs supply, return, and rise. Rise of about 20°F or more is heating; otherwise idle. A heating rise under about 30°F shows a gentle note. A usual gas-furnace rise is about 35–70°F. The card's 24-hour chart plots supply and return, and the deck probe when it was reported, with a band while the rise says the furnace was heating. A gap longer than 20 minutes is not drawn as one continuous cycle.
+- Daily rows gain two figures when the snapshots for that Chicago day support them: heating minutes (rise of at least 20°F, same 20-minute gap rule) and the average deck temperature. Days with no duct or deck readings leave those blank. Spark does not send separate daily fields for them.
 - Today's gas uses that date's `est_cost_low` / `est_cost_high` when Spark has posted them. Otherwise it multiplies today's heat hours (from snapshots, gaps over 20 minutes do not count) by the recent cost per heat-hour.
-- The 24-hour chart plots kitchen, loft, and outdoor, with a band while each furnace was heating.
+- The 24-hour chart plots kitchen, loft, and outside, with a band while each furnace was heating. The outside line uses the deck probe for that snapshot when it was sent.
 - The daily chart stacks upstairs and downstairs heat hours, draws the gas estimate, and shows outdoor HDD.
 - Week (Monday–today) and month totals sum the daily rows, plus today's in-progress estimate when that day has not been reported.
 - CCF per degree-day is the recent average of `ccf_per_hdd` against a 0.11 baseline.
