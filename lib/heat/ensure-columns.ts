@@ -30,6 +30,17 @@ const HUMID_STATEMENTS = [
   `ALTER TABLE "HeatDay" ADD COLUMN IF NOT EXISTS "humidWaterGal" DOUBLE PRECISION`,
 ];
 
+const DUCT_MIGRATION_NAME = "20261208013000_heat_furnace_ducts";
+/** SHA-256 of prisma/migrations/20261208013000_heat_furnace_ducts/migration.sql */
+const DUCT_MIGRATION_CHECKSUM = "7888dd5857b4e62f41941e97c1cd7f3cb99d0a890275295ce9d23cf2375f178e";
+
+const DUCT_STATEMENTS = [
+  `ALTER TABLE "HeatSnapshot" ADD COLUMN IF NOT EXISTS "furnaceSupplyF" DOUBLE PRECISION`,
+  `ALTER TABLE "HeatSnapshot" ADD COLUMN IF NOT EXISTS "furnaceReturnF" DOUBLE PRECISION`,
+  `ALTER TABLE "HeatSnapshot" ADD COLUMN IF NOT EXISTS "supplyMinusReturnF" DOUBLE PRECISION`,
+  `ALTER TABLE "HeatSnapshot" ADD COLUMN IF NOT EXISTS "outdoorDeckF" DOUBLE PRECISION`,
+];
+
 let ready: Promise<void> | null = null;
 
 /**
@@ -74,6 +85,19 @@ async function apply(): Promise<void> {
     }
   }
   await recordNamedMigration(HUMID_MIGRATION_NAME, HUMID_MIGRATION_CHECKSUM);
+  const ducts = await prisma.$queryRaw<{ column_name: string }[]>`
+    SELECT column_name
+    FROM information_schema.columns
+    WHERE table_schema = current_schema()
+      AND table_name = 'HeatSnapshot'
+      AND column_name = 'outdoorDeckF'
+  `;
+  if (ducts.length === 0) {
+    for (const statement of DUCT_STATEMENTS) {
+      await prisma.$executeRawUnsafe(statement);
+    }
+  }
+  await recordNamedMigration(DUCT_MIGRATION_NAME, DUCT_MIGRATION_CHECKSUM);
 }
 
 async function recordNamedMigration(name: string, checksum: string): Promise<void> {

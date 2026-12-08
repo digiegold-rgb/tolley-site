@@ -1,4 +1,4 @@
-import type { HeatRows, HeatSnapshot, Hvac } from "./types";
+import type { FurnaceReading, HeatRows, HeatSnapshot, Hvac } from "./types";
 import { addIsoDays, chicagoDate, chicagoHour } from "./time";
 
 const SAMPLE_REVIEW = `## Sample review
@@ -72,6 +72,12 @@ export function sampleHeatRows(now: Date): HeatRows {
     const outdoor = round1(36 + 8 * Math.sin(((hour - 15) / 24) * Math.PI * 2));
     const kitchen = round1(70.2 + (outdoor - 40) * 0.04 + (upHeat ? 1.1 : 0));
     const hvac: Hvac = upHeat ? "heat" : hour >= 9 && hour < 16 ? "fan" : "off";
+    const returnF = round1(kitchen - (upHeat ? 2 : 1));
+    const furnace: FurnaceReading = {
+      supplyF: round1(returnF + (upHeat ? 48 : 3)),
+      returnF,
+      deltaF: upHeat ? 48 : 3,
+    };
     const fanOn = hour >= 11 && hour < 17;
     const stratification = fanOn ? 0.6 : 3.4;
     if (fanOn) energyWh += 6;
@@ -82,6 +88,7 @@ export function sampleHeatRows(now: Date): HeatRows {
       kitchenRh: 38,
       loftRh: 36,
       outdoorF: outdoor,
+      outdoorDeckF: round1(outdoor - 2.2),
       upstairs: { setpoint: 70, mode: "heat", hvac, fanMode: "auto" },
       downstairs: {
         setpoint: 68,
@@ -95,6 +102,7 @@ export function sampleHeatRows(now: Date): HeatRows {
         energyWh,
         decision: fanOn ? `on: loft-living ${stratification.toFixed(1)}F, heat ${upHeat ? "on" : "off"}` : "off: quiet hours",
       },
+      furnace,
     });
   }
 

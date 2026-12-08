@@ -6725,7 +6725,9 @@ model WdActivitySnapshot {
 }
 
 /// Spark pushes a furnace snapshot about every 5 minutes. Ingest keeps 90 days.
-/// Loft-fan columns are optional; snapshots from before the Airius fan omit them.
+/// Loft-fan, humidifier, duct-probe, and deck columns are optional; older snapshots leave them null.
+/// outdoorDeckF is the shaded back-deck probe, the measured outdoor temperature.
+/// outdoorF is the legacy outdoor reading. The page prefers the deck probe when both are present.
 model HeatSnapshot {
   recordedAt       DateTime @id
   kitchenF         Float?
@@ -6749,6 +6751,10 @@ model HeatSnapshot {
   humidTargetRh    Float?
   humidTodayH      Float?
   humidDecision    String?
+  furnaceSupplyF   Float?
+  furnaceReturnF   Float?
+  supplyMinusReturnF Float?
+  outdoorDeckF     Float?
   receivedAt       DateTime @default(now())
 }
 

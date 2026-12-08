@@ -8,6 +8,9 @@ const MAX_REVIEWS = 90;
 const FUTURE_SKEW_MS = 15 * 60 * 1000;
 
 const temp = z.number().finite().min(-80).max(140).nullish();
+/** Supply air can run hotter than a room or outdoor reading. */
+const ductTemp = z.number().finite().min(-40).max(220).nullish();
+const ductDelta = z.number().finite().min(-150).max(220).nullish();
 const rh = z.number().finite().min(0).max(100).nullish();
 const hvac = z.enum(["heat", "fan", "off"]);
 
@@ -25,6 +28,10 @@ const snapshotSchema = z.object({
   kitchen_rh: rh,
   loft_rh: rh,
   outdoor_f: temp,
+  outdoor_deck_f: temp,
+  furnace_supply_f: ductTemp,
+  furnace_return_f: ductTemp,
+  supply_minus_return_f: ductDelta,
   upstairs: zoneSchema,
   downstairs: zoneSchema,
   loft_fan_on: z.boolean().nullish(),
@@ -125,6 +132,7 @@ function snapshotOf(input: SnapshotInput, now: Date): { ok: true; row: HeatSnaps
       kitchenRh: input.kitchen_rh ?? null,
       loftRh: input.loft_rh ?? null,
       outdoorF: input.outdoor_f ?? null,
+      outdoorDeckF: input.outdoor_deck_f ?? null,
       upstairs: zoneOf(input.upstairs),
       downstairs: zoneOf(input.downstairs),
       loftFan: {
@@ -132,6 +140,11 @@ function snapshotOf(input: SnapshotInput, now: Date): { ok: true; row: HeatSnaps
         watts: input.loft_fan_w ?? null,
         energyWh: input.loft_fan_energy_wh_total ?? null,
         decision: blank(input.loft_fan_decision),
+      },
+      furnace: {
+        supplyF: input.furnace_supply_f ?? null,
+        returnF: input.furnace_return_f ?? null,
+        deltaF: input.supply_minus_return_f ?? null,
       },
       humid: {
         on: input.humid_on ?? null,

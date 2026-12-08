@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { FanDayPoint, FanEffectPoint, HeatDayPoint, HeatSeriesPoint } from "@/lib/heat/types";
+import type { FanDayPoint, FanEffectPoint, FurnaceSeriesPoint, HeatDayPoint, HeatSeriesPoint } from "@/lib/heat/types";
 import { formatChicagoTime, formatCostRange, formatGap, formatKwh, formatRuntime, formatShortDate, formatTemp, formatUsd } from "@/lib/heat/format";
 
 const W = 360;
@@ -14,7 +14,7 @@ export function TempChart({points}:{points:HeatSeriesPoint[]}) {
     const item={...p,t:Date.parse(p.t)};
     return i>0 && Date.parse(p.t)-Date.parse(points[i-1].t)>20*60_000 ? [{...item,t:item.t-1,kitchenF:null,loftF:null,outdoorF:null},item] : [item];
   });
-  return <><div style={{height:280,width:"100%"}} role="img" aria-label="24-hour temperature graph: living room in peach, loft in purple, outdoors in blue. Shading marks heating.">
+  return <><div style={{height:280,width:"100%"}} role="img" aria-label="24-hour temperature graph: living room in peach, loft in purple, outside in blue. Outside is the deck probe when that reading exists. Shading marks heating.">
     <ResponsiveContainer width="100%" height="100%"><ComposedChart data={data} margin={{top:12,right:8,bottom:0,left:0}}>
       <CartesianGrid stroke="#ffffff12" vertical={false}/><XAxis dataKey="t" type="number" domain={["dataMin","dataMax"]} tickFormatter={v=>formatChicagoTime(new Date(v).toISOString())} tick={{fill:"#c7bbd7",fontSize:14}} minTickGap={60} axisLine={false} tickLine={false}/>
       <YAxis domain={["auto","auto"]} tickFormatter={v=>`${Math.round(v)}°`} tick={{fill:"#c7bbd7",fontSize:14}} width={40} axisLine={false} tickLine={false}/>
@@ -28,11 +28,115 @@ export function TempChart({points}:{points:HeatSeriesPoint[]}) {
 export function DailyChart({days}:{days:HeatDayPoint[]}) {
   const shown=days.slice(-14);
   if(!shown.length) return <p className="heat-small">Daily history will appear here.</p>;
-  return <div style={{height:280,width:"100%"}} role="img" aria-label="Daily upstairs and basement heating hours, with estimated gas cost as a line."><ResponsiveContainer width="100%" height="100%"><ComposedChart data={shown} margin={{top:12,right:0,bottom:0,left:0}}>
+  const ductDays=shown.filter((d)=>d.furnaceHeatMin != null || d.outdoorDeckAvg != null);
+  return <><div style={{height:280,width:"100%"}} role="img" aria-label="Daily upstairs and basement heating hours, with estimated gas cost as a line."><ResponsiveContainer width="100%" height="100%"><ComposedChart data={shown} margin={{top:12,right:0,bottom:0,left:0}}>
     <CartesianGrid stroke="#ffffff12" vertical={false}/><XAxis dataKey="date" tickFormatter={formatShortDate} minTickGap={26} tick={{fill:"#c7bbd7",fontSize:14}} axisLine={false} tickLine={false}/><YAxis yAxisId="hours" tickFormatter={v=>`${v}h`} width={34} tick={{fill:"#c7bbd7",fontSize:14}} axisLine={false} tickLine={false}/><YAxis yAxisId="cost" orientation="right" tickFormatter={v=>`$${v}`} width={36} tick={{fill:"#c7bbd7",fontSize:14}} axisLine={false} tickLine={false}/>
     <Tooltip contentStyle={chartTooltip} labelFormatter={v=>formatShortDate(String(v))} formatter={(v,name)=>typeof v==="number" ? name==="Gas estimate" ? formatUsd(v) : `${v.toFixed(1)} h` : "—"}/>
     <Bar name="Basement" yAxisId="hours" dataKey="downstairsHeatH" stackId="heat" fill="#b7a2ee" maxBarSize={40} isAnimationActive={false}/><Bar name="Upstairs" yAxisId="hours" dataKey="upstairsHeatH" stackId="heat" fill="#ffc29e" radius={[8,8,0,0]} maxBarSize={40} isAnimationActive={false}/><Line name="Gas estimate" yAxisId="cost" dataKey="costMid" stroke="#a8d8dd" strokeWidth={3} dot={{r:3}} connectNulls={false} isAnimationActive={false}/><Legend iconType="circle" wrapperStyle={{fontSize:14,paddingTop:12}}/>
-  </ComposedChart></ResponsiveContainer></div>;
+  </ComposedChart></ResponsiveContainer></div>
+  {ductDays.length>0 && <ul className="heat-duct-days" aria-label="Furnace heating minutes and average deck temperature by day">{ductDays.map((d)=><li key={d.date}><span>{formatShortDate(d.date)}</span>{d.furnaceHeatMin==null?null:<span>{d.furnaceHeatMin} min heating</span>}{d.outdoorDeckAvg==null?null:<span>Deck {formatTemp(d.outdoorDeckAvg)}</span>}</li>)}</ul>}
+  </>;
+}
+
+const FURNACE_GAP_MS = 20 * 60_000;
+
+export function FurnaceChart({ points }: { points: FurnaceSeriesPoint[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const plotted = points.filter((p) => p.supplyF != null || p.returnF != null || p.deckF != null);
+  if (plotted.length < 2) return <p className="heat-small">Waiting for more duct readings.</p>;
+  const padL = 36;
+  const padR = 8;
+  const h = 220;
+  const top = 16;
+  const bottom = 196;
+  const times = points.map((p) => Date.parse(p.t));
+  const t0 = times[0];
+  const t1 = times[times.length - 1] || t0 + 1;
+  const temps = points.flatMap((p) => [p.supplyF, p.returnF, p.deckF].filter((n): n is number => n != null));
+  const tempMin = (temps.length ? Math.min(...temps) : 30) - 4;
+  const tempMax = (temps.length ? Math.max(...temps) : 120) + 4;
+  const span = tempMax - tempMin || 1;
+  const showDeck = points.some((p) => p.deckF != null);
+  const x = (t: number) => padL + ((t - t0) / (t1 - t0 || 1)) * (W - padL - padR);
+  const y = (v: number) => top + (1 - (v - tempMin) / span) * (bottom - top);
+  const bands: { x: number; w: number }[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const gap = times[i + 1] - times[i];
+    if (!points[i].heating || gap <= 0 || gap > FURNACE_GAP_MS) continue;
+    bands.push({ x: x(times[i]), w: Math.max(0.6, x(times[i + 1]) - x(times[i])) });
+  }
+  const path = (pick: (p: FurnaceSeriesPoint) => number | null) => {
+    let d = "";
+    let drawing = false;
+    points.forEach((p, i) => {
+      const v = pick(p);
+      const gap = i > 0 && times[i] - times[i - 1] > FURNACE_GAP_MS;
+      if (v == null || gap) {
+        drawing = false;
+        if (v == null) return;
+      }
+      d += `${drawing ? "L" : "M"}${x(times[i]).toFixed(1)},${y(v).toFixed(1)} `;
+      drawing = true;
+    });
+    return d.trim();
+  };
+  const active = points[hover ?? points.length - 1];
+  function move(clientX: number, target: SVGSVGElement) {
+    const rect = target.getBoundingClientRect();
+    const px = ((clientX - rect.left) / rect.width) * W;
+    let best = 0;
+    let bestDist = Infinity;
+    times.forEach((t, i) => {
+      const dist = Math.abs(x(t) - px);
+      if (dist < bestDist) {
+        best = i;
+        bestDist = dist;
+      }
+    });
+    setHover(best);
+  }
+  const rise = active.deltaF == null ? "—" : `${active.deltaF.toFixed(1)}°`;
+  return (
+    <div>
+      <svg
+        viewBox={`0 0 ${W} ${h}`}
+        className="h-[230px] w-full touch-pan-y"
+        role="img"
+        aria-label="24-hour upstairs furnace supply and return temperatures. The shaded deck is included when it was reported. Shaded bands mark heating, a rise of about 20 degrees or more."
+        onPointerMove={(e) => move(e.clientX, e.currentTarget)}
+        onPointerLeave={() => setHover(null)}
+      >
+        {[0, 0.5, 1].map((step) => {
+          const value = tempMin + span * step;
+          const yy = y(value);
+          return (
+            <g key={step}>
+              <line x1={padL} x2={W - padR} y1={yy} y2={yy} stroke="rgba(255,255,255,0.08)" />
+              <text x={0} y={yy + 3} fill="rgba(255,255,255,0.45)" fontSize="10">{Math.round(value)}°</text>
+            </g>
+          );
+        })}
+        {bands.map((rect, i) => (
+          <rect key={i} x={rect.x} y={top} width={rect.w} height={bottom - top} fill="rgba(255,194,158,0.22)" />
+        ))}
+        {showDeck && <path d={path((p) => p.deckF)} fill="none" stroke="#a8d8dd" strokeWidth="1.6" />}
+        <path d={path((p) => p.returnF)} fill="none" stroke="#b7a2ee" strokeWidth="2" />
+        <path d={path((p) => p.supplyF)} fill="none" stroke="#ffc29e" strokeWidth="2.2" />
+        {hover != null && <line x1={x(times[hover])} x2={x(times[hover])} y1={top} y2={bottom} stroke="rgba(255,255,255,0.45)" />}
+      </svg>
+      <p className="heat-small">
+        {formatChicagoTime(active.t)} · Supply {formatTemp(active.supplyF)} · Return {formatTemp(active.returnF)} · Rise {rise}
+        {showDeck ? ` · Deck ${formatTemp(active.deckF)}` : ""}
+        {active.heating ? " · Heating" : ""}
+      </p>
+      <div className="heat-legend">
+        <span><i className="heat-swatch" style={{ background: "#ffc29e" }} /> Supply</span>
+        <span><i className="heat-swatch" style={{ background: "#b7a2ee" }} /> Return</span>
+        {showDeck && <span><i className="heat-swatch" style={{ background: "#a8d8dd" }} /> Deck</span>}
+        <span><i className="heat-swatch" style={{ background: "rgba(255,194,158,0.45)" }} /> Heating</span>
+      </div>
+    </div>
+  );
 }
 
 export function FanEffectChart({ points }: { points: FanEffectPoint[] }) {

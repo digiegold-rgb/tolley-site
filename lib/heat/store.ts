@@ -27,6 +27,10 @@ type SnapshotRow = {
   loftFanW: number | null;
   loftFanEnergyWh: number | null;
   loftFanDecision: string | null;
+  furnaceSupplyF?: number | null;
+  furnaceReturnF?: number | null;
+  supplyMinusReturnF?: number | null;
+  outdoorDeckF?: number | null;
   humidOn?: boolean | null;
   humidTargetRh?: number | null;
   humidTodayH?: number | null;
@@ -45,6 +49,7 @@ function fromSnapshot(row: SnapshotRow): HeatSnapshot {
     kitchenRh: row.kitchenRh,
     loftRh: row.loftRh,
     outdoorF: row.outdoorF,
+    outdoorDeckF: row.outdoorDeckF ?? null,
     upstairs: {
       setpoint: row.upSetpoint,
       mode: row.upMode,
@@ -63,6 +68,11 @@ function fromSnapshot(row: SnapshotRow): HeatSnapshot {
       energyWh: row.loftFanEnergyWh,
       decision: row.loftFanDecision,
     },
+    furnace: {
+      supplyF: row.furnaceSupplyF ?? null,
+      returnF: row.furnaceReturnF ?? null,
+      deltaF: row.supplyMinusReturnF ?? null,
+    },
     humid: {
       on: row.humidOn ?? null,
       targetRh: row.humidTargetRh ?? null,
@@ -80,6 +90,7 @@ function snapshotData(row: HeatSnapshot) {
     kitchenRh: row.kitchenRh,
     loftRh: row.loftRh,
     outdoorF: row.outdoorF,
+    outdoorDeckF: row.outdoorDeckF,
     upSetpoint: row.upstairs.setpoint,
     upMode: row.upstairs.mode,
     upHvac: row.upstairs.hvac,
@@ -92,6 +103,9 @@ function snapshotData(row: HeatSnapshot) {
     loftFanW: row.loftFan.watts,
     loftFanEnergyWh: row.loftFan.energyWh,
     loftFanDecision: row.loftFan.decision,
+    furnaceSupplyF: row.furnace.supplyF,
+    furnaceReturnF: row.furnace.returnF,
+    supplyMinusReturnF: row.furnace.deltaF,
     humidOn: row.humid?.on ?? null,
     humidTargetRh: row.humid?.targetRh ?? null,
     humidTodayH: row.humid?.todayH ?? null,

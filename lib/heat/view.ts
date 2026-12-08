@@ -1,4 +1,5 @@
 import { buildLoftFan, emptyLoftFan } from "./fan";
+import { buildFurnace, emptyFurnace, furnaceDayStats } from "./furnace";
 import { gasFromRuntime } from "./accounting";
 import { buildHumid, emptyHumid, humidTotals } from "./humid";
 import type { FanDayPoint, HeatDay, HeatRows, HeatSnapshot, HeatTotals, HeatView, HumidView } from "./types";
@@ -189,6 +190,7 @@ export function emptyHeatView(now = new Date()): HeatView {
     },
     fan: emptyLoftFan(now),
     humid: emptyHumid(now),
+    furnace: emptyFurnace(),
     series24h: [],
     days: [],
     week: {
@@ -242,7 +244,7 @@ export function buildHeatView(rows: HeatRows, now = new Date()): HeatView {
       t: s.recordedAt,
       kitchenF: s.kitchenF,
       loftF: s.loftF,
-      outdoorF: s.outdoorF,
+      outdoorF: s.outdoorDeckF ?? s.outdoorF,
       upstairsHeat: s.upstairs.hvac === "heat",
       downstairsHeat: s.downstairs.hvac === "heat",
     }));
@@ -258,6 +260,7 @@ export function buildHeatView(rows: HeatRows, now = new Date()): HeatView {
 
   const fan = buildLoftFan(snapshots, now);
   const humid = buildHumid(snapshots, days, now);
+  const furnace = buildFurnace(snapshots, now);
   let todayBlock: HeatView["today"];
   if (useReported && reported) {
     todayBlock = {
@@ -331,25 +334,32 @@ export function buildHeatView(rows: HeatRows, now = new Date()): HeatView {
           kitchenRh: latest.kitchenRh,
           loftRh: latest.loftRh,
           outdoorF: latest.outdoorF,
+          outdoorDeckF: latest.outdoorDeckF,
           upstairs: latest.upstairs,
           downstairs: latest.downstairs,
         }
       : null,
     today: todayBlock,
     series24h,
-    days: days.map((d) => ({
-      date: d.date,
-      upstairsHeatH: d.upstairsHeatH,
-      downstairsHeatH: d.downstairsHeatH,
-      costLow: d.estCostLow,
-      costHigh: d.estCostHigh,
-      costMid: mid(d.estCostLow, d.estCostHigh),
-      hdd65: d.hdd65,
-      ccfPerHdd: d.ccfPerHdd,
-      outdoorAvg: d.outdoorAvg,
-    })),
+    days: days.map((d) => {
+      const ducts = furnaceDayStats(snapshots, d.date, now);
+      return {
+        date: d.date,
+        upstairsHeatH: d.upstairsHeatH,
+        downstairsHeatH: d.downstairsHeatH,
+        costLow: d.estCostLow,
+        costHigh: d.estCostHigh,
+        costMid: mid(d.estCostLow, d.estCostHigh),
+        hdd65: d.hdd65,
+        ccfPerHdd: d.ccfPerHdd,
+        outdoorAvg: d.outdoorAvg,
+        furnaceHeatMin: ducts.heatMin,
+        outdoorDeckAvg: ducts.deckAvg,
+      };
+    }),
     fan,
     humid,
+    furnace,
     week: withHumid(
       withLoftFan(sumPeriod(daysForTotals, weekStartMonday(today), today, "This week", extra), fan.days),
       days,
