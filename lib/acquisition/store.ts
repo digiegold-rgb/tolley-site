@@ -14,15 +14,11 @@ export async function enroll(tx: Prisma.TransactionClient, lead: {id:string; ema
 }
 export async function manage(token: string, action: "stop" | "confirm") {
   if (!/^[a-f0-9]{64}$/.test(token)) return false;
-  return prisma.$transaction(async tx => {
+  const found=await prisma.$transaction(async tx => {
     const rows = await tx.$queryRaw<{id:string}[]>`SELECT id FROM "HousingAcquisition" WHERE token=${token} FOR UPDATE`;
     if (!rows[0]) return false;
     const id = rows[0].id;
     if (action === "stop") {
-      if(process.env.SELLER_CAMPAIGNS_ENABLED==='1'){
-        const lead=await tx.leadAction.findUnique({where:{id},select:{email:true}});
-        if(lead?.email)await recordSellerReply(tx,{email:lead.email,event:'unsubscribe'});
-      }
       await tx.$executeRaw`UPDATE "HousingAcquisition" SET "stoppedAt"=now() WHERE id=${id}`;
       await tx.$executeRaw`UPDATE "HousingDelivery" SET status='suppressed' WHERE "acquisitionId"=${id} AND status='pending'`;
     } else {
@@ -31,4 +27,11 @@ export async function manage(token: string, action: "stop" | "confirm") {
     }
     return true;
   });
+  // Commit the stop first. Do not take enrollment locks while holding an inquiry
+  // lock: the sender locks its enrollment before rechecking the inquiry.
+  if(found&&action==='stop'&&process.env.SELLER_CAMPAIGNS_ENABLED==='1'){
+    const rows=await prisma.$queryRaw<{email:string}[]>`SELECT a.email FROM "HousingAcquisition" h JOIN "LeadAction" a ON a.id=h.id WHERE h.token=${token}`;
+    if(rows[0]?.email)await prisma.$transaction(tx=>recordSellerReply(tx,{email:rows[0].email,event:'unsubscribe'}));
+  }
+  return found;
 }

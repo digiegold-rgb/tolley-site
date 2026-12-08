@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID,createHash} from 'node:crypto';
 import {prisma} from '../lib/prisma';
 import {enrollSeller,deliverSeller,sellerWindow,renderSellerTemplate} from '../lib/leads/seller-delivery';
+import {manage} from '../lib/acquisition/store';
 import {recordSellerReply} from '../lib/leads/seller-replies';
 async function main(){
  if(process.env.DATABASE_URL!=='postgresql://postgres@127.0.0.1:55476/tolley_seller_acquisition')throw Error('Dedicated seller test database required');
@@ -60,6 +61,11 @@ async function main(){
  await deliverSeller(send,now);assert.equal(sent,2);
  await deliverSeller(send,now);assert.equal(sent,2);
  const limitedDelivery=await prisma.sellerDelivery.findUniqueOrThrow({where:{id:blockedEnrollment.id+':0'}});assert.equal(limitedDelivery.status,'pending');
+ const stopToken=createHash('sha256').update(blocked.id).digest('hex');
+ await prisma.$executeRaw`UPDATE "HousingAcquisition" SET token=${stopToken} WHERE id=${blocked.id}`;
+ assert.equal(await manage(stopToken,'stop'),true);
+ assert.equal((await prisma.sellerEnrollment.findUniqueOrThrow({where:{id:blockedEnrollment.id}})).status,'stopped');
+ assert.equal(await prisma.sellerDelivery.count({where:{enrollmentId:blockedEnrollment.id,status:'pending'}}),0);
  await prisma.sellerCampaign.update({where:{id:limitedId},data:{status:'paused'}});
  console.log('PASS seller delivery: consent, isolation, enrollment replay, send window, parallel claim, cadence, reply stop/dedupe, uncertain transport, changed-approval gate, daily caps without follow-up starvation, stale mailbox gate.');
 }

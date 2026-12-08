@@ -30,7 +30,7 @@ The read-only mailbox adapter fetches bounded plain-text content from known send
 - `kc-acquisition-mailbox.timer`: existing five-minute reply/bounce scanner; deploy the revised adapter only after its compatible endpoint is live.
 - Replace the older `skip-sherpa-verify.timer` automatic cold-draft verifier with the inbound researcher. Manual Skip Sherpa tools retain the same shared ledger.
 
-Runtime files live under `~/tolley-lead-intelligence`; protected keys under `~/.config/tolley-lead-intelligence`, mode 0700/0600. Logs contain statuses and counts, not lead bodies or keys. Review worker/key expiry and stopped-job counts regularly.
+Runtime files live under `~/tolley-lead-intelligence`; protected keys under `~/.config/tolley-lead-intelligence`, mode 0700/0600. Logs contain statuses and counts, not lead bodies or keys. `lead-mcp.py` provides local agent lookup, idempotent inbound intake and brief tools; the protected Estates key is read from disk, never embedded in MCP configuration. Review worker/key expiry and stopped-job counts regularly.
 
 ## Release validation
 
@@ -40,7 +40,7 @@ Completed locally on the disposable PostgreSQL instance `127.0.0.1:55476/tolley_
 - Service integration: concurrent idempotent intake, strict anchors, exclusive queue claims, scoped access/revocation, website enqueue, evidence replay and forbidden vendor confirmation.
 - Owner controls: tenant isolation, phone fallback, human review, interrupted-job recovery and removal/suppression.
 - Delivery integration: confirmed permission, tenant isolation, version invalidation, parallel claims, cadence, daily caps without follow-up starvation, stale mailbox, reply deduplication and uncertain-transport hold. All sends use a fake transport.
-- Full optimized production build (627 generated pages), TypeScript, targeted ESLint and diff checks.
+- Full optimized production build (628 generated pages), TypeScript, targeted ESLint and diff checks.
 - Browser: real credentials/MFA, anonymous/origin denial, campaign edit invalidation, mobile layout, manual intake and public-form retry preserving the request ID. Screenshots inspected.
 - All three exact additive migrations applied to the prior main schema; Prisma schema diff reports no differences.
 

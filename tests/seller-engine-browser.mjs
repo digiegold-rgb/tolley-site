@@ -12,9 +12,13 @@ try{
  owner=await createOwnerSession(db,base);
  const u=await db.user.findUniqueOrThrow({where:{email:'security-admin@example.invalid'}});
  const sub=await db.leadSubscriber.create({data:{id:"seller-browser-owner",userId:u.id,farmZips:[],farmCities:[],specialties:[]}});
+ await db.crmActivity.create({data:{id:'grid-research:'+sub.id,subscriberId:sub.id,type:'grid_research',title:'Synthetic MLS context',metadata:{observedAt:new Date().toISOString(),reportAt:new Date().toISOString(),replicaAt:new Date().toISOString(),status:'ready',candidates:[{id:'fixture',address:'Record no longer available',city:'Independence',status:'Unknown',present:false,price:null,signals:[],agent:'',office:''}]}}});
  await context.addCookies(owner.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));
  await page.goto(base+'/leads/seller-engine',{waitUntil:'networkidle'});
  await page.getByRole('heading',{name:'Turn interest into your next listing.'}).waitFor();
+ await page.getByRole('heading',{name:'MLS research opportunities'}).waitFor();
+ await page.getByText('Review 1 local research candidates',{exact:true}).click();
+ await page.getByText('Missing from the current replica. Status and availability are unknown.',{exact:true}).waitFor();
  await page.getByText('Prepare a campaign',{exact:true}).click();
  await page.getByRole('button',{name:'Save draft',exact:true}).click();
  await page.getByRole('heading',{name:/Personal selling plan · Version 1/}).waitFor();
