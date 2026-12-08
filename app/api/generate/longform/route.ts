@@ -6,7 +6,7 @@ import { LONGFORM_RUN_RECIPE, runId, remainingRenderEstimate, isRunActive } from
 import { generateLongformBeat, stitchLongform } from "@/lib/generate-longform-actions";
 import { serializeJob } from "@/lib/generate-job-store";
 import { falPublicLongformStatus } from "@/lib/generate-motion";
-import { canStitchLongform, emptyLongformQueue, estimateLongform, estimateLongformQueue,
+import { applyLongformSettings, canStitchLongform, emptyLongformQueue, estimateLongform, estimateLongformQueue,
   nextGeneratableLongformBeat, parseLongformQueue, patchLongformBeat, planLongformQueue,
   setLongformBeatStatus, type BeatStatus, type LongformQueue } from "@/lib/generate-longform";
 import { reconcileLongformParent } from "@/lib/generate-longform-advance";
@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "save") {
-      if (body.queue) queue = parseLongformQueue(body.queue);
+      if (body.queue) queue = applyLongformSettings(queue, parseLongformQueue(body.queue));
     } else if (action === "plan") {
       const source =
         typeof body.sourceImageUrl === "string" ? body.sourceImageUrl : queue.source_image_url;
