@@ -465,6 +465,7 @@ model Listing {
 }
 
 model Lead {
+  intelligenceJobs LeadIntelligenceJob[]
   foreclosurePipeline LeadPipeline?
   ownerSubscriberId String?
   customerState CustomerLeadState[]
@@ -563,6 +564,9 @@ model ListingEnrichment {
 }
 
 model LeadSubscriber {
+  intelligenceKeys LeadServiceKey[]
+  intelligenceJobs LeadIntelligenceJob[]
+  sellerCampaigns SellerCampaign[]
   id                   String   @id @default(cuid())
   userId               String   @unique
   tier                 String   @default("starter")
@@ -7295,4 +7299,46 @@ model HousingDossierEvent {
  kind String
  note String
  createdAt DateTime @default(now()) @db.Timestamptz
+}
+
+model LeadServiceKey {
+ id String @id
+ subscriberId String
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ label String
+ keyHash String @unique
+ scopes String[]
+ expiresAt DateTime @db.Timestamptz
+ revokedAt DateTime? @db.Timestamptz
+ lastUsedAt DateTime? @db.Timestamptz
+ createdAt DateTime @default(now()) @db.Timestamptz
+}
+model LeadIntelligenceJob {
+ id String @id
+ subscriberId String
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ leadId String
+ lead Lead @relation(fields:[leadId],references:[id],onDelete:Cascade)
+ inputHash String
+ input Json
+ status String @default("pending")
+ leaseUntil DateTime? @db.Timestamptz
+ attempts Int @default(0)
+ createdAt DateTime @default(now()) @db.Timestamptz
+ updatedAt DateTime @default(now()) @db.Timestamptz
+ @@index([subscriberId,status,createdAt],map:"LeadIntelligenceJob_queue")
+}
+model SellerCampaign {
+ id String @id
+ subscriberId String
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ version Int @default(1)
+ config Json
+ configHash String
+ status String @default("draft")
+ approvedHash String?
+ approvedBy String?
+ approvedAt DateTime? @db.Timestamptz
+ createdAt DateTime @default(now()) @db.Timestamptz
+ updatedAt DateTime @default(now()) @db.Timestamptz
 }

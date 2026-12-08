@@ -32,8 +32,8 @@ export function SellerPricingReview({areaLabel}:{areaLabel:string}) {
     }
   }
   return <section id="pricing-review" aria-labelledby="seller-review-title" className="housing-panel scroll-mt-6">
-    <h2 id="seller-review-title" className="text-2xl font-semibold">What’s my home worth?</h2>
-    <p className="housing-muted mt-2 max-w-3xl">Request a comparative market analysis from Jared. He’ll review recent comparable sales, competing listings and your home’s condition, then discuss a pricing range and next steps with you.</p>
+    <h2 id="seller-review-title" className="text-2xl font-semibold">Get your personal selling plan</h2>
+    <p className="housing-muted mt-2 max-w-3xl">Ask Jared for a supported price range, estimated proceeds and practical preparation steps. He’ll review recent comparable sales, competing listings and your home’s condition, then discuss a pricing range and next steps with you.</p>
     {state==="saved" ? <div className="housing-notice mt-5" role="status"><strong>Your pricing review request is saved.</strong><p>Jared will reply using the contact details you provided. You can also <a className="underline" href={"tel:+1"+HM_CONTACT_PHONE.replace(/\D/g,"")}>call {HM_CONTACT_PHONE}</a>.</p></div> :
     <form onSubmit={submit} className="mt-5 grid gap-4 sm:grid-cols-2">
       {areaLabel && <p className="housing-muted text-sm sm:col-span-2">Market area included with this request: {areaLabel}.</p>}

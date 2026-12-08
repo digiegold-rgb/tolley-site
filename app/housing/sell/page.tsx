@@ -26,9 +26,9 @@ export default async function SellPage({searchParams}:{searchParams:Promise<{are
       <SeasonalAccent/>
       <div>
       <p className="mb-3 text-sm font-semibold">{areaLabel}</p>
-      <h1>What could your home sell for?</h1>
+      <h1>Your price. Your proceeds. Your next move.</h1>
       <p className="mt-5 max-w-2xl text-xl font-semibold">{HM_LISTING_FEE_OFFER}</p>
-      <div className="mt-4 sm:mt-6 flex flex-wrap items-center gap-4"><a className="housing-primary" href="#pricing-review">Request a pricing review</a><a className="housing-hero-contact" href="#seller-net">Estimate my proceeds</a></div>
+      <div className="mt-4 sm:mt-6 flex flex-wrap items-center gap-4"><a className="housing-primary" href="#pricing-review">Get my selling plan</a><a className="housing-hero-contact" href="#seller-net">Estimate my proceeds</a></div>
       <p className="mt-3 max-w-2xl text-lg">Explore your local market and what you might take home. For a price range specific to your property, ask Jared to review comparable sales, condition and timing.</p>
       </div>
       <div className="flex items-center gap-3 border-t border-white/25 pt-5 md:block md:border-t-0 md:border-l md:pl-6 md:pt-0">

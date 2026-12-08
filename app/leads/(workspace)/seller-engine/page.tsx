@@ -1,0 +1,20 @@
+import Link from 'next/link';
+import {prisma} from '@/lib/prisma';
+import {requireOwnerTool} from '@/lib/leads/owner-tool-auth';
+import SellerCampaignEditor from '@/components/leads/seller-campaign-editor';
+export const dynamic='force-dynamic';
+function Brief({metadata}:{metadata:unknown}){const b=(metadata as {brief?:{identity:string;questions:string[];unknowns:string[];facts:{type:string;value:string;sourceUrl:string}[]}})?.brief;if(!b)return null;return <div className="mt-4 space-y-3 text-sm"><p>Identity: {b.identity.replaceAll('_',' ')}</p>{b.facts.map((f,i)=><p key={i}>{f.type}: {f.value} · <a className="underline" href={f.sourceUrl}>Source</a></p>)}<h4 className="font-semibold">Questions for your conversation</h4><ul className="list-disc space-y-1 pl-5">{b.questions.map(q=><li key={q}>{q}</li>)}</ul><h4 className="font-semibold">Still to confirm</h4><ul className="list-disc space-y-1 pl-5 text-white/65">{b.unknowns.map(q=><li key={q}>{q}</li>)}</ul></div>;}
+export default async function SellerEngine(){
+ const session=await requireOwnerTool('/leads/seller-engine');
+ const sub=await prisma.leadSubscriber.findUnique({where:{userId:session.user!.id!}});
+ if(!sub||sub.status!=='active')return <p>Activate your owner workspace in Today.</p>;
+ const [activity,jobs,campaigns]=await Promise.all([
+ prisma.crmActivity.findMany({where:{subscriberId:sub.id,type:{in:['intelligence_inquiry','intelligence_brief','skip_sherpa_verification','daily_conversation','daily_appointment']}},orderBy:{createdAt:'desc'},take:50}),
+ prisma.$queryRaw<{status:string;count:number}[]>`SELECT status,count(*)::int AS count FROM "LeadIntelligenceJob" WHERE "subscriberId"=${sub.id} GROUP BY status`,
+ prisma.$queryRaw<{id:string;version:number;status:string;config:{name:string}}[]>`SELECT id,version,status,config FROM "SellerCampaign" WHERE "subscriberId"=${sub.id} ORDER BY "createdAt" DESC LIMIT 20`,
+ ]);
+ return <main className="mx-auto max-w-5xl space-y-7 p-4 sm:p-8"><header><p className="text-sm uppercase tracking-widest text-teal-300">T-Agent · Seller acquisition</p><h1 className="mt-3 text-3xl font-semibold sm:text-4xl">Turn interest into your next listing.</h1><p className="mt-3 max-w-2xl text-white/65">Find the opportunity. Check the facts. Give the seller a useful plan. Keep every conversation moving.</p><nav className="mt-5 flex flex-wrap gap-5 text-teal-300"><Link href="/leads">Today & follow-ups</Link><Link href="/housing/sell">Preview the seller offer</Link><Link href="/hq/housing-acquisition">Replies & outcomes</Link><Link href="/hq/client-dossiers">Client selling plans</Link></nav></header>
+ <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">{['pending','running','complete'].map(status=><div key={status} className="rounded-xl border border-white/10 p-5"><p className="text-3xl font-semibold">{jobs.find(j=>j.status===status)?.count||0}</p><p className="mt-2 text-white/60">{status==='complete'?'Briefs completed':status==='pending'?'Waiting for research':'Research in progress'}</p></div>)}<div className="rounded-xl border border-white/10 p-5"><p className="text-3xl font-semibold">{campaigns.filter(c=>c.status==='approved').length}</p><p className="mt-2 text-white/60">Approved campaigns</p></div></section>
+ <SellerCampaignEditor campaigns={campaigns}/>
+ <section><h2 className="text-xl font-semibold">Evidence and conversations</h2>{!activity.length&&<p className="mt-4 text-white/60">New inquiries and verification results will appear here. Research alone is not a conversation.</p>}{activity.map(a=><article key={a.id} className="mt-4 rounded-xl border border-white/10 p-5"><p className="text-xs text-white/45">{a.createdAt.toISOString()} · {a.type.replaceAll('_',' ')}</p><h3 className="mt-2 font-semibold">{a.title}</h3>{a.description&&<p className="mt-2 whitespace-pre-wrap text-sm text-white/65">{a.description}</p>}{a.type==='intelligence_brief'&&<Brief metadata={a.metadata}/>}{a.leadId&&<Link className="mt-3 inline-block text-teal-300 underline" href={'/leads/'+encodeURIComponent(a.leadId)}>Open lead</Link>}</article>)}</section></main>;
+}
