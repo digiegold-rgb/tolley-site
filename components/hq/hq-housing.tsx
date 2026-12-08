@@ -8,6 +8,7 @@ export const HOUSING_AGENT_GUIDE = "/research/your-kc-homes-agent-guide-2026-12.
 export const HOUSING_AGENT_PDF = "/research/your-kc-homes-agent-guide-2026-12.pdf";
 
 const ownerTools = [
+  { name: "Spark Live", href: "/leads/tools/spark", label: "Watch lead research", description: "Follow Spark health, recorded lead checks, the research queue, and work that needs your review." },
   { name: "Client property dossiers", href: "/hq/client-dossiers", label: "Prepare analysis", description: "Record a client’s request, review property and loan scenarios with sources, prepare an appointment invitation and save outcomes." },
   { name: "Housing intelligence", href: "/hq/housing-intelligence", label: "Open intelligence", description: "Check the listing feed and Spark health, review parcel and recorded mortgage evidence, manage AI access, and record inquiry outcomes." },
   { name: "Shared buyer comparisons", href: "/hq/housing-workspaces", label: "Review buyer workspaces", description: "See the homes, cost assumptions and destinations buyers chose to save and share with you." },

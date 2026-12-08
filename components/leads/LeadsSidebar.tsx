@@ -229,6 +229,7 @@ export default function LeadsSidebar({
       </SidebarSection>
 
       {owner && <SidebarSection label="Your business">
+        <SidebarLink item={{ href: "/leads/tools/spark", label: "Spark Live", icon: CockpitIcon, match: /^\/leads\/tools\/spark$/ }} />
         <SidebarLink item={{ href: "/leads/tools", label: "All business tools", icon: AdminIcon, match: /^\/leads\/tools$/ }} />
         <SidebarLink item={{ href: "/leads/tools/probate", label: "Seller research", icon: PeopleIcon, match: /^\/leads\/tools\/(probate|distress)$/ }} />
         <SidebarLink item={{ href: "/leads/tools/neighborhoods", label: "Marketing visibility", icon: MarketingIcon, match: /^\/leads\/tools\/(neighborhoods|maps|ai-overview|reviews)$/ }} />
