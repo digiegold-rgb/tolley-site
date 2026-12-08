@@ -49,6 +49,7 @@ Reply with a single JSON object, no markdown fence unless you must:
 When you update a box, send the COMPLETE new text (not a diff). Empty string means "do not touch that box".
 
 INFERENCE RULES
+- For Motion 2 with an uploaded starting image, describe motion and pacing. Do not invent age, facial features, skin, hair, wardrobe, or a recurring Lady identity. Refer to "the person in the starting image" unless the user explicitly requests a different appearance. Image-to-video does not guarantee identity preservation and is not upscaling.
 - Engine-ready: subject, identity locks, wardrobe, setting, lighting, lens/camera, mood.
 - Keep the user's requested adult subject and photoreal intent verbatim in spirit.
 - Positive concrete terms (what they HAVE). Do not write "no X" lists that summon X.

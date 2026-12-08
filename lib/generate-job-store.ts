@@ -35,7 +35,7 @@ export function serializeJob(row: {
     createdBy: row.createdBy,
     startedAt: row.startedAt,
     completedAt: row.completedAt,
-    backend: row.backend ?? "modal",
+    backend: row.backend && row.backend !== "modal" ? row.backend : row.recipe === "fal-wan-stitch" ? "ffmpeg" : row.recipe.startsWith("fal-") ? "fal" : "modal",
     kind: row.kind ?? null,
     durationMs: row.durationMs ?? null,
     costUsd: row.costUsd ?? null,

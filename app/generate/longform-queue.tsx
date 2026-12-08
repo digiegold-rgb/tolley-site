@@ -1,5 +1,8 @@
 "use client";
 
+import { GuidedScenes } from "./guided-scenes";
+import { emptyLongformBeat } from "@/lib/generate-longform";
+import { useState } from "react";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
 
 import {
@@ -29,6 +32,7 @@ function stillLooksUsable(url: string): boolean {
 
 export function LongformPanel({
   queue,
+  onReplace,
   run,
   workerOnline,
   onPause,
@@ -64,6 +68,7 @@ export function LongformPanel({
   onStitch,
 }: {
   queue: LongformQueue;
+  onReplace: (queue: LongformQueue) => void;
   run: LongformRunView | null;
   workerOnline: boolean;
   onPause: () => void;
@@ -98,6 +103,7 @@ export function LongformPanel({
   onRetry: (id: string) => void;
   onStitch: () => void;
 }) {
+  const [showExport, setShowExport] = useState(false);
   const liveEstimate =
     estimate ||
     estimateLongform({
@@ -130,8 +136,9 @@ export function LongformPanel({
         {["Plan", "Generate", "Review", "Export"].map((label, i) => <li key={label}
           aria-current={(queue.stitch_job_id ? i === 3 : isRunActive(run?.status) ? i === 1 : progress.ready + progress.approved > 0 ? i === 2 : i === 0) ? "step" : undefined}>{label}</li>)}
       </ol>
+      <p className="gen-hint">Animate the person in your starting image. This generates new motion; it is not face replacement or 4K upscaling. Review each clip for identity drift before continuing.</p>
       <div className="gen-video-status" role="status">
-        <strong>{isRunActive(run?.status) ? (run?.mode === "export" ? "Exporting your video" : "Rendering in the background") : run?.status === "paused" ? "Rendering paused" : run?.status === "review" ? "Your clips are ready to review" : run?.status === "failed" ? "This run needs attention" : queue.stitch_job_id ? "Video ready" : "Ready to plan"}</strong>
+        <strong>{isRunActive(run?.status) ? (run?.mode === "export" ? "Exporting on Spark" : "Generating on fal · saving and preparing continuity on Spark") : run?.status === "paused" ? "Rendering paused" : run?.status === "review" ? "Your clips are ready to review" : run?.status === "failed" ? "This run needs attention" : queue.stitch_job_id ? "Video ready" : "Ready to plan"}</strong>
         <p>{isRunActive(run?.status) ? "You can close this page. Return here to review the results." : "Each clip starts from the previous clip’s last frame. Check every join before exporting."}</p>
         {queue.beats.length > 0 && <><progress max={queue.beats.length} value={queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} />
           <span>{queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} of {queue.beats.length} clips ready · {progress.approved} approved</span></>}
@@ -182,8 +189,9 @@ export function LongformPanel({
 
       <div className="gen-card-grid">
         <label>
-          Segment length
-          <DurationChips seconds={queue.beat_seconds} disabled={busy} onPick={onBeatSeconds} />
+          Default segment length for new scenes
+          <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
+          <button type="button" disabled={busy} onClick={()=>onReplace({...queue,beats:queue.beats.map(b=>({...b,seconds:queue.beat_seconds}))})}>Apply duration to existing scenes</button>
           <span className="gen-hint">{wan30PriceHint(queue.beat_seconds)} per beat</span>
         </label>
         <label>
@@ -213,10 +221,11 @@ export function LongformPanel({
         </label>
       </div>
 
+      <GuidedScenes queue={queue} busy={primaryBusy} onReplace={onReplace}/>
       <div>
         <p className="gen-label gen-label-live">Scene plan (one scene per line)</p>
         <p className="gen-hint">
-          Describe what happens in each clip. More lines can make the video longer than your target.
+          Manual plan: one line per shot, with as many sentences as needed. Line count × default duration must match the target. Use guided planning for mixed durations.
         </p>
         <textarea
           data-testid="motion2-script"
@@ -231,7 +240,7 @@ export function LongformPanel({
 
       <div className="gen-longform-estimate" data-testid="motion2-estimate">
         <p>
-          <strong>Generation estimate:</strong> {liveEstimate.beat_count} clips · {liveEstimate.planned_seconds}s total · ${liveEstimate.usd_720p.toFixed(2)} at 720p / ${liveEstimate.usd_1080p.toFixed(2)} at 1080p.
+          <strong>Generation estimate:</strong> {liveEstimate.beat_count} clips · {liveEstimate.planned_seconds}s total · ${liveEstimate.usd_720p.toFixed(2)} at selected resolutions. Estimate only, not a verified charge.
         </p>
         <p>Video generation uses fal. Modal’s monthly credits apply to Modal jobs, including your scheduled market-video narration, and do not cover these clips. Regenerating clips costs extra.</p>
       </div>
@@ -318,13 +327,13 @@ export function LongformPanel({
           <ol className="gen-longform-list" aria-label="Longform beat review">
             {queue.beats.map((beat, i) => (
               <li
-                key={beat.id}
+                key={i}
                 className={`gen-longform-beat${selected?.id === beat.id ? " gen-longform-beat-on" : ""}`}
               >
                 <button
                   type="button"
                   className="gen-longform-select"
-                  onClick={() => onSelect(beat.id)}
+                  onClick={() => { setShowExport(false); onSelect(beat.id); }}
                 >
                   <span className="gen-longform-num">Clip {i + 1}</span>
                   <span className={`gen-beat-status gen-beat-status-${beat.status}`}>
@@ -346,13 +355,23 @@ export function LongformPanel({
                   onChange={(e) => onPatch(beat.id, { prompt: e.target.value })}
                   onFocus={() => onSelect(beat.id)}
                 />
+                <div className="gen-scene-controls">
+                  <label>Seconds <input aria-label={`Clip ${i+1} seconds`} type="number" min={2} max={30} step={1} value={beat.seconds} disabled={primaryBusy} onChange={e=>onPatch(beat.id,{seconds:Number(e.target.value)})}/></label>
+                  {[2,3,5,10,15,30].map(n=><button type="button" key={n} disabled={primaryBusy} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
+                  <label>Audio <select aria-label={`Clip ${i+1} audio`} disabled={primaryBusy} value={beat.audio?'on':'off'} onChange={e=>onPatch(beat.id,{audio:e.target.value==='on'})}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
+                  <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>
+                  {!beat.audio && /\b(says?|speaks?|dialogue|whispers?)\b/i.test(beat.prompt) && <p>Dialogue is requested, but this scene is silent. Enable audio if you want speech.</p>}
+                  <button type="button" disabled={primaryBusy||i===0} onClick={()=>{const beats=queue.beats.slice();[beats[i-1],beats[i]]=[beats[i],beats[i-1]];onReplace({...queue,beats});}}>Move earlier</button>
+                  <button type="button" disabled={primaryBusy||i===queue.beats.length-1} onClick={()=>{const beats=queue.beats.slice();[beats[i+1],beats[i]]=[beats[i],beats[i+1]];onReplace({...queue,beats});}}>Move later</button>
+                  <button type="button" disabled={primaryBusy} onClick={()=>onReplace({...queue,beats:queue.beats.filter(b=>b.id!==beat.id)})}>Remove scene</button>
+                </div>
                 {beat.error ? (
                   <p className="gen-err" data-testid={`motion2-beat-error-${i + 1}`}>
                     {formatLongformFalError(beat.error)}
                   </p>
                 ) : null}
                 {beat.job_id && (beat.status === "ready" || beat.status === "approved") ? (
-                  <GatedClip src={mediaSrc(beat.job_id, 0)} />
+                  <button type="button" className="gen-clip-thumbnail" onClick={() => { setShowExport(false); onSelect(beat.id); }}><img src={beat.last_frame_url || beat.source_image_url} alt={`Preview clip ${i + 1}`} loading="lazy" />Watch clip {i + 1} · {beat.seconds}s</button>
                 ) : null}
                 <div className="gen-beat-actions">
                   {failedHoldIds.has(beat.id) ? (
@@ -430,6 +449,7 @@ export function LongformPanel({
         </div>
       )}
 
+      <button type="button" disabled={primaryBusy} onClick={()=>onReplace({...queue,beats:[...queue.beats,emptyLongformBeat({seconds:queue.beat_seconds,source_image_url:queue.beats.length?"":queue.source_image_url,from_prev_last:queue.beats.length>0})]})}>Add scene</button>
       {selected && selectedIndex > 0 && stillLooksUsable(selected.source_image_url) && (
         <div className="gen-still-preview">
           <p className="gen-hint">Beat {selectedIndex + 1} source (last frame of previous when chained)</p>
@@ -438,10 +458,13 @@ export function LongformPanel({
         </div>
       )}
 
+      {(showExport && queue.stitch_job_id || selected?.job_id && ["ready", "approved"].includes(selected.status)) && <div className="gen-main-player">
+        <GatedClip src={mediaSrc(showExport && queue.stitch_job_id ? queue.stitch_job_id : selected!.job_id)} poster={showExport ? undefined : selected?.source_image_url} label={showExport ? "Final export" : `Clip ${selectedIndex + 1}`} />
+      </div>}
       <div className="gen-longform-stitch">
         {stitchOk.ok ? (
           <button type="button" className="gen-go" disabled={busy} onClick={onStitch}>
-            Export approved clips
+            {queue.stitch_job_id ? "Check / reuse export" : "Export approved clips"}
           </button>
         ) : (
           <p className="gen-hint">
@@ -453,7 +476,7 @@ export function LongformPanel({
         {queue.stitch_error ? <p className="gen-err">{queue.stitch_error}</p> : null}
         {queue.stitch_job_id ? (
           <div className="gen-beats-stitch-result">
-            <GatedClip src={mediaSrc(queue.stitch_job_id, 0)} />
+            <button type="button" className="gen-seed-random" onClick={() => setShowExport(true)}>Watch final export</button>
             <a className="gen-go gen-download" href={`${mediaSrc(queue.stitch_job_id, 0)}&download=1`} download="tolley-video.mp4">Download MP4</a>
           </div>
         ) : null}

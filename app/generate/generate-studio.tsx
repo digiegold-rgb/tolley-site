@@ -102,6 +102,7 @@ import {
   applyLady2LongformStill,
   applyLocalLongformBeatPatch,
   applyLongformSettings,
+  reconcileSceneEdits,
   bindLongformQueueToJobs,
   emptyLongformQueue,
   estimateLongformQueue,
@@ -868,6 +869,8 @@ export default function GenerateStudio() {
     note?: string;
     already_running?: boolean;
   }> {
+    if (longformDirty.current && !["save", "plan", "estimate", "pause-background"].includes(action)) await longformAction("save");
+    const editRevision = longformEditRevision.current;
     const r = await fetch("/api/generate/longform", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -899,7 +902,8 @@ export default function GenerateStudio() {
     };
     if ("run" in j) { setBackgroundRun(j.run || null); backgroundRunRef.current = j.run || null; }
     if (typeof j.workerOnline === "boolean") setBackgroundWorkerOnline(j.workerOnline);
-    if (j.queue) {
+    if (j.queue && editRevision === longformEditRevision.current) {
+      longformDirty.current = false;
       const next = parseLongformQueue(j.queue);
       longformQueueRef.current = next;
       setLongformQueue(next);
@@ -927,8 +931,15 @@ export default function GenerateStudio() {
     return j;
   }
 
+  const longformDirty = useRef(false);
+  const longformEditRevision = useRef(0);
+  const longformRefreshing = useRef(false);
   function commitLongformLocal(next: LongformQueue) {
-    next = applyLongformSettings(longformQueueRef.current, next);
+    longformEditRevision.current++;
+    longformDirty.current = true;
+    const selectedIndex = longformQueueRef.current.beats.findIndex(b => b.id === selectedLongformBeatId);
+    next = reconcileSceneEdits(longformQueueRef.current, applyLongformSettings(longformQueueRef.current, next));
+    if (selectedIndex >= 0) setSelectedLongformBeatId(next.beats[selectedIndex]?.id || next.beats[0]?.id || null);
     longformQueueRef.current = next;
     setLongformQueue(next);
     setLongformEstimate(estimateLongformQueue(next));
@@ -940,6 +951,11 @@ export default function GenerateStudio() {
   }
 
   async function refreshLongformQueue() {
+    if (longformRefreshing.current || longformDirty.current) return;
+    longformRefreshing.current = true;
+    const revision = longformEditRevision.current;
+    const requestedId = longformJobIdRef.current;
+    try {
     const q = await fetch(queueGetUrl("/api/generate/longform", longformJobIdRef.current), {
       cache: "no-store",
     });
@@ -952,6 +968,7 @@ export default function GenerateStudio() {
       children?: ModalJob[];
       estimate?: LongformEstimate;
     };
+    if (revision !== longformEditRevision.current || requestedId !== longformJobIdRef.current) return;
     setBackgroundRun(data.run || null);
     backgroundRunRef.current = data.run || null;
     setBackgroundWorkerOnline(data.workerOnline === true);
@@ -967,6 +984,7 @@ export default function GenerateStudio() {
     }
     if (data.estimate) setLongformEstimate(data.estimate);
     if (data.job?.id) bindLongformId(data.job.id);
+    } finally { longformRefreshing.current = false; }
   }
 
   async function generateLongformClip(id: string, opts?: { retry?: boolean }) {
@@ -2748,6 +2766,7 @@ export default function GenerateStudio() {
             </>
           ) : mode === "motion2" ? (
             <LongformPanel
+              onReplace={commitLongformLocal}
               queue={longformQueue}
               run={backgroundRun}
               workerOnline={backgroundWorkerOnline}
@@ -3111,7 +3130,7 @@ export default function GenerateStudio() {
             </p>
           )}
           {error && <p className="gen-err">{error}</p>}
-          {resultUrl && libraryUnlocked && (
+          {resultUrl && libraryUnlocked && mode !== "motion2" && (
             <div className="gen-result">
               {resultIsVideo ? (
                 <GatedClip

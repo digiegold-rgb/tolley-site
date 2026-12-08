@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { formatFalError } from "./fal";
 import { NextResponse } from "next/server";
 import { isBlockedStudioRequest } from "./generate-director";
@@ -146,6 +147,8 @@ export async function generateLongformBeat(
   const child = await prisma.generateJob.create({
     data: {
       status: "queued",
+      backend: "fal",
+      kind: "longform",
       recipe: parsed.end_image_url ? "fal-wan-flf2v" : "fal-wan-i2v",
       cardJson: storedCard,
       createdBy,
@@ -252,9 +255,25 @@ export async function stitchLongform(createdBy: string, queue: LongformQueue, qu
     clips.push(await readableToBuffer(fetched.body));
   }
 
+  const hash = createHash("sha256").update("concat_copy:v1").update(JSON.stringify(jobIds));
+  for (const clip of clips) hash.update(clip);
+  const exportKey = hash.digest("hex");
+  const prior = await prisma.generateJob.findMany({where:{recipe:STITCH_RECIPE,status:"done",cardJson:{path:["queue_id"],equals:saved.row.id}},orderBy:{createdAt:"desc"},take:100});
+  const reusable = prior.find(row => { const card=row.cardJson as Record<string,unknown>; return card.queue_id===saved.row.id && card.export_key===exportKey; });
+  if (reusable?.outputUrls[0]) {
+    try {
+      const media=await fetchStoredJobImage(reusable.id,reusable.outputUrls[0]);
+      if (!Buffer.isBuffer(media.body)) await media.body.cancel();
+      const next={...saved.queue,stitch_job_id:reusable.id,stitch_error:""};
+      await prisma.generateJob.update({where:{id:saved.row.id},data:{cardJson:next}});
+      return NextResponse.json({queue:next,stitch:serializeJob(reusable),reused:true});
+    } catch { /* Missing output: build a fresh export from the verified clips. */ }
+  }
   const stitchRow = await prisma.generateJob.create({
     data: {
       status: "running",
+      backend: "spark",
+      kind: "export",
       recipe: STITCH_RECIPE,
       cardJson: {
         recipe: STITCH_RECIPE,
@@ -262,6 +281,7 @@ export async function stitchLongform(createdBy: string, queue: LongformQueue, qu
         beat_job_ids: jobIds,
         longform: true,
         stitch_mode: "concat_copy",
+        export_key: exportKey,
       },
       createdBy,
       startedAt: new Date(),

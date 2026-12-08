@@ -6,7 +6,7 @@ import { LONGFORM_RUN_RECIPE, runId, remainingRenderEstimate, isRunActive } from
 import { generateLongformBeat, stitchLongform } from "@/lib/generate-longform-actions";
 import { serializeJob } from "@/lib/generate-job-store";
 import { falPublicLongformStatus } from "@/lib/generate-motion";
-import { applyLongformSettings, canStitchLongform, emptyLongformQueue, estimateLongform, estimateLongformQueue,
+import { reconcileSceneEdits, applyLongformSettings, canStitchLongform, emptyLongformQueue, estimateLongform, estimateLongformQueue,
   nextGeneratableLongformBeat, parseLongformQueue, patchLongformBeat, planLongformQueue,
   setLongformBeatStatus, type BeatStatus, type LongformQueue } from "@/lib/generate-longform";
 import { reconcileLongformParent } from "@/lib/generate-longform-advance";
@@ -133,6 +133,7 @@ export async function POST(req: NextRequest) {
       if (action === "pause-background") {
         await prisma.generateJob.updateMany({ where: { id: runId(loaded.row.id), status: { in: ["queued", "running"] } }, data: { status: "paused" } });
       } else {
+        if (action === "export-background" && existing?.mode === "export" && isRunActive(existing.status)) return NextResponse.json({queue,job:serializeJob(loaded.row),run:existing,reused:true,workerOnline:true,estimate:publicEstimate(queue)});
         if (isRunActive(existing?.status)) return jsonError("This video already has a background run.", 409);
         if (!await longformWorkerHealthy()) return jsonError("Background worker is offline. No rendering has been charged.", 503);
         const exporting = action === "export-background";
@@ -166,8 +167,10 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === "save") {
-      if (body.queue) queue = applyLongformSettings(queue, parseLongformQueue(body.queue));
+      if (body.queue) queue = reconcileSceneEdits(queue, applyLongformSettings(queue, parseLongformQueue(body.queue)));
     } else if (action === "plan") {
+      const lines = String(body.script ?? queue.script).split(/\r?\n/).filter(line=>line.trim() && !line.trim().startsWith("#"));
+      if (lines.length && lines.length * Number(body.beatSeconds ?? queue.beat_seconds) !== Number(body.targetSeconds ?? queue.target_seconds)) return jsonError("Scene count × segment length must match the target. Edit the target or use guided scene planning for mixed durations.",400);
       const source =
         typeof body.sourceImageUrl === "string" ? body.sourceImageUrl : queue.source_image_url;
       if (!source.trim()) return jsonError("Keep still required to plan beats", 400);
