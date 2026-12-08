@@ -4,6 +4,7 @@ import {prisma} from '../lib/prisma';
 import {POST as intake,GET as lookup} from '../app/api/svc/leads/route';
 import {POST as claim} from '../app/api/svc/lead-jobs/route';
 import {POST as enrich,GET as brief} from '../app/api/svc/leads/[id]/[action]/route';
+import {POST as gridResearch} from '../app/api/svc/seller-research/route';
 import {enqueueHousingInquiry} from '../lib/leads/intelligence-queue';
 async function main(){
  if(process.env.DATABASE_URL!=='postgresql://postgres@127.0.0.1:55476/tolley_seller_acquisition')throw Error('Dedicated isolated DB required');
@@ -30,6 +31,12 @@ async function main(){
  const action=await prisma.leadAction.create({data:{receiptToken:randomUUID(),subsite:'homes',action:'request_realtor_consult',name:'Site Seller',email:'website@example.invalid',structured:{intent:'seller'}}});
  await prisma.$transaction(async tx=>{await enqueueHousingInquiry(tx,action.id);await enqueueHousingInquiry(tx,action.id);});
  assert.equal(await prisma.lead.count({where:{id:'housing-lead:'+action.id}}),1);
+ const grid={observedAt:new Date().toISOString(),replicaAt:new Date().toISOString(),reportAt:new Date().toISOString(),status:'ready',candidates:[]};
+ assert.equal((await gridResearch(req('/api/svc/seller-research','POST',grid))).status,403);
+ await prisma.$executeRaw`UPDATE "LeadServiceKey" SET scopes=array_append(scopes,'research:write') WHERE id=${keyId}`;
+ assert.equal((await gridResearch(req('/api/svc/seller-research','POST',grid))).status,200);
+ assert.equal((await gridResearch(req('/api/svc/seller-research','POST',{...grid,observedAt:new Date(Date.now()-60000).toISOString()}))).status,409);
+ assert.equal((await gridResearch(req('/api/svc/seller-research','POST',{...grid,observedAt:new Date(Date.now()+120000).toISOString()}))).status,400);
  await prisma.$executeRaw`UPDATE "LeadServiceKey" SET scopes=ARRAY['brief:read'] WHERE id=${keyId}`;
  assert.equal((await intake(req('/api/svc/leads','POST',input,'new'))).status,403);
  await prisma.$executeRaw`UPDATE "LeadServiceKey" SET "revokedAt"=now() WHERE id=${keyId}`;

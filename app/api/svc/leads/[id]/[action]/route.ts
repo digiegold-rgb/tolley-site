@@ -20,7 +20,7 @@ export async function POST(req:Request,ctx:Context){try{
  const idem=req.headers.get('idempotency-key');if(!idem||idem.length>150)throw new PipelineError('Idempotency-Key required',400);
  const result=await prisma.$transaction(async tx=>{
  const lead=await tx.lead.findFirst({where:{id,ownerSubscriberId:key.subscriberId},select:{id:true}});if(!lead)throw new PipelineError('Lead unavailable',404);
- const jobs=await tx.$queryRaw<{id:string;input:unknown;status:string}[]>`SELECT id,input,status FROM "LeadIntelligenceJob" WHERE id=${idem} AND "leadId"=${id} AND "subscriberId"=${key.subscriberId} LIMIT 1`;
+ const jobs=await tx.$queryRaw<{id:string;input:unknown;status:string}[]>`SELECT id,input,status FROM "LeadIntelligenceJob" WHERE id=${idem} AND "leadId"=${id} AND "subscriberId"=${key.subscriberId} LIMIT 1 FOR UPDATE`;
  if(!jobs[0])throw new PipelineError('Inbound evidence required',409);
  const rid='brief:'+digest(key.subscriberId+':'+id+':'+idem),hash=digest(JSON.stringify(v));
  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${rid}))`;

@@ -37,6 +37,7 @@ async function main(){
  const states=await prisma.$queryRaw<{status:string}[]>`SELECT status FROM "SellerEnrollment" WHERE id=${enrollment.id}`;assert.equal(states[0].status,'replied');
  const replies=await prisma.$queryRaw<{n:number}[]>`SELECT count(*)::int AS n FROM "SellerReply" WHERE "enrollmentId"=${enrollment.id}`;assert.equal(replies[0].n,1);
  assert.equal(await prisma.crmTask.count({where:{subscriberId:sub.id,title:'Reply to interested seller'}}),1);
+ assert.equal(await prisma.leadNotification.count({where:{kind:'seller_reply',leadId:inquiry.id}}),1);
  const next=await add();await enrollSeller(sub.id,cid,next.id,1);
  await deliverSeller(async()=>{throw Error('uncertain transport');},now);
  await deliverSeller(send,now);assert.equal(sent,1);

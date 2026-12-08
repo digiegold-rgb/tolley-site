@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {researchNextStep} from '../lib/leads/grid-research';
 import assert from 'node:assert/strict';
 import {intakeSchema,phoneAnchor,identityDecision,enrichmentSchema,makeBrief,campaignSchema} from '../lib/leads/intelligence-policy';
 test('reject name-only and missing inbound evidence',()=>{
@@ -16,4 +17,11 @@ test('campaign cannot exceed approved limits or reorder cadence',()=>{
  const c={name:'Seller plan',offer:'personalized_selling_plan',cities:['Independence'],newProspectsPerDay:5,messagesPerDay:15,steps:[0,3,8].map(day=>({day,channel:'email',body:'Request your personal selling plan.'}))};
  assert.equal(campaignSchema.safeParse(c).success,true);assert.equal(campaignSchema.safeParse({...c,messagesPerDay:16}).success,false);
  assert.equal(campaignSchema.safeParse({...c,steps:[...c.steps].reverse()}).success,false);
+});
+
+test('MLS presence and current status are never seller availability',()=>{
+ assert.match(researchNextStep({present:false,status:'Expired'},true),/unknown/);
+ assert.match(researchNextStep({present:true,status:'Active'},true),/Listed with a broker/);
+ assert.match(researchNextStep({present:true,status:'Closed'},true),/not a verified sale price/);
+ assert.match(researchNextStep({present:true,status:'Active'},false),/Wait for a fresh/);
 });

@@ -20,10 +20,11 @@ Campaign content is versioned and hashed. Editing invalidates approval. The owne
 
 An attempt is committed before the SMTP call. Timeout, provider uncertainty or interrupted sending becomes `review`, never an automatic resend. Daily caps count uncertain attempts. Reconcile the monitored mailbox before any manual recovery. No delivery-retry button is provided in this release.
 
-The read-only mailbox adapter fetches bounded plain-text content from known senders and deduplicates by Message-ID. Replies, bounces and opt-outs stop pending follow-ups. Reply content and an immediate response task appear in T-Agent. Existing HQ outcomes and linked Today conversations/appointments stop automation. Counts show actual sent messages, reply events, owner-recorded conversations and appointments; no speculative revenue is reported.
+The read-only mailbox adapter fetches bounded plain-text content from known senders and deduplicates by Message-ID. Replies, bounces and opt-outs stop pending follow-ups. Reply content and an immediate response task appear in T-Agent; the existing notification outbox queues a private owner alert without the message body. Existing HQ outcomes and linked Today conversations/appointments stop automation. Counts show actual sent messages, reply events, owner-recorded conversations and appointments; no speculative revenue is reported.
 
 ## Workers
 
+- `grid-research.timer`: every fifteen minutes; publishes twenty local candidates from the existing private daily report, rechecking each against the current read-only replica. A missing/nonviewable record loses its address/price and becomes unknown, never expired. Freshness and existing broker representation are displayed. No owner lookup or outreach is performed.
 - `lead-intelligence.timer`: every two minutes; research credential only, no messaging credential.
 - `broker-intake.timer`: hourly at :07; read-only IMAP on the existing mailbox, exact Marta sender and recognized referral markers, tolerates `Eamil`, preserves Central inquiry times, never opens tracking links. Seven-day bounded lookback; API idempotency prevents duplicate imports.
 - `kc-acquisition-mailbox.timer`: existing five-minute reply/bounce scanner; deploy the revised adapter only after its compatible endpoint is live.
@@ -35,7 +36,7 @@ Runtime files live under `~/tolley-lead-intelligence`; protected keys under `~/.
 
 Completed locally on the disposable PostgreSQL instance `127.0.0.1:55476/tolley_seller_acquisition`:
 
-- 24 policy/discovery/proceeds tests; 16 synthetic Skip Sherpa tests; two worker, three broker parser and two mailbox tests.
+- 25 policy/discovery/proceeds tests; 16 synthetic Skip Sherpa tests; two worker, three broker parser, two mailbox tests and one MLS bridge test.
 - Service integration: concurrent idempotent intake, strict anchors, exclusive queue claims, scoped access/revocation, website enqueue, evidence replay and forbidden vendor confirmation.
 - Owner controls: tenant isolation, phone fallback, human review, interrupted-job recovery and removal/suppression.
 - Delivery integration: confirmed permission, tenant isolation, version invalidation, parallel claims, cadence, daily caps without follow-up starvation, stale mailbox, reply deduplication and uncertain-transport hold. All sends use a fake transport.
@@ -47,6 +48,6 @@ Release order: encrypted production backup; apply only the three named migration
 
 ## Deliberate limits and remaining work
 
-The broader acquisition plan is not fully complete. MLS Grid's private candidate report still needs a durable bridge into this campaign workspace and current representation review. Remine's existing private research/weekday tasks remain separate and are not permission to contact an owner. Existing client dossiers support owner-reviewed values, comparables references and proceeds assumptions; automatic closed-comparable selection is not implemented here. Social/employer search providers and automatic SMS are not connected. Reply alerts currently create immediate CRM tasks; a dedicated push notification remains to be added. Service request auditing records access decisions, not full response outcomes. Research suppression does not delete original inquiries, contracts, receipts or backups.
+The MLS Grid candidate bridge supplies context and current presence/status, but current representation still requires owner review before considering outreach. Remine's existing private research/weekday tasks remain separate and are not permission to contact an owner. Existing client dossiers support owner-reviewed values, comparables references and proceeds assumptions; automatic closed-comparable selection cannot establish supported sale values from this replica because it contains list prices, not verified closing prices. Social/employer search providers and automatic SMS are not connected. Service request auditing records access decisions, not full response outcomes. Research suppression does not delete original inquiries, contracts, receipts or backups.
 
 No claim of live delivery or client acquisition should be made without production receipts and recorded outcomes. A release receipt should record the deployed commit, migration checksums, worker health, feature flags and actual funnel baseline.

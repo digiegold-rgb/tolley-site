@@ -1,4 +1,5 @@
 [
+  {"file":"app/api/svc/seller-research/route.ts","path":"/api/svc/seller-research","audience":"private"},
   {"file":"app/api/hq/lead-intelligence/route.ts","path":"/api/hq/lead-intelligence","audience":"private"},
   {"file":"app/api/hq/lead-service-keys/route.ts","path":"/api/hq/lead-service-keys","audience":"private"},
   {"file":"app/api/hq/seller-campaigns/route.ts","path":"/api/hq/seller-campaigns","audience":"private"},

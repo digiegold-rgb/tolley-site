@@ -6,7 +6,7 @@ import {body,response,failure} from '@/lib/foreclosure/http';
 import {PipelineError} from '@/lib/foreclosure/policy';
 import {digest} from '@/lib/leads/service-auth';
 const schema=z.discriminatedUnion('action',[
- z.object({action:z.literal('create'),label:z.string().trim().min(1).max(100),scopes:z.array(z.enum(['leads:read','leads:write','enrich:write','brief:read'])).min(1),days:z.number().int().min(1).max(90)}).strict(),
+ z.object({action:z.literal('create'),label:z.string().trim().min(1).max(100),scopes:z.array(z.enum(['leads:read','leads:write','enrich:write','brief:read','research:write'])).min(1),days:z.number().int().min(1).max(90)}).strict(),
  z.object({action:z.literal('revoke'),id:z.uuid()}).strict(),
 ]);
 export async function POST(req:Request){try{

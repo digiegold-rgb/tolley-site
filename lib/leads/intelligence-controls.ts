@@ -14,7 +14,10 @@ export async function controlIntelligence(subscriberId:string,ownerId:string,v:z
  return prisma.$transaction(async tx=>{
  if(v.action==='review'){
  const a=await tx.crmActivity.findFirst({where:{id:v.activityId,subscriberId,type:'intelligence_brief'}});
- if(!a)throw new PipelineError('Brief unavailable',404);
+ if(!a||!a.leadId)throw new PipelineError('Brief unavailable',404);
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${'lead-control:'+subscriberId+':'+a.leadId}))`;
+ const currentLead=await tx.lead.findFirstOrThrow({where:{id:a.leadId,ownerSubscriberId:subscriberId}});
+ await assertNotSuppressed(tx,subscriberId,currentLead.ownerPhone,currentLead.ownerEmail);
  const m=a.metadata as {brief:Prisma.InputJsonObject;candidates:z.infer<typeof factSchema>[]};
  const facts=v.decision==='confirmed'?[...new Set(v.factIndexes)].map(i=>({...factSchema.parse(m.candidates[i]),confidence:'confirmed',value:briefText(factSchema.parse(m.candidates[i]).value,24)})):[];
  const brief={...m.brief,identity:v.decision,facts};
@@ -30,6 +33,7 @@ export async function controlIntelligence(subscriberId:string,ownerId:string,v:z
  await tx.crmActivity.create({data:{subscriberId,leadId:j.leadId,type:'intelligence_recovery',title:'Owner retried interrupted research',metadata:{ownerId,jobId:v.jobId}}});
  return {saved:true};
  }
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${'lead-control:'+subscriberId+':'+v.leadId}))`;
  const lead=await tx.lead.findFirst({where:{id:v.leadId,ownerSubscriberId:subscriberId}});if(!lead)throw new PipelineError('Lead unavailable',404);
  for(const hash of anchorHashes(lead.ownerPhone,lead.ownerEmail))await tx.$executeRaw`INSERT INTO "LeadResearchSuppression" (id,"subscriberId","anchorHash") VALUES (${randomUUID()},${subscriberId},${hash}) ON CONFLICT DO NOTHING`;
  await tx.$executeRaw`UPDATE "LeadIntelligenceJob" SET status='suppressed',input='{}'::jsonb,"leaseUntil"=NULL,"updatedAt"=now() WHERE "leadId"=${lead.id} AND "subscriberId"=${subscriberId}`;

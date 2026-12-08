@@ -12,6 +12,7 @@ export async function recordSellerReply(tx:Prisma.TransactionClient,input:{email
  if(!inserted)continue;
  const link=await tx.crmActivity.findUnique({where:{id:'housing-intel:'+row.inquiryId},select:{leadId:true}});
  await tx.crmActivity.create({data:{id,subscriberId:row.subscriberId,leadId:link?.leadId,type:'seller_'+input.event,title:input.event==='reply'?'Seller replied — your conversation is ready':'Seller follow-up stopped',description:input.text?.slice(0,8000),metadata:{inquiryId:row.inquiryId,messageId,receivedAt:input.receivedAt||null}}});
+ if(input.event==='reply')await tx.leadNotification.createMany({skipDuplicates:true,data:{id:id+':notify',kind:'seller_reply',leadId:row.inquiryId,channel:'telegram',payload:{message:'A seller replied. Open https://www.tolley.io/leads/seller-engine to read the conversation and respond.'}}});
  if(input.event==='reply')await tx.crmTask.upsert({where:{id:id+':respond'},create:{id:id+':respond',subscriberId:row.subscriberId,leadId:link?.leadId,type:'follow_up',title:'Reply to interested seller',description:input.text?.slice(0,8000)||'A reply was detected. Open the monitored mailbox to read it.',priority:'high',dueDate:new Date()},update:{}});
  }
 }
