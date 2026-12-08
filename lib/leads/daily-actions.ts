@@ -46,6 +46,16 @@ export async function applyDailyAction(subscriberId: string, owner: boolean, inp
       }
       const refs = { leadId: task.leadId, clientId: task.clientId, dealId: task.dealId };
       await tx.crmActivity.create({ data: { id: activityId, subscriberId, ...refs, type: `daily_${input.outcome}`, title: task.title, description: input.note || null, metadata: { taskId: task.id } } });
+      if (process.env.LEAD_INTELLIGENCE_ENABLED==='1' && task.leadId && ['conversation','appointment','done'].includes(input.outcome)) {
+        const link=await tx.crmActivity.findFirst({where:{subscriberId,leadId:task.leadId,type:'intelligence_inquiry',id:{startsWith:'housing-intel:'}},select:{metadata:true}});
+        const inquiryId=(link?.metadata as {inquiryId?:string}|null)?.inquiryId;
+        if(inquiryId){
+          await tx.$executeRaw`UPDATE "HousingAcquisition" SET "stoppedAt"=now(),outcome=${input.outcome},"outcomeAt"=now() WHERE id=${inquiryId}`;
+          if(input.outcome==='conversation')await tx.$executeRaw`UPDATE "HousingAcquisition" SET "conversationAt"=COALESCE("conversationAt",now()) WHERE id=${inquiryId}`;
+          if(input.outcome==='appointment')await tx.$executeRaw`UPDATE "HousingAcquisition" SET "appointmentAt"=COALESCE("appointmentAt",now()) WHERE id=${inquiryId}`;
+          await tx.$executeRaw`UPDATE "HousingDelivery" SET status='suppressed' WHERE "acquisitionId"=${inquiryId} AND status='pending'`;
+        }
+      }
       if (input.outcome !== "snooze" && input.nextAt) await tx.crmTask.create({ data: { subscriberId, ...refs, title: input.nextTitle || `Follow up: ${task.title}`.slice(0,200), description: input.note || (task.type === "seller_draft" ? null : task.description), dueDate: new Date(input.nextAt), priority: task.priority } });
       return { saved: true };
     });

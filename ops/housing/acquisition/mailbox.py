@@ -1,5 +1,6 @@
 """Read-only Gmail inbox adapter. Only known acquisition senders become stop events."""
 import email
+import hashlib
 from email.utils import getaddresses, parsedate_to_datetime
 import imaplib
 import os
@@ -27,14 +28,20 @@ def main():
             ids=data[0].split()
             if len(ids)>100:raise RuntimeError('Mailbox result limit exceeded')
             for uid in ids:
-                status,parts=client.uid('fetch',uid,'(BODY.PEEK[HEADER.FIELDS (FROM DATE)])')
+                status,parts=client.uid('fetch',uid,'(BODY.PEEK[]<0.65536>)')
                 if status!='OK':raise RuntimeError('Mailbox header fetch failed')
                 message=email.message_from_bytes(next(p[1] for p in parts if isinstance(p,tuple)))
                 try:stamp=parsedate_to_datetime(message.get('Date',''))
                 except (TypeError,ValueError):continue
                 if stamp.tzinfo is None:continue
                 if stamp>since and address.lower() in [v.lower() for _,v in getaddresses(message.get_all('From',[]))]:
-                    api('POST',{'email':address,'event':'reply'});break
+                    text=''
+                    for part in message.walk():
+                        if part.get_content_type()=='text/plain' and part.get_content_disposition()!='attachment':
+                            content=part.get_payload(decode=True)
+                            if content:text=content.decode(part.get_content_charset() or 'utf-8',errors='replace')[:8000];break
+                    mid=message.get('Message-ID') or 'sha256:'+hashlib.sha256(message.as_bytes()).hexdigest()
+                    api('POST',{'email':address,'event':'reply','messageId':mid[:500],'receivedAt':stamp.astimezone(timezone.utc).isoformat().replace('+00:00','Z'),'text':text})
         # Delivery-status reports are inspected only for known acquisition recipients.
         earliest=(datetime.now(timezone.utc)-timedelta(days=14)).strftime('%d-%b-%Y')
         status,data=client.uid('search',None,'SINCE',earliest,'HEADER','Content-Type','multipart/report')

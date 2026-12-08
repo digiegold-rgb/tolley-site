@@ -1,0 +1,7 @@
+[Unit]
+Description=Refresh seller MLS context every fifteen minutes
+[Timer]
+OnCalendar=*-*-* *:03,18,33,48:00
+Persistent=false
+[Install]
+WantedBy=timers.target
