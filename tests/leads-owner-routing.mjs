@@ -47,12 +47,12 @@ function load(relative){
 load('auth.ts');
 const token={sub:'owner',email:'owner@example.invalid',authSessionId:'sid'};
 const makeSession=()=>({user:{id:'owner',email:token.email},expires:'2099-01-01'});
-for(const route of ['/leads','/leads/pricing','/leads/dashboard','/api/leads','/api/leads/daily/setup']){
+for(const route of ['/leads','/leads/pricing','/leads/dashboard','/api/leads','/api/leads/daily/setup','/leads/unclaimed','/api/unclaimed','/api/unclaimed/stats','/api/unclaimed/scan','/api/unclaimed/claim/id/outreach']){
  pathname=route;const s=await options.callbacks.session({session:makeSession(),token});
  assert.equal(s.user.id,'owner',route);assert.equal(s.workspace,undefined,route);
 }
 assert.equal(tabReads,0,'T-Agent does not read Studio workspace cookies');
-for(const route of ['/animate','/api/vater/projects','/leads-other']){
+for(const route of ['/animate','/api/vater/projects','/leads-other','/api/unclaimed-other']){
  pathname=route;const s=await options.callbacks.session({session:makeSession(),token});
  assert.equal(s.user.id,'studio-tab',route);assert.equal(s.workspace.rootUserId,'owner');
 }
@@ -63,23 +63,28 @@ target=null;requirement='verify';
 result=await options.callbacks.session({session:makeSession(),token});
 assert.equal(result.user,undefined);assert.equal(result.mfaRequired,'verify');requirement=null;
 const {proxy}=load('proxy.ts');
-for(const [route,spoof] of [['/leads/pricing','/animate'],['/api/vater/projects','/leads']]){
+for(const [route,spoof] of [['/leads/pricing','/animate'],['/api/unclaimed/stats','/animate'],['/api/vater/projects','/leads']]){
  const response=await proxy(new NextRequest('https://example.invalid'+route,{headers:{'x-tolley-pathname':spoof}}));
  assert.equal(response.headers.get('x-middleware-request-x-tolley-pathname'),route,'Proxy overwrites caller scope');
 }
-const Pricing=load('app/leads/pricing/page.tsx').default;
+for(const path of ['/api/unclaimed/scan','/api/unclaimed/claim/id/outreach']) {
+ const denied=await proxy(new NextRequest('https://example.invalid'+path,{method:'POST',headers:{cookie:'jelly_view_as=fixture'}}));
+ assert.equal(denied.status,403,'Unclaimed writes remain read-only during support impersonation');
+}
+const PricingPage=load('app/leads/pricing/page.tsx').default;
+const Pricing=()=>PricingPage({searchParams:Promise.resolve({})});
 const Layout=load('app/leads/pricing/layout.tsx').default;
 const {POST}=load('app/api/leads/subscribe/route.ts');
 const request=()=>new Request('https://example.invalid/api/leads/subscribe',{method:'POST',body:JSON.stringify({tier:'starter'})});
 let html=renderToStaticMarkup(await Layout({children:null}));
-assert.match(html,/href="\/login\?callbackUrl=%2Fleads"/);await Pricing();
+assert.match(html,/href="\/login\?callbackUrl=%2Fleads%2Fpricing%3Finterval%3Dmonthly"/);await Pricing();
 assert.equal((await POST(request())).status,401);
 session=makeSession();await assert.rejects(Pricing,/REDIRECT:\/leads$/);
 assert.equal(reads,0,'Owner never queries plans to enter their workspace');
 assert.deepEqual(await (await POST(request())).json(),{url:'/leads'});
 assert.equal(stripeCalls,0);assert.equal(customerCalls,0);
 html=renderToStaticMarkup(await Layout({children:null}));assert.match(html,/Open T-Agent/);assert.doesNotMatch(html,/>Sign in</);
-session={mfaRequired:'verify'};await assert.rejects(Pricing,/REDIRECT:\/login\/mfa-challenge\?callbackUrl=%2Fleads$/);
+session={mfaRequired:'verify'};await assert.rejects(Pricing,/REDIRECT:\/login\/mfa-challenge\?callbackUrl=%2Fleads%2Fpricing%3Finterval%3Dmonthly$/);
 assert.equal((await POST(request())).status,401);
 html=renderToStaticMarkup(await Layout({children:null}));assert.match(html,/Complete sign in/);
 session={...makeSession(),impersonatedBy:'support@example.invalid'};

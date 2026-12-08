@@ -3,48 +3,51 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 
-interface Stats {
-  totalScans: number;
-  completedScans: number;
-  totalFunds: number;
-  totalClaimableAmount: number;
-  activeClaims: number;
-  usage: { fundScanUsed: number; fundScanLimit: number };
-}
-
-interface ScanSummary {
-  id: string;
-  ownerName: string;
-  status: string;
-  totalFound: number;
-  claimableAmount: number;
-  createdAt: string;
-  funds: {
-    id: string;
-    source: string;
-    amount: number | null;
-    ownerName: string;
-    matchConfidence: number;
-    claim?: { id: string; status: string } | null;
-  }[];
-}
+import { z } from "zod";
+const statsSchema = z.object({
+  totalScans: z.number().finite(), completedScans: z.number().finite(), totalFunds: z.number().finite(),
+  totalClaimableAmount: z.number().finite(), activeClaims: z.number().finite(),
+  usage: z.object({fundScanUsed: z.number().finite(), fundScanLimit: z.number().finite()}),
+});
+const scansSchema = z.object({scans: z.array(z.object({
+  id: z.string(), ownerName: z.string(), status: z.string(), totalFound: z.number().finite(),
+  claimableAmount: z.number().finite(), createdAt: z.string(),
+}))});
+type Stats = z.infer<typeof statsSchema>;
+type ScanSummary = z.infer<typeof scansSchema>["scans"][number];
 
 export default function UnclaimedDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [scans, setScans] = useState<ScanSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    Promise.all([
-      fetch("/api/unclaimed/stats").then((r) => r.json()),
-      fetch("/api/unclaimed/scan?limit=10").then((r) => r.json()),
-    ])
-      .then(([statsData, scansData]) => {
-        setStats(statsData);
-        setScans(scansData.scans || []);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true); setError(""); setStats(null); setScans([]);
+      try {
+        const responses = await Promise.all(["/api/unclaimed/stats", "/api/unclaimed/scan?limit=10"].map(url => fetch(url, {signal: controller.signal, cache: "no-store"})));
+        if (responses.some(r => r.status === 401)) throw new Error("Your session expired. Sign in again to view your unclaimed funds.");
+        if (responses.some(r => r.status === 403)) throw new Error("Your T-Agent workspace is unavailable. Open Today to check your workspace, or retry here.");
+        if (responses.some(r => !r.ok)) throw new Error("Could not load unclaimed funds. Please try again.");
+        const [statsData, scansData] = await Promise.all(responses.map(r => r.json()));
+        const parsedStats = statsSchema.safeParse(statsData), parsedScans = scansSchema.safeParse(scansData);
+        if (!parsedStats.success || !parsedScans.success) throw new Error("Could not read the unclaimed funds response. Please try again.");
+        if (!controller.signal.aborted) { setStats(parsedStats.data); setScans(parsedScans.data.scans); }
+      } catch (cause) {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Could not load unclaimed funds. Please try again.");
+      } finally { if (!controller.signal.aborted) setLoading(false); }
+    }
+    void load();
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (error) return <section role="alert" className="rounded-lg border border-red-200 bg-red-50 p-5 text-gray-900">
+    <h2 className="font-semibold">Unclaimed funds could not load</h2><p className="mt-2">{error}</p>
+    <div className="mt-4 flex flex-wrap gap-4"><button onClick={() => setAttempt(n => n + 1)} className="text-blue-700 underline">Try again</button><Link href="/leads" className="text-blue-700 underline">Open Today</Link><Link href="/login?callbackUrl=%2Fleads%2Funclaimed" className="text-blue-700 underline">Sign in again</Link></div>
+  </section>;
 
   if (loading) {
     return (

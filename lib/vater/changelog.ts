@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.93.1';
+export const APP_VERSION = '1.93.2';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {version: '1.93.2', date: '2026-12-08', title: 'Restore Unclaimed Funds with Studio tabs', items: ['Unclaimed Funds keeps your T-Agent account when a Jelly Studio tab is selected.', 'Failed or expired dashboard requests now show recovery links and retry controls instead of crashing.']},
   {version: '1.93.1', date: '2026-12-08', title: 'T-Agent navigation and saved tasks', items: [
     'Start in Today, follow linked workflow guidance, and return from HQ inquiries to your follow-ups.',
     'Business tools preserve their destination through sign-in; plan choices stay selected through signup.',

@@ -15,7 +15,7 @@ export default async function ClaimDetailPage({
   const { id } = await params;
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-8">
+    <main className="max-w-3xl mx-auto px-4 py-8 rounded-xl bg-white text-gray-900">
       <div className="mb-6">
         <a
           href="/leads/unclaimed"

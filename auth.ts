@@ -1,3 +1,4 @@
+import { isTAgentRequest } from "@/lib/leads/request-scope";
 import { createHash, randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 
@@ -400,8 +401,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       try {
         if (session.user && token.sub) {
           const pathname = (await headers()).get("x-tolley-pathname") || "";
-          const isLeadsRequest = pathname === "/leads" || pathname.startsWith("/leads/")
-            || pathname === "/api/leads" || pathname.startsWith("/api/leads/");
+          const isLeadsRequest = isTAgentRequest(pathname);
           // T-Agent subscriptions and CRM data belong to the real login, not
           // the hidden User selected by a Jelly Studio tab. Support view-as
           // still runs below and keeps its existing read-only restrictions.
