@@ -265,7 +265,7 @@ export function LongformPanel({
           Ripple continuity on regenerate
         </label>
         <button type="button" className="gen-seed-random" disabled={primaryBusy} onClick={onPlan}>
-          Plan {liveEstimate.beat_count} clips
+          Build manual scene plan
         </button>
         <button
           type="button"
