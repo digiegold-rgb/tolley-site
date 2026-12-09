@@ -9,11 +9,11 @@ export function GuidedScenes({queue,busy,onPlan}:{queue:LongformQueue;busy:boole
   const response=await fetch('/api/generate/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenePlan:true,mode:'motion2',provider:queue.provider,message:brief,targetSeconds:queue.target_seconds})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Planning failed');
   if (snapshot !== JSON.stringify(latest.current)) throw new Error("The project changed while planning. Draft again using the current settings.");
-  await onPlan(parseScenePlan(data.scenePlan,queue.target_seconds),queue.provider === 'modal' ? false : audio);
+  await onPlan(parseScenePlan(data.scenePlan,queue.target_seconds),queue.provider !== 'fal' ? false : audio);
  }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setWorking(false);}}
  return <fieldset disabled={busy||working} className="gen-guided-scenes"><legend>Describe your video</legend>
  <textarea aria-label="Video idea" value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Describe the whole sequence. We will propose scenes and timing for review." rows={4}/>
- <label>Audio for proposed scenes <select disabled={queue.provider === 'modal'} value={queue.provider === 'modal' ? 'off' : audio?'on':'off'} onChange={e=>setAudio(e.target.value==='on')}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
+ <label>Audio for proposed scenes <select disabled={queue.provider !== 'fal'} value={queue.provider !== 'fal' ? 'off' : audio?'on':'off'} onChange={e=>setAudio(e.target.value==='on')}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
  <p>Target: {queue.target_seconds}s · Animate your starting image. No automatic face replacement or 4K upscale.</p>
  <button type="button" onClick={()=>void draft()} disabled={!brief.trim()||!queue.source_image_url.trim()}> {working?'Drafting…':'Draft scene plan — no video charge'}</button>
  {error&&<p role="alert">{error}</p>}<p>Review every prompt and duration below before approving the generation estimate.</p></fieldset>;

@@ -18,7 +18,7 @@ export function queueFromManualScenePlan(queue: LongformQueue): LongformQueue {
   const lines = parseScriptLines(queue.script);
   if (!lines.length) throw new Error('Enter at least one scene in Scene plan before building.');
   const seconds = queue.beat_seconds;
-  if (queue.provider === 'modal' && seconds !== 5) throw new Error('Modal scenes use 5 seconds. Set the default segment length to 5 seconds.');
+  if (queue.provider !== 'fal' && seconds !== 5) throw new Error(`${queue.provider === 'spark' ? 'Spark' : 'Modal'} scenes use 5 seconds. Set the default segment length to 5 seconds.`);
   const total = lines.length * seconds;
   if (total > LONGFORM_TARGET_MAX) throw new Error(`This plan totals ${total} seconds. Use fewer scenes or shorter segments to stay within ${LONGFORM_TARGET_MAX} seconds.`);
   if (total < LONGFORM_TARGET_MIN) throw new Error(`The plan needs at least ${LONGFORM_TARGET_MIN} seconds. Add a scene or increase the default segment length.`);
