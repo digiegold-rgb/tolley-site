@@ -1,5 +1,7 @@
 "use client";
 
+import { useLtx25Ready } from "./use-ltx25-ready";
+import { LTX25_MODEL, ltx25Validation } from "@/lib/generate-ltx25";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
 import { emptyLongformBeat } from "@/lib/generate-longform";
@@ -109,6 +111,7 @@ export function LongformPanel({
   onRetry: (id: string) => void;
   onStitch: () => void;
 }) {
+  const ltxReady = useLtx25Ready();
   const [planError, setPlanError] = useState<string | null>(null);
   const planErrorElement = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -137,7 +140,13 @@ export function LongformPanel({
     catch (error) { setRendererError(error instanceof Error ? error.message : String(error)); }
     finally { setRendererSaving(false); }
   }
-  const rendererIssue = queue.provider === "fal" ? null : queue.beats.filter(b => b.status === "draft").map(queue.provider === "spark" ? sparkVideoValidation : modalVideoValidation).find(Boolean);
+  async function selectLocalModel(value: string) {
+    setRendererError(""); setRendererSaving(true);
+    try { await onReplace({ ...queue, video_model: value === LTX25_MODEL ? LTX25_MODEL : "wan" }); }
+    catch (error) { setRendererError(error instanceof Error ? error.message : String(error)); }
+    finally { setRendererSaving(false); }
+  }
+  const rendererIssue = queue.provider === "fal" ? null : queue.beats.filter(b => b.status === "draft").map(queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? ltx25Validation : sparkVideoValidation) : modalVideoValidation).find(Boolean);
   const progress = longformProgress(queue);
   const stitchOk = canStitchLongform(queue);
   const selected = queue.beats.find((b) => b.id === selectedId) || queue.beats[0] || null;
@@ -189,7 +198,11 @@ export function LongformPanel({
           </button>)}
         </div>
         <p role="status">{rendererSaving ? "Saving renderer…" : `New clips will use ${videoProviderLabel(queue.provider)}.`} Saved clips and approvals stay intact.</p>
-        <p className="gen-hint">Spark and Modal support 5-second, 720p silent clips from a starting image. Spark uses your local machine and electricity. Chained scenes render in order.</p>
+        {queue.provider === "spark" && <label>Local model <select disabled={rendererSaving} value={queue.video_model || "wan"} onChange={e => void selectLocalModel(e.target.value)}>
+          <option value="wan">Wan 2.2</option><option value={LTX25_MODEL} disabled={!ltxReady}>LTX-2.5{!ltxReady ? " · unavailable" : ""}</option>
+        </select></label>}
+        {queue.provider === "spark" && queue.video_model === LTX25_MODEL && <p className="gen-hint">LTX-2.5 supports 5-second portrait or landscape clips with optional generated audio.</p>}
+        <p className="gen-hint">Wan on Spark and Modal supports 5-second, 720p silent clips from a starting image. Spark uses your local machine and electricity. Chained scenes render in order.</p>
         {rendererIssue && <div className="gen-renderer-warning" role="status">
           <p>{rendererIssue}</p>
           <button type="button" onClick={() => { const beats = queue.beats.map(b => b.status === "draft" && !b.job_id ? { ...b, seconds: 5, resolution: "720p" as const, audio: false, end_image_url: "" } : b); void onReplace({ ...queue, beats, target_seconds: beats.reduce((sum,b) => sum + b.seconds, 0) }); }}>Set unrendered clips to 5s · 720p · silent</button>
@@ -240,7 +253,7 @@ export function LongformPanel({
           Default segment length for new scenes
           <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
           <button type="button" disabled={busy} onClick={()=>onReplace({...queue,beats:queue.beats.map(b=>({...b,seconds:queue.beat_seconds}))})}>Apply duration to existing scenes</button>
-          <span className="gen-hint">{queue.provider === "spark" ? "Spark: 5s · 720p · silent · $0 cloud render fee" : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
+          <span className="gen-hint">{queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5: 5s · 720p · optional audio · $0 cloud render fee" : "Spark: 5s · 720p · silent · $0 cloud render fee") : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
         </label>
         <label>
           Target duration

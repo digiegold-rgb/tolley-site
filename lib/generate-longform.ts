@@ -56,6 +56,7 @@ export type LongformBeat = MotionBeat & {
 
 export type LongformQueue = {
   provider: GenerateVideoProvider;
+  video_model?: "wan" | "ltx-2.5-distilled";
   recipe: typeof LONGFORM_RECIPE;
   title: string;
   previous_project_id?: string;
@@ -165,7 +166,7 @@ export function remainingLongformSpend(queue: LongformQueue): {
     usd,
     needs_confirm: needsSpendConfirm(usd, SPEND_CONFIRM_USD),
     message:
-      `About $${usd.toFixed(2)} for ${drafts.length} remaining ${queue.provider === "spark" ? "Spark Wan 2.2" : queue.provider === "modal" ? "Modal Wan 2.2" : "fal Wan 3.0"} beat(s) ` +
+      `About $${usd.toFixed(2)} for ${drafts.length} remaining ${queue.provider === "spark" ? (queue.video_model === "ltx-2.5-distilled" ? "Spark LTX-2.5" : "Spark Wan 2.2") : queue.provider === "modal" ? "Modal Wan 2.2" : "fal Wan 3.0"} beat(s) ` +
       `(${seconds}s at selected resolutions). Continue?`,
   };
 }
@@ -234,6 +235,7 @@ export function emptyLongformBeat(partial?: Partial<LongformBeat>): LongformBeat
 export function emptyLongformQueue(partial?: Partial<LongformQueue>): LongformQueue {
   return {
     provider: videoProvider(partial?.provider),
+    video_model: partial?.video_model === "ltx-2.5-distilled" ? "ltx-2.5-distilled" : "wan",
     recipe: LONGFORM_RECIPE,
     title: (partial?.title || "").trim() || "Longform take",
     ...(partial?.previous_project_id ? { previous_project_id: partial.previous_project_id.trim() } : {}),
@@ -292,6 +294,7 @@ export function parseLongformQueue(raw: unknown): LongformQueue {
   const beatsRaw = Array.isArray(rec.beats) ? rec.beats : [];
   return emptyLongformQueue({
     provider: videoProvider(rec.provider),
+    video_model: rec.video_model === "ltx-2.5-distilled" ? "ltx-2.5-distilled" : "wan",
     title: typeof rec.title === "string" ? rec.title : undefined,
     previous_project_id: typeof rec.previous_project_id === "string" ? rec.previous_project_id : undefined,
     target_seconds: Number.isFinite(Number(rec.target_seconds ?? rec.targetSeconds))

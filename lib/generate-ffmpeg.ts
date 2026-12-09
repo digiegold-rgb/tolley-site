@@ -481,6 +481,7 @@ async function remuxNormalizedAudio(
 export async function concatMp4sCopy(
   clips: Buffer[],
   env: NodeJS.ProcessEnv = process.env,
+  opts?: { normalizeVideoTimebase?: boolean },
 ): Promise<Buffer> {
   if (clips.length < 1) throw new Error("Need at least one clip to stitch");
   if (clips.length === 1) return clips[0];
@@ -510,6 +511,18 @@ export async function concatMp4sCopy(
         await remuxNormalizedAudio(avail.bin, paths[i], probes[i], target, normalized);
         listPaths.push(normalized);
       }
+    }
+    if (opts?.normalizeVideoTimebase) {
+      const normalizedPaths: string[] = [];
+      for (let i = 0; i < listPaths.length; i++) {
+        const normalized = join(dir, `timebase-${i}.mp4`);
+        const { code, stderr } = await run(avail.bin,
+          ["-y", "-i", listPaths[i], "-map", "0:v:0", "-map", "0:a?", "-c", "copy", "-video_track_timescale", "90000", "-movflags", "+faststart", normalized],
+          { timeoutMs: 30000 });
+        if (code !== 0) throw new Error(`Video timestamp normalization failed: ${stderr.slice(-400)}`);
+        normalizedPaths.push(normalized);
+      }
+      listPaths = normalizedPaths;
     }
     const lines = listPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`);
     await writeFile(listPath, lines.join("\n") + "\n");

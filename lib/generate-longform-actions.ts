@@ -1,3 +1,5 @@
+import { LTX25_MODEL, LTX25_MODEL_REVISION, LTX25_RECIPES, ltx25Validation, isLtx25Recipe } from "./generate-ltx25";
+import { ltx25Ready } from "./generate-ltx25-ready";
 import { createHash } from "node:crypto";
 import { formatFalError } from "./fal";
 import { NextResponse } from "next/server";
@@ -39,7 +41,7 @@ async function existingInFlightChild(
     where: {
       createdBy,
       status: { in: ["queued", "running"] },
-      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE] },
+      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE, ...LTX25_RECIPES] },
     },
     orderBy: { updatedAt: "desc" },
     take: 20,
@@ -93,10 +95,11 @@ export async function generateLongformBeat(
   const beat = ready.beat;
   const useModal = queue.provider === "modal";
   const useSpark = queue.provider === "spark";
+  const useLtx = useSpark && queue.video_model === LTX25_MODEL;
   if (useSpark) {
-    const invalid = sparkVideoValidation(beat);
+    const invalid = useLtx ? ltx25Validation(beat) : sparkVideoValidation(beat);
     if (invalid) return jsonError(invalid, 400);
-    if (!opts.dryRun && !await sparkVideoWorkerHealthy()) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
+    if (!opts.dryRun && !(useLtx ? await ltx25Ready() : await sparkVideoWorkerHealthy())) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
   }
   if (useModal) {
     const invalid = modalVideoValidation(beat);
@@ -144,7 +147,7 @@ export async function generateLongformBeat(
       queue: saved.queue,
       job: serializeJob(saved.row),
       estimate,
-      ...(useSpark ? { spark_input: { model: "Wan 2.2 LightX2V", seconds: 5, resolution: "720p", audio: false } } : useModal ? { modal_input: { model: "Wan 2.2", seconds: 5, resolution: "720p", audio: false } } : { fal_input: spawnInputForLongformCard(parsed).input }),
+      ...(useSpark ? { spark_input: { model: useLtx ? LTX25_MODEL : "Wan 2.2 LightX2V", seconds: 5, resolution: "720p", audio: useLtx && beat.audio } } : useModal ? { modal_input: { model: "Wan 2.2", seconds: 5, resolution: "720p", audio: false } } : { fal_input: spawnInputForLongformCard(parsed).input }),
       note: estimate.note,
     });
   }
@@ -159,13 +162,15 @@ export async function generateLongformBeat(
     ripple: opts.ripple,
     slow_mo: beat.slow_mo,
     provider: queue.provider,
+    model: useLtx ? LTX25_MODEL : "wan",
+    ...(useLtx ? { model_revision: LTX25_MODEL_REVISION } : {}),
   };
   const child = await prisma.generateJob.create({
     data: {
       status: "queued",
       backend: useSpark ? "spark" : useModal ? "modal" : "fal",
       kind: "longform",
-      recipe: useSpark ? SPARK_VIDEO_RECIPE : useModal ? MODAL_VIDEO_RECIPE : parsed.end_image_url ? "fal-wan-flf2v" : "fal-wan-i2v",
+      recipe: useLtx ? "spark-ltx25-i2v" : useSpark ? SPARK_VIDEO_RECIPE : useModal ? MODAL_VIDEO_RECIPE : parsed.end_image_url ? "fal-wan-flf2v" : "fal-wan-i2v",
       cardJson: storedCard,
       createdBy,
     },
@@ -266,16 +271,18 @@ export async function stitchLongform(createdBy: string, queue: LongformQueue, qu
   const saved = await saveLongformQueue({ createdBy, queue, id: queueJobId });
   const jobIds = approvedLongformJobIds(saved.queue);
   const clips: Buffer[] = [];
+  let hasLtx = false;
   for (const id of jobIds) {
     const row = await prisma.generateJob.findUnique({ where: { id } });
     if (!row || row.status !== "done" || !row.outputUrls[0]) {
       return jsonError(`Approved beat job ${id} has no clip yet`, 400);
     }
     const fetched = await fetchStoredJobImage(row.id, row.outputUrls[0]);
+    hasLtx ||= isLtx25Recipe(row.recipe);
     clips.push(await readableToBuffer(fetched.body));
   }
 
-  const hash = createHash("sha256").update("concat_copy:v1").update(JSON.stringify(jobIds));
+  const hash = createHash("sha256").update(hasLtx ? "concat_copy_timebase:v1" : "concat_copy:v1").update(JSON.stringify(jobIds));
   for (const clip of clips) hash.update(clip);
   const exportKey = hash.digest("hex");
   const prior = await prisma.generateJob.findMany({where:{recipe:STITCH_RECIPE,status:"done",cardJson:{path:["queue_id"],equals:saved.row.id}},orderBy:{createdAt:"desc"},take:100});
@@ -309,7 +316,7 @@ export async function stitchLongform(createdBy: string, queue: LongformQueue, qu
   });
 
   try {
-    const out = await concatMp4sCopy(clips);
+    const out = await concatMp4sCopy(clips, process.env, { normalizeVideoTimebase: hasLtx });
     const refs = await persistJobMp4s(stitchRow.id, [out]);
     const done = await prisma.generateJob.update({
       where: { id: stitchRow.id },

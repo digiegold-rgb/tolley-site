@@ -1,0 +1,107 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { prisma } from "./prisma";
+import { withLongformLock } from "./generate-longform-lock";
+import { motionSourceBytes } from "./generate-modal-video";
+import { persistJobMp4s } from "./generate-output-persist";
+import { syncLongformFromChild } from "./generate-longform-advance";
+import { LTX25_HEARTBEAT, LTX25_RECIPES, ltx25CardSchema } from "./generate-ltx25";
+import { SPARK_VIDEO_RECIPE } from "./generate-video-provider";
+
+const exec = promisify(execFile);
+const root = join(homedir(), "ltx25-jobs");
+const folderFor = (id: string) => {
+  if (!/^[a-zA-Z0-9]+$/.test(id)) throw new Error("Invalid local job id");
+  return join(root, id);
+};
+async function queueBusy(port: number) {
+  const response = await fetch(`http://127.0.0.1:${port}/queue`, { signal: AbortSignal.timeout(3000) });
+  if (!response.ok) throw new Error("Local GPU queue unavailable");
+  const q = await response.json();
+  return Boolean(q.queue_running?.length || q.queue_pending?.length);
+}
+
+const production = {
+  async ready() {
+    try {
+      const validation = JSON.parse(await readFile(join(homedir(), "ltx25-validation", "enabled.json"), "utf8"));
+      if (!(validation.ready === true && validation.code_revision === "c3a7efb18256cba2d76cc32f5b47811d7c9ad642" && validation.model_revision === "69ecadd4932572caf956135d41cbcdbd697aa442")) return false;
+      const { stdout } = await exec("python3", [join(process.cwd(), "ops/ltx25/runtime.py")]);
+      return JSON.parse(stdout).ready_for_import_test === true;
+    } catch { return false; }
+  },
+  queueBusy,
+  async capacity() {
+    const mem = await readFile("/proc/meminfo", "utf8");
+    return Number(mem.match(/^MemAvailable:\s+(\d+)/m)?.[1] || 0) >= 24 * 1024 * 1024;
+  },
+  async readResult(folder: string) { return JSON.parse(await readFile(join(folder, "result.json"), "utf8")) as { done?: boolean; failed?: boolean; error?: string }; },
+  async active(id: string) { const { stdout } = await exec("systemctl", ["--user", "show", `ltx25-${id}.service`, "-p", "ActiveState", "--value"]); return ["active", "activating", "deactivating"].includes(stdout.trim()); },
+  async store(id: string, folder: string) { const [stored] = await persistJobMp4s(id, [await readFile(join(folder, "output.mp4"))]); return stored; },
+  sync: syncLongformFromChild,
+  async prepare(id: string, raw: unknown) {
+    const card = ltx25CardSchema.parse(raw);
+    const folder = folderFor(id);
+    await mkdir(folder, { recursive: true, mode: 0o700 });
+    if (card.source_image_url) {
+      const bytes = await motionSourceBytes(card.source_image_url);
+      if (!bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error("Starting image must be under 20 MB");
+      await writeFile(join(folder, "source.png"), bytes, { mode: 0o600 });
+    }
+    await writeFile(join(folder, "input.json"), JSON.stringify(card), { mode: 0o600 });
+  },
+  async submit(id: string) {
+    await exec("systemd-run", ["--user", "--collect", `--unit=ltx25-${id}`,
+      "-p", "MemoryMax=20G", "-p", "MemorySwapMax=0", "-p", "RuntimeMaxSec=1800", "-p", "Nice=10", "-p", "UMask=0077",
+      join(homedir(), "ltx25-runtime/.venv/bin/python"), join(process.cwd(), "ops/ltx25/render_job.py"), folderFor(id)]);
+  },
+};
+
+export async function tickLtx25Jobs(overrides: Partial<typeof production> = {}) {
+  if (process.env.GENERATE_LTX25_ENABLED !== "1") return;
+  const deps = { ...production, ...overrides };
+  const healthy = await deps.ready();
+  await prisma.generateJob.upsert({ where: { id: LTX25_HEARTBEAT },
+    create: { id: LTX25_HEARTBEAT, recipe: LTX25_HEARTBEAT, backend: "spark", createdBy: "system", status: healthy ? "done" : "failed", cardJson: {} },
+    update: { status: healthy ? "done" : "failed", cardJson: { checkedAt: new Date().toISOString() } } });
+  await withLongformLock("spark-video-gpu", async () => {
+    const running = await prisma.generateJob.findMany({ where: { recipe: { in: LTX25_RECIPES }, status: "running" } });
+    for (const row of running) {
+      const folder = folderFor(row.id);
+      let result: { done?: boolean; failed?: boolean; error?: string };
+      try { result = await deps.readResult(folder); }
+      catch {
+        if (await deps.active(row.id)) continue;
+        result = { failed: true, error: "Local render stopped without a result. Review the retained local receipt before retrying." };
+      }
+      if (result.done) {
+        // Storage errors leave the original receipt running; never regenerate.
+        const stored = await deps.store(row.id, folder);
+        if (!stored) throw new Error("LTX clip finished but private storage is unavailable");
+        const saved = await prisma.generateJob.update({ where: { id: row.id }, data: { status: "done", outputUrls: [stored], error: null, completedAt: new Date() } });
+        await deps.sync(saved);
+      } else {
+        const saved = await prisma.generateJob.update({ where: { id: row.id }, data: { status: "failed", error: result.error || "Local render failed", completedAt: new Date() } });
+        await deps.sync(saved);
+      }
+    }
+    if (!healthy || await prisma.generateJob.count({ where: { recipe: { in: [...LTX25_RECIPES, SPARK_VIDEO_RECIPE] }, status: "running" } })) return;
+    if (!await deps.capacity()) return;
+    if (await deps.queueBusy(8189) || await deps.queueBusy(8190)) return;
+    const next = await prisma.generateJob.findFirst({ where: { recipe: { in: LTX25_RECIPES }, status: "queued" }, orderBy: { createdAt: "asc" } });
+    if (!next) return;
+    try { await deps.prepare(next.id, next.cardJson); }
+    catch (error) {
+      const saved = await prisma.generateJob.update({ where: { id: next.id }, data: { status: "failed", error: String(error).slice(0, 1000), completedAt: new Date() } });
+      await deps.sync(saved); return;
+    }
+    const claim = await prisma.generateJob.updateMany({ where: { id: next.id, status: "queued" }, data: { status: "running", modalCallId: `ltx25-${next.id}`, startedAt: new Date() } });
+    if (!claim.count) return;
+    // Receipt is committed before launch. An uncertain launch is collected or
+    // stopped for review on the next tick, never submitted a second time.
+    await deps.submit(next.id);
+  });
+}

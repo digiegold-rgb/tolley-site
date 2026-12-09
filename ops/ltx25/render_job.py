@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Execute one private staged job. Caller owns admission and GPU scheduling."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+from runtime import command, preflight
+
+
+def main():
+    folder = Path(sys.argv[1]).resolve()
+    root = (Path.home() / 'ltx25-jobs').resolve()
+    if folder.parent != root or not folder.name.isalnum():
+        raise SystemExit('Invalid job directory')
+    runtime, models = Path.home() / 'ltx25-runtime', Path.home() / 'ltx25-models'
+    ready = preflight(runtime, models)
+    if not ready['ready_for_import_test']:
+        raise SystemExit(json.dumps(ready))
+    card = json.loads((folder / 'input.json').read_text())
+    try:
+        image = folder / 'source.png' if card.get('source_image_url') else None
+        args = command(runtime, models, prompt=card['prompt'], output=folder / 'raw.mp4',
+                       aspect=card['aspect'], seed=card['seed'], image=image)
+        subprocess.run(args, check=True)
+        crop = '720:1280' if card['aspect'] == '9:16' else '1280:720'
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', str(folder / 'raw.mp4'),
+                        '-t', '5', '-vf', 'crop=' + crop, '-c:v', 'libx264', '-crf', '18',
+                        *(['-c:a', 'aac'] if card['audio'] else ['-an']),
+                        '-movflags', '+faststart', str(folder / 'output.mp4')], check=True)
+        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(folder / 'output.mp4'), '-f', 'null', '-'], check=True)
+        result = {'done': True, 'seconds': 5}
+    except Exception as error:
+        result = {'failed': True, 'error': str(error)[:1000]}
+    pending = folder / 'result.json.tmp'
+    pending.write_text(json.dumps(result))
+    pending.replace(folder / 'result.json')
+    raise SystemExit(0 if result.get('done') else 1)
+
+
+if __name__ == '__main__':
+    main()
