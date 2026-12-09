@@ -1,4 +1,4 @@
-import { LTX25_MODEL, LTX25_MODEL_REVISION, LTX25_RECIPES, ltx25Validation } from "./generate-ltx25";
+import { LTX25_MODEL, LTX25_MODEL_REVISION, LTX25_RECIPES, ltx25Validation, isLtx25Recipe } from "./generate-ltx25";
 import { ltx25Ready } from "./generate-ltx25-ready";
 import { createHash } from "node:crypto";
 import { formatFalError } from "./fal";
@@ -271,16 +271,18 @@ export async function stitchLongform(createdBy: string, queue: LongformQueue, qu
   const saved = await saveLongformQueue({ createdBy, queue, id: queueJobId });
   const jobIds = approvedLongformJobIds(saved.queue);
   const clips: Buffer[] = [];
+  let hasLtx = false;
   for (const id of jobIds) {
     const row = await prisma.generateJob.findUnique({ where: { id } });
     if (!row || row.status !== "done" || !row.outputUrls[0]) {
       return jsonError(`Approved beat job ${id} has no clip yet`, 400);
     }
     const fetched = await fetchStoredJobImage(row.id, row.outputUrls[0]);
+    hasLtx ||= isLtx25Recipe(row.recipe);
     clips.push(await readableToBuffer(fetched.body));
   }
 
-  const hash = createHash("sha256").update("concat_copy:v1").update(JSON.stringify(jobIds));
+  const hash = createHash("sha256").update(hasLtx ? "concat_copy_timebase:v1" : "concat_copy:v1").update(JSON.stringify(jobIds));
   for (const clip of clips) hash.update(clip);
   const exportKey = hash.digest("hex");
   const prior = await prisma.generateJob.findMany({where:{recipe:STITCH_RECIPE,status:"done",cardJson:{path:["queue_id"],equals:saved.row.id}},orderBy:{createdAt:"desc"},take:100});
@@ -314,7 +316,7 @@ export async function stitchLongform(createdBy: string, queue: LongformQueue, qu
   });
 
   try {
-    const out = await concatMp4sCopy(clips);
+    const out = await concatMp4sCopy(clips, process.env, { normalizeVideoTimebase: hasLtx });
     const refs = await persistJobMp4s(stitchRow.id, [out]);
     const done = await prisma.generateJob.update({
       where: { id: stitchRow.id },
