@@ -40,9 +40,16 @@ export async function POST(request: Request) {
     return Response.json({ job: serializeJob(existing), started: true });
   }
   if (!await ltx25Ready()) return Response.json({ error: "LTX-2.5 is not ready on Spark" }, { status: 503 });
-  const row = await prisma.generateJob.upsert({ where: { id }, update: {}, create: {
-    id, status: "queued", recipe, backend: "spark", createdBy: gate.createdBy, cardJson: storedCard,
-  } });
+  let row;
+  try {
+    row = await prisma.generateJob.create({ data: {
+      id, status: "queued", recipe, backend: "spark", createdBy: gate.createdBy, cardJson: storedCard,
+    } });
+  } catch (error) {
+    // Prisma can race its emulated upsert on concurrent HTTP requests.
+    if ((error as { code?: string }).code !== "P2002") throw error;
+    row = await prisma.generateJob.findUniqueOrThrow({ where: { id } });
+  }
   if (row.recipe !== recipe || JSON.stringify(ltx25CardSchema.parse(row.cardJson)) !== JSON.stringify(card)) {
     return Response.json({ error: "Request ID already used with different settings" }, { status: 409 });
   }

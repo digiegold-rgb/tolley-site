@@ -2857,7 +2857,7 @@ export default function GenerateStudio() {
               manualPlanPending={manualPlanPending}
               onReplace={async (next) => {
                 const previous = longformQueueRef.current;
-                const providerChanged = next.provider !== previous.provider;
+                const providerChanged = next.provider !== previous.provider || next.video_model !== previous.video_model;
                 commitLongformLocal(next);
                 if (providerChanged) {
                   setStage("Saving renderer…");

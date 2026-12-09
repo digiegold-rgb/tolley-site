@@ -2,17 +2,18 @@ import assert from 'node:assert/strict';
 import { createHmac, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { PrismaClient } from '@prisma/client';
-import { chromium } from 'playwright';
+import { webkit } from 'playwright';
 import { buildGenerateLibraryToken } from '../lib/generate-library-auth-core.ts';
 
 const base = process.env.GENERATE_TEST_URL || 'http://127.0.0.1:3031';
 assert.equal(new URL(base).hostname, '127.0.0.1');
 assert.ok(process.env.DATABASE_URL?.includes('tolley_generate_test'));
-const db = new PrismaClient(), browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const db = new PrismaClient(), browser = await webkit.launch({ headless: true });
 const ids = [], heartbeat = 'generate-ltx25-worker';
 const card = { prompt: 'A wooden boat on water.', aspect: '16:9', seconds: 5, audio: true };
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(30000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   const cookie = createHmac('sha256', process.env.AUTH_SECRET).update(`shop-admin:${process.env.SHOP_ADMIN_PIN}`).digest('base64url');
   await page.context().addCookies([{ name: 'shop_admin', value: cookie, url: base },
@@ -25,8 +26,9 @@ try {
   assert.equal((await post({ kind: 't2v', card: { ...card, seconds: 15 }, start: true, requestId: randomUUID() })).status(), 400);
   const requestId = randomUUID();
   const responses = await Promise.all([post({ kind: 't2v', card, start: true, requestId }), post({ kind: 't2v', card, start: true, requestId })]);
-  for (const response of responses) assert.equal(response.status(), 200);
   const results = await Promise.all(responses.map(response => response.json()));
+  for (const result of results) if (result.job?.id) ids.push(result.job.id);
+  for (const response of responses) assert.equal(response.status(), 200);
   const job = results[0].job; ids.push(job.id);
   assert.equal(results[1].job.id, job.id, 'duplicate requests share one receipt');
   assert.equal(job.recipe, 'spark-ltx25-t2v');
@@ -46,6 +48,7 @@ try {
   await page.route(`**/api/generate/jobs/${created.id}/image?*`, route => route.fulfill({ contentType: 'video/mp4', body: bytes }));
   await db.generateJob.update({ where: { id: created.id }, data: { status: 'done', outputUrls: [`spark:generate-jobs/${created.id}/0.mp4`] } });
   await page.locator('.gen-result video').waitFor({ timeout: 30000 });
+  await page.locator('.gen-result video').evaluate(async video => { video.muted = true; await video.play(); });
   await page.waitForFunction(() => document.querySelector('.gen-result video')?.readyState >= 2);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.screenshot({ path: '/tmp/ltx25-mobile.png' });
