@@ -57,6 +57,52 @@ service invocations. Disable the web flag to stop new submissions; let an
 already running job finish and collect it before disabling the worker flag.
 Retain local receipts and outputs during rollback.
 
+## Optional local add-ons
+
+Text-to-video, image-to-video, and Motion 2 scenes that use LTX can opt into
+add-ons installed on the Spark NAS. The default remains the stock Gemma encoder
+and no LoRA. The private Generate control is labeled "LTX add-ons":
+
+- Stock encoder (default)
+- Abliterated encoder + NSFW LoRA, the setup that tested best
+- Abliterated encoder only
+- NSFW LoRA only
+
+The choice is stored on the job as `addons` (`off`, `both`, `encoder`, or `lora`)
+and copied into that job's `input.json`. Result collection does not rewrite the
+card. A Motion 2 retry creates a new clip from the control's current value; the
+earlier job row keeps the setup it was submitted with. The job and its local
+`result.json` both record the setup name.
+
+The worker checks each requested file before diffusion. A missing file or a
+SHA-256 mismatch fails the job. It does not fall back to the stock encoder or
+skip the LoRA.
+
+- Encoder: `/mnt/nas-ssd/ltx25-addons/text_encoders/gemma4-12b-heretic-with-proj-ltx-2.5-bf16.safetensors`
+  sha256 `3879fe2fce5b71e41204870b8950c8e1c3318ce63e3a31dee8f563f9ec29bd4f`
+  (`--text-encoder-path`)
+- LoRA: `/mnt/nas-ssd/ltx25-addons/loras/nsfw-helper-multi-concept-experimental-ltx-2.3.safetensors`
+  sha256 `73f3d7786d2e2d8ecf5cd474da2694d2731424be29b0bd6c98f2d0c8acb898c2`
+  (`--lora <path> 1.0`)
+
+The first add-on render hashes the file and caches size, mtime, and digest under
+`~/ltx25-validation`. Later jobs reuse that receipt until the file changes. No
+environment variable is required while the files stay at those paths.
+`LTX25_ADDONS_ROOT` overrides the directory only if the mount moves.
+
+The Spark worker heartbeat advertises `addons: true` after this checkout is
+running. The website refuses a non-stock setup until that heartbeat is fresh,
+so an older worker cannot drop the field and render the stock pipeline. Stock
+jobs do not wait for the flag. These options stay on the private `/generate`
+studio. They are not part of the public `/animate` product.
+
+Deploy this checkout to the Spark working tree (`/home/jelly/tolley-generate-live`)
+only while `generate-longform.service` is idle and no `ltx25-*.service` render
+is active. The timer starts the next tick on its own. Do not kill a running
+render to pick up the change. The website can deploy before or after that
+checkout update; the add-on control stays unavailable until the new worker has
+checked in. Leave `GENERATE_LTX25_ENABLED` as it is.
+
 ## Checks
 
 - Python: `python3 -m unittest discover -s ops/ltx25 -p 'test_*.py'`.

@@ -77,8 +77,8 @@ export async function tickLtx25Jobs(overrides: Partial<typeof production> = {}) 
   const healthy = await deps.ready();
   const profiles = await deps.profiles();
   await prisma.generateJob.upsert({ where: { id: LTX25_HEARTBEAT },
-    create: { id: LTX25_HEARTBEAT, recipe: LTX25_HEARTBEAT, backend: "spark", createdBy: "system", status: healthy ? "done" : "failed", cardJson: { profiles } },
-    update: { status: healthy ? "done" : "failed", cardJson: { checkedAt: new Date().toISOString(), profiles } } });
+    create: { id: LTX25_HEARTBEAT, recipe: LTX25_HEARTBEAT, backend: "spark", createdBy: "system", status: healthy ? "done" : "failed", cardJson: { profiles, addons: true } },
+    update: { status: healthy ? "done" : "failed", cardJson: { checkedAt: new Date().toISOString(), profiles, addons: true } } });
   await withLongformLock("spark-video-gpu", async () => {
     const running = await prisma.generateJob.findMany({ where: { recipe: { in: LTX25_RECIPES }, status: "running" } });
     for (const row of running) {

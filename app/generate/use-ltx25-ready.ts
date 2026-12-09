@@ -2,15 +2,16 @@
 import { useEffect, useState } from "react";
 
 export function useLtx25Capabilities() {
-  const [state, setState] = useState({ready:false,profiles:[] as string[]});
+  const [state, setState] = useState({ready:false, profiles:[] as string[], addons:false});
   useEffect(() => {
     let mounted = true;
     const check = async () => {
       try {
         const response = await fetch("/api/generate/ltx25", { cache: "no-store" });
         const result = response.ok ? await response.json() : null;
-        if (mounted) setState({ready:result?.ready === true, profiles:result?.ready ? (result.profiles || ["720p:5"]) : []});
-      } catch { if (mounted) setState({ready:false,profiles:[]}); }
+        const ready = result?.ready === true;
+        if (mounted) setState({ready, profiles: ready ? (result.profiles || ["720p:5"]) : [], addons: ready && result?.addons === true});
+      } catch { if (mounted) setState({ready:false, profiles:[], addons:false}); }
     };
     void check();
     const timer = setInterval(check, 60000);

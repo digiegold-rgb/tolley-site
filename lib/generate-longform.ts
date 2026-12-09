@@ -1,4 +1,3 @@
-import { LTX25_RESOLUTIONS, type Ltx25Resolution } from "./generate-ltx25-presets";
 /**
  * Motion 2 / longform — Wan 3.0 I2V segments (5 / 15 / 30s; default 15s)
  * chained by last-frame extract.
@@ -11,6 +10,8 @@ import { LTX25_RESOLUTIONS, type Ltx25Resolution } from "./generate-ltx25-preset
  * Motion 1 (fal-wan-beats filmstrip) can opt into the same last-frame extract.
  */
 
+import { ltxAddonMode, type Ltx25AddonMode } from "./generate-ltx25";
+import { LTX25_RESOLUTIONS, type Ltx25Resolution } from "./generate-ltx25-presets";
 import {
   DEFAULT_MOTION_NEGATIVE,
   DEFAULT_MOTION_PROMPT,
@@ -53,6 +54,8 @@ export function isLongformRecipe(recipe: string | null | undefined): boolean {
 
 export type LongformBeat = MotionBeat & {
   ltx_resolution?: Ltx25Resolution;
+  /** Setup copied onto this clip when its LTX job was submitted. */
+  ltx_addons?: Ltx25AddonMode;
   /** Gated PNG of this clip’s last frame (filled after generate). */
   last_frame_url: string;
 };
@@ -61,6 +64,7 @@ export type LongformQueue = {
   provider: GenerateVideoProvider;
   video_model?: "wan" | "ltx-2.5-distilled";
   ltx_resolution?: Ltx25Resolution;
+  ltx_addons: Ltx25AddonMode;
   recipe: typeof LONGFORM_RECIPE;
   title: string;
   previous_project_id?: string;
@@ -233,6 +237,7 @@ export function emptyLongformBeat(partial?: Partial<LongformBeat>): LongformBeat
     job_id: (partial?.job_id || "").trim(),
     error: (partial?.error || "").trim(),
     ...(partial?.ltx_resolution ? {ltx_resolution:partial.ltx_resolution} : {}),
+    ...(partial?.ltx_addons === "off" || partial?.ltx_addons === "both" || partial?.ltx_addons === "encoder" || partial?.ltx_addons === "lora" ? { ltx_addons: partial.ltx_addons } : {}),
     last_frame_url: (partial?.last_frame_url || "").trim(),
   };
 }
@@ -243,6 +248,7 @@ export function emptyLongformQueue(partial?: Partial<LongformQueue>): LongformQu
     video_model: partial?.video_model === "ltx-2.5-distilled" ? "ltx-2.5-distilled" : "wan",
     recipe: LONGFORM_RECIPE,
     ltx_resolution: partial?.ltx_resolution || "720p",
+    ltx_addons: ltxAddonMode(partial?.ltx_addons),
     title: (partial?.title || "").trim() || "Longform take",
     ...(partial?.previous_project_id ? { previous_project_id: partial.previous_project_id.trim() } : {}),
     target_seconds: clampTargetSeconds(partial?.target_seconds ?? LONGFORM_TARGET_DEFAULT),
@@ -270,6 +276,7 @@ export function parseLongformBeat(raw: unknown): LongformBeat {
   const rec = asRecord(raw);
   const beat = emptyLongformBeat({
     ltx_resolution: LTX25_RESOLUTIONS.includes(rec.ltx_resolution as Ltx25Resolution) ? rec.ltx_resolution as Ltx25Resolution : undefined,
+    ltx_addons: rec.ltx_addons as Ltx25AddonMode | undefined,
     id: typeof rec.id === "string" ? rec.id : undefined,
     status: isBeatStatus(rec.status) ? rec.status : "draft",
     prompt: typeof rec.prompt === "string" ? rec.prompt : undefined,
@@ -303,6 +310,7 @@ export function parseLongformQueue(raw: unknown): LongformQueue {
     provider: videoProvider(rec.provider),
     video_model: rec.video_model === "ltx-2.5-distilled" ? "ltx-2.5-distilled" : "wan",
     ltx_resolution: LTX25_RESOLUTIONS.includes(rec.ltx_resolution as Ltx25Resolution) ? rec.ltx_resolution as Ltx25Resolution : undefined,
+    ltx_addons: rec.ltx_addons as Ltx25AddonMode | undefined,
     title: typeof rec.title === "string" ? rec.title : undefined,
     previous_project_id: typeof rec.previous_project_id === "string" ? rec.previous_project_id : undefined,
     target_seconds: Number.isFinite(Number(rec.target_seconds ?? rec.targetSeconds))
@@ -478,6 +486,7 @@ export function applyLongformSettings(previous: LongformQueue, next: LongformQue
       job_id: "",
       error: "",
       last_frame_url: "",
+      ltx_addons: undefined,
       seconds: beat.seconds,
       source_image_url: index === 0
         ? next.source_image_url
@@ -895,5 +904,5 @@ export function reconcileSceneEdits(previous: LongformQueue, next: LongformQueue
   if (first < 0 && next.beats.length === previous.beats.length) return next;
   if (previous.beats.some(b=>b.status === 'generating')) throw new Error('Wait for the active clip before editing scenes.');
   const start = first < 0 ? next.beats.length : first;
-  return {...next, stitch_job_id:'',stitch_error:'',continuity_error:'',beats:next.beats.map((b,i)=>i<start?b:({...b,id:b.status==='draft' && !b.job_id && !b.last_frame_url?b.id:newLongformBeatId(),status:'draft' as const,job_id:'',last_frame_url:'',error:'',source_image_url:i===0?next.source_image_url:b.from_prev_last?(i===start?next.beats[i-1]?.last_frame_url || '':''):b.source_image_url}))};
+  return {...next, stitch_job_id:'',stitch_error:'',continuity_error:'',beats:next.beats.map((b,i)=>i<start?b:({...b,id:b.status==='draft' && !b.job_id && !b.last_frame_url?b.id:newLongformBeatId(),status:'draft' as const,job_id:'',last_frame_url:'',error:'',ltx_addons:undefined,source_image_url:i===0?next.source_image_url:b.from_prev_last?(i===start?next.beats[i-1]?.last_frame_url || '':''):b.source_image_url}))};
 }
