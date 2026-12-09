@@ -45,23 +45,25 @@ def preflight(runtime, models):
             "render_validated": False}
 
 
-def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False):
+def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False, resolution="720p", seconds=5):
     if aspect not in ("16:9", "9:16"):
         raise ValueError("LTX supports portrait or landscape presets only")
     if not isinstance(seed, int) or not 0 <= seed <= 2147483647:
         raise ValueError("Invalid seed")
     if not prompt.strip() or len(prompt) > 8000:
         raise ValueError("Prompt must contain 1–8000 characters")
-    # Dimensions divisible by 64 for the two-stage pipeline. Actual duration is
-    # 121 / 24 seconds and must be retained in output metadata.
-    width, height = (768, 512) if smoke else (1280, 768)
+    if resolution not in ("720p", "1080p", "4k", "4k-upscaled") or seconds not in (5, 10, 15, 20):
+        raise ValueError("Unsupported LTX resolution or duration")
+    # Native dimensions are multiples of 64; final output crops to exact 16:9.
+    dimensions = {"720p": (1280, 768), "1080p": (1920, 1088), "4k": (3840, 2176), "4k-upscaled": (1920, 1088)}
+    width, height = (768, 512) if smoke else dimensions[resolution]
     if aspect == "9:16":
         width, height = height, width
     args = [str(runtime / ".venv/bin/python"), "-m", "ltx_pipelines.distilled"]
     for flag, (name, _) in COMPONENTS.items():
         args.extend([f"--{flag}-path", str(models / name)])
     args.extend(["--prompt", prompt, "--output-path", str(output), "--seed", str(seed),
-                 "--width", str(width), "--height", str(height), "--num-frames", "9" if smoke else "121",
+                 "--width", str(width), "--height", str(height), "--num-frames", "9" if smoke else str(seconds * 24 + 1),
                  "--frame-rate", "24", "--offload", "disk", "--quantization", "fp8-cast"])
     if image is not None:
         args.extend(["--image", str(image), "0", "0.8"])

@@ -25,6 +25,11 @@ async function queueBusy(port: number) {
 }
 
 const production = {
+  async profiles() {
+    try { const marker=JSON.parse(await readFile(join(homedir(), "ltx25-validation", "enabled.json"), "utf8"));
+      return Array.isArray(marker.profiles) ? marker.profiles.filter((x:unknown):x is string=>typeof x === "string") : ["720p:5"];
+    } catch { return ["720p:5"]; }
+  },
   async ready() {
     try {
       const validation = JSON.parse(await readFile(join(homedir(), "ltx25-validation", "enabled.json"), "utf8"));
@@ -64,9 +69,10 @@ export async function tickLtx25Jobs(overrides: Partial<typeof production> = {}) 
   if (process.env.GENERATE_LTX25_ENABLED !== "1") return;
   const deps = { ...production, ...overrides };
   const healthy = await deps.ready();
+  const profiles = await deps.profiles();
   await prisma.generateJob.upsert({ where: { id: LTX25_HEARTBEAT },
-    create: { id: LTX25_HEARTBEAT, recipe: LTX25_HEARTBEAT, backend: "spark", createdBy: "system", status: healthy ? "done" : "failed", cardJson: {} },
-    update: { status: healthy ? "done" : "failed", cardJson: { checkedAt: new Date().toISOString() } } });
+    create: { id: LTX25_HEARTBEAT, recipe: LTX25_HEARTBEAT, backend: "spark", createdBy: "system", status: healthy ? "done" : "failed", cardJson: { profiles } },
+    update: { status: healthy ? "done" : "failed", cardJson: { checkedAt: new Date().toISOString(), profiles } } });
   await withLongformLock("spark-video-gpu", async () => {
     const running = await prisma.generateJob.findMany({ where: { recipe: { in: LTX25_RECIPES }, status: "running" } });
     for (const row of running) {
@@ -93,7 +99,11 @@ export async function tickLtx25Jobs(overrides: Partial<typeof production> = {}) 
     if (await deps.queueBusy(8189) || await deps.queueBusy(8190)) return;
     const next = await prisma.generateJob.findFirst({ where: { recipe: { in: LTX25_RECIPES }, status: "queued" }, orderBy: { createdAt: "asc" } });
     if (!next) return;
-    try { await deps.prepare(next.id, next.cardJson); }
+    try {
+      const card=ltx25CardSchema.parse(next.cardJson);
+      if (!profiles.includes(`${card.resolution}:${card.seconds}`)) throw new Error("This LTX resolution/duration is not validated on Spark.");
+      await deps.prepare(next.id, next.cardJson);
+    }
     catch (error) {
       const saved = await prisma.generateJob.update({ where: { id: next.id }, data: { status: "failed", error: String(error).slice(0, 1000), completedAt: new Date() } });
       await deps.sync(saved); return;

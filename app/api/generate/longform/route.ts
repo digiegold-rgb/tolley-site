@@ -1,3 +1,4 @@
+import { ltxSceneCard } from "@/lib/generate-ltx25-presets";
 import { LTX25_MODEL, ltx25Validation } from "@/lib/generate-ltx25";
 import { ltx25Ready } from "@/lib/generate-ltx25-ready";
 import { NextRequest, NextResponse } from "next/server";
@@ -154,8 +155,11 @@ export async function POST(req: NextRequest) {
         }
         if (!exporting && queue.provider === "spark") {
           if (!(queue.video_model === LTX25_MODEL ? await ltx25Ready() : await sparkVideoWorkerHealthy())) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
-          const invalid = queue.beats.filter(b => b.status === "draft").map(queue.video_model === LTX25_MODEL ? ltx25Validation : sparkVideoValidation).find(Boolean);
+          const invalid = queue.beats.filter(b => b.status === "draft").map(queue.video_model === LTX25_MODEL ? (b) => ltx25Validation(ltxSceneCard(b)) : sparkVideoValidation).find(Boolean);
           if (invalid) return jsonError(invalid, 400);
+          if (queue.video_model === LTX25_MODEL) for (const beat of queue.beats.filter(b=>b.status === "draft")) {
+            if (!await ltx25Ready({resolution:ltxSceneCard(beat).resolution,seconds:beat.seconds})) return jsonError("A selected LTX resolution/duration has not passed local validation.",400);
+          }
         }
         if (!exporting && queue.provider === "modal") {
           if (!modalVideoStatus().configured) return jsonError("Modal video is not configured.", 503);
@@ -189,7 +193,7 @@ export async function POST(req: NextRequest) {
       const settings = body.queue ? parseLongformQueue(body.queue) : queue;
       if (!isAllowedMotionStillUrl(settings.source_image_url)) return jsonError("Choose a starting image before planning scenes.", 400);
       const plan = parseScenePlan(body.scenePlan, settings.target_seconds);
-      if (settings.provider !== "fal" && plan.scenes.some(scene => scene.seconds !== 5)) return jsonError(`${videoProviderLabel(settings.provider)} scenes must be 5 seconds.`, 400);
+      if (settings.provider !== "fal" && settings.video_model !== LTX25_MODEL && plan.scenes.some(scene => scene.seconds !== 5)) return jsonError(`${videoProviderLabel(settings.provider)} scenes must be 5 seconds.`, 400);
       queue = queueFromScenePlan(settings, plan, settings.provider !== "fal" && settings.video_model !== LTX25_MODEL ? false : body.audio === true);
     } else if (action === "save") {
       if (body.queue) queue = reconcileSceneEdits(queue, applyLongformSettings(queue, parseLongformQueue(body.queue)));

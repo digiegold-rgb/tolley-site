@@ -7,12 +7,14 @@ with a .png extension remain readable with their correct content type.
 import os
 import re
 import tempfile
+import shutil
 from pathlib import Path
 
 from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse
 
-MAX_BYTES = 1024 * 1024 * 1024
+MAX_BYTES = 8 * 1024 * 1024 * 1024
+DISK_RESERVE_BYTES = 50 * 1024 * 1024 * 1024
 
 
 def register_generate_store(app, authenticate, root):
@@ -34,6 +36,10 @@ def register_generate_store(app, authenticate, root):
         if mime not in ("image/png", "video/mp4", "application/mp4"):
             raise HTTPException(415, "Expected PNG or MP4")
         ext = "png" if mime == "image/png" else "mp4"
+        limit = MAX_BYTES if ext == "mp4" else 1024 * 1024 * 1024
+        declared = request.headers.get("content-length")
+        if declared and (not declared.isdigit() or int(declared) > limit):
+            raise HTTPException(413, "Output exceeds storage limit (MP4: 8 GiB)")
         folder.mkdir(parents=True, exist_ok=True)
         fd, temp = tempfile.mkstemp(prefix=".upload-", dir=folder)
         total = 0
@@ -41,8 +47,10 @@ def register_generate_store(app, authenticate, root):
             with os.fdopen(fd, "wb") as output:
                 async for chunk in request.stream():
                     total += len(chunk)
-                    if total > MAX_BYTES:
-                        raise HTTPException(413, "Output exceeds 1 GiB")
+                    if total > limit:
+                        raise HTTPException(413, "Output exceeds storage limit (MP4: 8 GiB)")
+                    if shutil.disk_usage(folder).free < DISK_RESERVE_BYTES + len(chunk):
+                        raise HTTPException(507, "Storage reserve reached; use a smaller export")
                     output.write(chunk)
                 output.flush()
                 os.fsync(output.fileno())

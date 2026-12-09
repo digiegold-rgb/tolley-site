@@ -1,3 +1,4 @@
+import { LTX25_RESOLUTIONS } from "./generate-ltx25-presets";
 import { z } from "zod";
 
 export const LTX25_MODEL = "ltx-2.5-distilled";
@@ -8,8 +9,8 @@ export function isLtx25Recipe(recipe: string) { return LTX25_RECIPES.includes(re
 export const ltx25CardSchema = z.object({
   prompt: z.string().trim().min(1).max(8000),
   aspect: z.enum(["16:9", "9:16"]).default("9:16"),
-  seconds: z.literal(5).default(5),
-  resolution: z.literal("720p").default("720p"),
+  seconds: z.union([z.literal(5), z.literal(10), z.literal(15), z.literal(20)]).default(5),
+  resolution: z.enum(LTX25_RESOLUTIONS).default("720p"),
   audio: z.boolean().default(false),
   source_image_url: z.string().default(""),
   end_image_url: z.literal("").default(""),
@@ -19,5 +20,5 @@ export const ltx25CardSchema = z.object({
 export type Ltx25Card = z.infer<typeof ltx25CardSchema>;
 export function ltx25Validation(value: unknown): string | null {
   return ltx25CardSchema.safeParse(value).success ? null :
-    "LTX-2.5 needs a prompt, 5-second 720p portrait or landscape settings, and no end image or slow motion.";
+    "LTX-2.5 needs a prompt, a supported resolution and 5/10/15/20-second duration, portrait or landscape, with no end image or slow motion.";
 }

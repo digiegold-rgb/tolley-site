@@ -1,3 +1,5 @@
+import { stitchLongformFiles } from "./generate-file-export";
+import { ltxSceneCard } from "./generate-ltx25-presets";
 import { LTX25_MODEL, LTX25_MODEL_REVISION, LTX25_RECIPES, ltx25Validation, isLtx25Recipe } from "./generate-ltx25";
 import { ltx25Ready } from "./generate-ltx25-ready";
 import { createHash } from "node:crypto";
@@ -97,9 +99,9 @@ export async function generateLongformBeat(
   const useSpark = queue.provider === "spark";
   const useLtx = useSpark && queue.video_model === LTX25_MODEL;
   if (useSpark) {
-    const invalid = useLtx ? ltx25Validation(beat) : sparkVideoValidation(beat);
+    const invalid = useLtx ? ltx25Validation(ltxSceneCard(beat)) : sparkVideoValidation(beat);
     if (invalid) return jsonError(invalid, 400);
-    if (!opts.dryRun && !(useLtx ? await ltx25Ready() : await sparkVideoWorkerHealthy())) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
+    if (!opts.dryRun && !(useLtx ? await ltx25Ready({resolution:ltxSceneCard(beat).resolution,seconds:beat.seconds}) : await sparkVideoWorkerHealthy())) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
   }
   if (useModal) {
     const invalid = modalVideoValidation(beat);
@@ -163,7 +165,7 @@ export async function generateLongformBeat(
     slow_mo: beat.slow_mo,
     provider: queue.provider,
     model: useLtx ? LTX25_MODEL : "wan",
-    ...(useLtx ? { model_revision: LTX25_MODEL_REVISION } : {}),
+    ...(useLtx ? { model_revision: LTX25_MODEL_REVISION, resolution:ltxSceneCard(beat).resolution } : {}),
   };
   const child = await prisma.generateJob.create({
     data: {
@@ -270,6 +272,8 @@ export async function stitchLongform(createdBy: string, queue: LongformQueue, qu
 
   const saved = await saveLongformQueue({ createdBy, queue, id: queueJobId });
   const jobIds = approvedLongformJobIds(saved.queue);
+  if (process.env.GENERATE_LOCAL_EXPORT_FILES === "1") return stitchLongformFiles(createdBy,saved,jobIds);
+  if (saved.queue.beats.length>60 || saved.queue.beats.some(b=>b.ltx_resolution && b.ltx_resolution!=="720p")) return jsonError("Use background export on Spark for long or high-resolution projects.",400);
   const clips: Buffer[] = [];
   let hasLtx = false;
   for (const id of jobIds) {

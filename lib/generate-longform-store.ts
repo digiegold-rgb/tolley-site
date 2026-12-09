@@ -4,7 +4,7 @@
  */
 
 import {
-  LONGFORM_RECIPE,
+  LONGFORM_RECIPE, LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX,
   emptyLongformQueue,
   longformBeatByJobId,
   longformParentJobStatus,
@@ -43,6 +43,7 @@ export async function saveLongformQueue(opts: {
   id?: string;
 }): Promise<{ row: GenerateJobRow; queue: LongformQueue }> {
   const queue = parseLongformQueue(opts.queue);
+  if (queue.beats.length>LONGFORM_MAX_SCENES || queue.beats.reduce((n,b)=>n+b.seconds,0)>LONGFORM_TARGET_MAX) throw new Error(`Use up to ${LONGFORM_MAX_SCENES} scenes and ${LONGFORM_TARGET_MAX/60} minutes per project.`);
   const status = longformParentJobStatus(queue);
   const data = {
     recipe: LONGFORM_RECIPE,

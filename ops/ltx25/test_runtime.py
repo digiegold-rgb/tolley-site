@@ -16,8 +16,14 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index('--height') + 1], '768')
         self.assertEqual(cmd[cmd.index('--num-frames') + 1], '9')
 
+    def test_resolution_and_frame_count(self):
+        for resolution, dims in [('720p', ('1280','768')), ('1080p', ('1920','1088')), ('4k', ('3840','2176')), ('4k-upscaled', ('1920','1088'))]:
+            cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o'), resolution=resolution, seconds=10)
+            self.assertEqual((cmd[cmd.index('--width')+1],cmd[cmd.index('--height')+1]),dims)
+            self.assertEqual(cmd[cmd.index('--num-frames')+1], '241')
+
     def test_reject_unsupported_settings(self):
-        for override in ({'aspect': '1:1'}, {'seed': -1}, {'prompt': ''}):
+        for override in ({'aspect': '1:1'}, {'seed': -1}, {'prompt': ''}, {'resolution': '8k'}, {'seconds': 11}):
             with self.assertRaises(ValueError):
                 command(Path('/r'), Path('/m'), **({'prompt': 'test', 'output': Path('/o')} | override))
 

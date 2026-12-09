@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -39,6 +40,15 @@ class StorageTests(unittest.TestCase):
         self.assertEqual((self.root / "test/0.mp4").read_bytes(), MP4)
         self.assertFalse(list(self.root.glob("**/.upload-*")))
         self.assertEqual(self.client.put("/generate-jobs/test/8", content=MP4, headers=self.headers).status_code, 400)
+
+    def test_oversized_and_low_disk_uploads_preserve_existing_file(self):
+        self.client.put("/generate-jobs/test/0", content=MP4, headers=self.headers)
+        with patch("quickgen_routes.MAX_BYTES", 32):
+            self.assertEqual(self.client.put("/generate-jobs/test/0", content=MP4, headers=self.headers).status_code, 413)
+        with patch("quickgen_routes.DISK_RESERVE_BYTES", 10**18):
+            self.assertEqual(self.client.put("/generate-jobs/test/0", content=MP4, headers=self.headers).status_code, 507)
+        self.assertEqual((self.root / "test/0.mp4").read_bytes(), MP4)
+        self.assertFalse(list(self.root.glob("**/.upload-*")))
 
     def test_legacy_video_saved_as_png_and_png(self):
         folder = self.root / "legacy"

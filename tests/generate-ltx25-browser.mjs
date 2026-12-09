@@ -22,8 +22,8 @@ try {
   assert.equal((await fetch(base + '/api/generate/ltx25')).status, 401);
   await db.generateJob.deleteMany({ where: { id: heartbeat } });
   assert.equal((await post({ kind: 't2v', card, start: true, requestId: randomUUID() })).status(), 503);
-  await db.generateJob.create({ data: { id: heartbeat, recipe: heartbeat, status: 'done', createdBy: 'system', cardJson: {} } });
-  assert.equal((await post({ kind: 't2v', card: { ...card, seconds: 15 }, start: true, requestId: randomUUID() })).status(), 400);
+  await db.generateJob.create({ data: { id: heartbeat, recipe: heartbeat, status: 'done', createdBy: 'system', cardJson: {profiles:['720p:5','720p:10','1080p:5','4k-upscaled:5']} } });
+  assert.equal((await post({ kind: 't2v', card: { ...card, seconds: 7 }, start: true, requestId: randomUUID() })).status(), 400);
   const requestId = randomUUID();
   const responses = await Promise.all([post({ kind: 't2v', card, start: true, requestId }), post({ kind: 't2v', card, start: true, requestId })]);
   const results = await Promise.all(responses.map(response => response.json()));
@@ -39,11 +39,15 @@ try {
   await page.getByLabel('Video model').selectOption('ltx');
   await page.getByLabel('Generate audio', { exact: true }).check();
   await page.locator('.gen-box-inference').fill('A wooden boat drifts.');
-  await page.locator('input[type="range"]').last().fill('5');
+  await page.getByRole('button',{name:'1080p · native',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'10 seconds',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('button',{name:'4K · native',exact:true}).isEnabled(),false);
+  await page.getByRole('button',{name:'5 seconds',exact:true}).click();
   const submitted = page.waitForResponse(response => response.url().endsWith('/api/generate/ltx25') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Generate', exact: true }).click();
   const response = await submitted; assert.equal(response.status(), 200);
   const created = (await response.json()).job; ids.push(created.id);
+  assert.equal((await db.generateJob.findUniqueOrThrow({where:{id:created.id}})).cardJson.resolution,"1080p");
   const bytes = await readFile('/home/jelly/ltx25-validation/landscape-5s.mp4');
   await page.route(`**/api/generate/jobs/${created.id}/image?*`, route => route.fulfill({ contentType: 'video/mp4', body: bytes }));
   await db.generateJob.update({ where: { id: created.id }, data: { status: 'done', outputUrls: [`spark:generate-jobs/${created.id}/0.mp4`] } });
