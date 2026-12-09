@@ -1,7 +1,7 @@
 /** Disk-backed Spark export: never buffer the entire movie in Node memory. */
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdtemp, rm, stat, statfs, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat, statfs, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { Readable, Transform } from 'node:stream';
@@ -19,7 +19,7 @@ async function diskReserve(dir:string, additional=0) {
   const disk=await statfs(dir);
   if(disk.bavail*disk.bsize < reserve+additional) throw new Error('Export needs more free disk space while preserving the 50 GiB reserve. Export a shorter project.');
 }
-export async function normalizeExportFiles(paths:string[], dir:string, aspect:string) {
+export async function normalizeExportFiles(paths:string[], dir:string, aspect:string, consumeSources=false) {
   const probes=await Promise.all(paths.map(async path=>JSON.parse((await exec('ffprobe',['-v','error','-show_streams','-of','json',path])).stdout)));
   const videos=probes.map(p=>p.streams.find((s:{codec_type:string})=>s.codec_type==='video'));
   if(videos.some(v=>!v))throw Error('An approved clip has no video stream');
@@ -43,12 +43,14 @@ export async function normalizeExportFiles(paths:string[], dir:string, aspect:st
     else args.push('-c:v','copy');
     args.push('-t',String(duration),'-video_track_timescale','90000','-movflags','+faststart',file);
     await exec('ffmpeg',args,{timeout:180000,maxBuffer:1024*1024});normalized.push(file);
+    if(consumeSources)await unlink(paths[i]);
   }
   const list=join(dir,'concat.txt');await writeFile(list,normalized.map(p=>`file '${p.replace(/'/g,"'\\''")}'`).join('\n'));
   const output=join(dir,'output.mp4');
   const outputBudget=(await Promise.all(normalized.map(p=>stat(p)))).reduce((n,s)=>n+s.size,0)+1024**2;
   await diskReserve(dir,outputBudget);
   await exec('ffmpeg',['-nostdin','-v','error','-y','-f','concat','-safe','0','-i',list,'-c','copy','-movflags','+faststart',output],{timeout:180000,maxBuffer:1024*1024});
+  await Promise.all(normalized.map(p=>unlink(p)));
   return output;
 }
 export async function stitchLongformFiles(createdBy:string, saved:{row:{id:string};queue:LongformQueue}, jobIds:string[]) {
@@ -77,7 +79,7 @@ export async function stitchLongformFiles(createdBy:string, saved:{row:{id:strin
     }
     const row=await prisma.generateJob.create({data:{recipe:STITCH_RECIPE,kind:'export',backend:'spark',createdBy,status:'running',startedAt:new Date(),cardJson:{queue_id:saved.row.id,beat_job_ids:jobIds,export_key:key,stitch_mode:'file-export'}}});
     exportId=row.id;
-    const file=await normalizeExportFiles(paths,dir,saved.queue.aspect);
+    const file=await normalizeExportFiles(paths,dir,saved.queue.aspect,true);
     const outputSize=(await stat(file)).size;
     if(outputSize>8*1024**3)throw Error('This export exceeds the 8 GiB storage limit. Split it into shorter projects.');
     const response=await fetch(`${cfg.baseUrl}/generate-jobs/${row.id}/0`,{method:'PUT',headers:{Authorization:`Bearer ${cfg.key}`,'x-api-key':cfg.key,'Content-Type':'video/mp4','Content-Length':String(outputSize)},body:createReadStream(file),duplex:'half'} as unknown as RequestInit);

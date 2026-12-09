@@ -96,8 +96,14 @@ favor of background export. Storage accepts MP4s up to 8 GiB while preserving
 50 GiB free. Roll out `spark/generate-store/quickgen_routes.py` to QuickGen's
 `generate_store_routes.py` and restart QuickGen only while its jobs are idle.
 
-December 9 acceptance so far: native landscape 1080p/5s and the 4K upscale/5s
+December 9 acceptance so far: native landscape 720p/10s, 1080p/5s and the 4K upscale/5s
 passed full decoding. The native render took approximately seven minutes with
 Qwen running. A 120-scene mixed-size/frame-rate/audio export retained its exact
 planned duration within container rounding and passed decoding. The deployment
 record under `~/ltx25-validation` records the final enabled profiles and results.
+
+Native 4K/5s failed the decoder's automatic memory-budget preflight on the
+shared Spark, before diffusion began. Keep `4k:5` absent from the enabled
+profiles. Validated profiles for this release: `720p:5`, `720p:10`, `1080p:5`,
+and `4k-upscaled:5`. The 720p/10s render took approximately six minutes; exact
+latency depends on load. Qwen remains online.

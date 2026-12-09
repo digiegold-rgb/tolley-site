@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {normalizeExportFiles} from '../lib/generate-file-export';
@@ -20,6 +20,9 @@ async function main(){
   const longProbe=JSON.parse(execFileSync('ffprobe',['-v','error','-show_format','-of','json',longFile],{encoding:'utf8'}));
   assert.ok(Math.abs(Number(longProbe.format.duration)-600)<0.15,`Long export duration ${longProbe.format.duration}`);
   execFileSync('ffmpeg',['-v','error','-xerror','-i',longFile,'-enc_time_base','1:90000','-fps_mode','passthrough','-f','null','-']);
+  await normalizeExportFiles(paths,dir,'16:9',true);
+  await assert.rejects(stat(paths[0]),/ENOENT/);
+  await assert.rejects(stat(paths[1]),/ENOENT/);
   console.log('PASS: 120-scene disk export, mixed sizes/frame rates/audio, accurate duration and full decoding');
  }finally{await rm(dir,{recursive:true,force:true});}
 }
