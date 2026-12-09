@@ -74,6 +74,56 @@ test("planner accepts supply probe fields and unknown keys, and still requires c
     assert.equal(reason.includes("forbidden-secret-value"), false);
   }
 });
+test("planner accepts backlog probes with epoch observed_at, nulls, and missing mac or devices", () => {
+  const backlog = {
+    ...event(),
+    furnace_supply_f: 118.2,
+    inputs: {
+      sensors: { living_f: 69 },
+      probes: {
+        ok: true,
+        observed_at: 1765300000.123,
+        furnace_supply_f: null,
+        furnace_return_f: null,
+        supply_minus_return_f: null,
+        outdoor_f: null,
+        error: null,
+      },
+    },
+  };
+  const parsed = parsePlannerEvents([backlog])[0];
+  assert.equal(parsed.furnace_supply_f, 118.2);
+  const probes = (parsed.inputs as typeof backlog.inputs).probes;
+  assert.equal(probes.ok, true);
+  assert.equal(probes.observed_at, 1765300000.123);
+  assert.equal(probes.furnace_supply_f, null);
+  assert.equal(probes.furnace_return_f, null);
+  assert.equal(probes.supply_minus_return_f, null);
+  assert.equal(probes.outdoor_f, null);
+  assert.equal(probes.error, null);
+  assert.equal("mac" in probes, false);
+  assert.equal("devices" in probes, false);
+
+  const withDevices = {
+    ...event(),
+    furnace_supply_f: null,
+    inputs: {
+      probes: {
+        ok: false,
+        observed_at: 1765300000.123,
+        furnace_supply_f: 118.2,
+        furnace_return_f: 68.5,
+        supply_minus_return_f: 49.7,
+        outdoor_f: 31.4,
+        error: "read failed",
+        mac: null,
+        devices: [{ id: "shelly", on: true }, "extra", null],
+      },
+    },
+  };
+  const devices = (parsePlannerEvents([withDevices])[0].inputs as typeof withDevices.inputs).probes.devices;
+  assert.deepEqual(devices, [{ id: "shelly", on: true }, "extra", null]);
+});
 test("browser controls cannot enable live, override bounds or create unlimited holds", () => {
   for (const c of [{ action: "live" }, { action: "warm", target_f: 80 }, { action: "hold", hours: 999 }, { action: "stove", hours: 9 }, { action: "away", mode: "live" }]) {
     assert.equal(heatCommandSchema.safeParse(c).success, false);

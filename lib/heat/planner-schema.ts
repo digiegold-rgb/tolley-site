@@ -2,16 +2,17 @@ import { z } from "zod";
 
 const jsonObject = z.record(z.string().max(100), z.unknown());
 const finiteTemp = z.number().finite();
-const isoTimestamp = z.string().max(64).refine(
-  value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && Number.isFinite(Date.parse(value)),
-  "Invalid ISO timestamp",
-);
+const probeNumber = finiteTemp.nullable().optional();
 const probeReading = z.object({
   ok: z.boolean().nullable().optional(),
   error: z.string().max(2000).nullable().optional(),
-  furnace_supply_f: finiteTemp.nullable().optional(),
+  furnace_supply_f: probeNumber,
+  furnace_return_f: probeNumber,
+  supply_minus_return_f: probeNumber,
+  outdoor_f: probeNumber,
   mac: z.string().max(100).nullable().optional(),
-  observed_at: isoTimestamp.nullable().optional(),
+  observed_at: z.union([finiteTemp, z.string().max(64)]).nullable().optional(),
+  devices: z.array(z.unknown()).nullable().optional(),
 }).passthrough();
 const plannerInputs = z.object({
   probes: probeReading.nullable().optional(),
