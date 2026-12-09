@@ -4,6 +4,7 @@ import { webkit } from 'playwright';
 
 const base = process.env.CHECK_BASE || 'http://127.0.0.1:3036';
 const queueId = process.env.CHECK_QUEUE_ID;
+const cinemaId = process.env.CHECK_CINEMA_ID;
 assert.ok(queueId, 'CHECK_QUEUE_ID must identify the saved project to review');
 const { AUTH_SECRET: secret, SHOP_ADMIN_PIN: pin, GENERATE_LIBRARY_PIN: libraryPin } = process.env;
 assert.ok(secret && pin && libraryPin, 'Owner credentials required');
@@ -29,7 +30,7 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`${base}/generate?queue=${queueId}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(`${base}/generate?queue=${queueId}${cinemaId ? `&cinema=${cinemaId}` : ''}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.locator('.gen-longform').waitFor({ timeout: 60000 });
   await page.locator('.gen-clip-thumbnail').first().waitFor({ timeout: 60000 });
   assert.equal(await page.locator('.gen-clip-thumbnail').count(), ready.length);
@@ -61,6 +62,27 @@ try {
   const after = await readQueue();
   assert.deepEqual(after.beats, before.beats, 'Watching and switching providers must preserve all takes and approvals');
   assert.equal(after.stitch_job_id, before.stitch_job_id);
+  if (cinemaId) {
+    const cinemaBefore = await fetch(`${base}/api/generate/cinema?id=${cinemaId}`, { headers }).then(r => r.json());
+    const clip = cinemaBefore.queue.beats.find(b => b.job_id && ['ready', 'approved'].includes(b.status));
+    assert.ok(clip, 'Cinema must have a saved clip');
+    await page.getByRole('button', { name: 'Cinema', exact: true }).click();
+    const video = page.locator(`[data-testid="cinema-lane"] video[src*="${clip.job_id}"]`);
+    await video.waitFor();
+    await page.waitForFunction(id => {
+      const v = document.querySelector(`[data-testid="cinema-lane"] video[src*="${id}"]`);
+      return v && v.readyState >= 1 && v.duration > 0;
+    }, clip.job_id, { timeout: 45000 });
+    await video.evaluate(async v => { v.muted = true; await v.play(); v.currentTime = 2; });
+    await page.waitForFunction(id => {
+      const v = document.querySelector(`[data-testid="cinema-lane"] video[src*="${id}"]`);
+      return v && !v.seeking && v.currentTime >= 2;
+    }, clip.job_id, { timeout: 30000 });
+    await video.evaluate(v => v.pause());
+    const cinemaAfter = await fetch(`${base}/api/generate/cinema?id=${cinemaId}`, { headers }).then(r => r.json());
+    assert.deepEqual(cinemaAfter.queue.beats, cinemaBefore.queue.beats);
+    console.log('PASS: restored Cinema clip decoded, played and sought with approvals unchanged');
+  }
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   assert.deepEqual(errors, []);
