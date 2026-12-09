@@ -64,7 +64,8 @@ import {
   writeMotionCardToBeat1,
 } from "@/lib/generate-studio-motion-sync";
 import { BeatQueuePanel, GatedClip, SlowMoChip } from "./beat-queue";
-import { GenerateLibraryGate } from "./library-gate";
+import { SavedProjectClips } from "./saved-project-clips";
+import { GenerateLibraryAccess, GenerateLibraryGate } from "./library-gate";
 import { CinemaPanel } from "./cinema-queue";
 import { LongformPanel } from "./longform-queue";
 import {
@@ -647,7 +648,7 @@ export default function GenerateStudio() {
   }, []);
 
   useEffect(() => {
-    chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+    if (messages.length || chatBusy) chatEnd.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, chatBusy]);
 
   async function reloadLibraryJobs() {
@@ -2019,7 +2020,18 @@ export default function GenerateStudio() {
     (!needImage || i2vReady);
   const nsfwState = nsfwChipState(card);
 
+  const savedLongformClips = longformQueue.beats.filter(b => b.job_id && ["ready", "approved"].includes(b.status));
+  const savedCinemaClips = cinemaQueue.beats.filter(b => b.job_id && ["ready", "approved"].includes(b.status));
+  const libraryAccess = { authed: modalAuthed, unlocked: libraryUnlocked, onUnlocked: () => { void reloadLibraryJobs(); }, onLocked: () => { setLibraryUnlocked(false); setModalJobs([]); } };
+  function chooseMode(next: Mode) {
+    setMode(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("mode", next);
+    window.history.replaceState(null, "", url);
+  }
+
   return (
+    <GenerateLibraryAccess.Provider value={libraryAccess}>
     <main className="gen-page">
       <header className="gen-top">
         <div>
@@ -2073,7 +2085,15 @@ export default function GenerateStudio() {
         </div>
       </header>
 
-      <div className={`gen-grid${mode === "motion2" ? " gen-grid-longform" : ""}`}>
+      {modalAuthed === null && <p role="status">Loading saved projects…</p>}
+      {modalAuthed === false && <p className="gen-banner"><a href="/hq">Sign in to view your saved projects</a>, then return to this link.</p>}
+      {modalAuthed && (savedLongformClips.length > 0 || savedCinemaClips.length > 0) && <nav className="gen-saved-project-tabs" aria-label="Saved video projects">
+        {savedLongformClips.length > 0 && <button type="button" disabled={busy} aria-pressed={mode === "motion2"} onClick={() => chooseMode("motion2")}>Motion 2 · {savedLongformClips.length} saved clips</button>}
+        {savedCinemaClips.length > 0 && <button type="button" disabled={busy} aria-pressed={mode === "cinema"} onClick={() => chooseMode("cinema")}>Cinema · {savedCinemaClips.length} saved clips</button>}
+      </nav>}
+      {modalAuthed && mode === "motion2" && <SavedProjectClips key={`longform-${longformJobId}`} clips={savedLongformClips} title="Motion 2" busy={busy || isRunActive(backgroundRun?.status)} onApprove={id => { longformAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
+      {modalAuthed && mode === "cinema" && <SavedProjectClips key={`cinema-${cinemaJobId}`} clips={savedCinemaClips} title="Cinema" busy={busy} onApprove={id => { cinemaAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
+      <div id="generate-editor" className={`gen-grid${mode === "motion2" ? " gen-grid-longform" : ""}`}>
         <section className="gen-panel gen-chat" aria-label="Director chat">
           <div className="gen-panel-head">
             <p className="gen-label">Chat · director</p>
@@ -3231,5 +3251,6 @@ export default function GenerateStudio() {
         </section>
       </div>
     </main>
+    </GenerateLibraryAccess.Provider>
   );
 }
