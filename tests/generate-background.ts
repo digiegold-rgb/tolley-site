@@ -56,6 +56,26 @@ async function main() {
   await tickLongformRuns(failure);
   assert.equal(ambiguous, 1, "an ambiguous paid request must not be retried automatically");
   assert.equal((await prisma.generateJob.findUniqueOrThrow({ where: { id: runId(another.row.id) } })).status, "failed");
+
+  // A Modal completion uses its own collector, while earlier fal approvals stay attached.
+  const mixed = await saveLongformQueue({ createdBy: "test", queue: { ...planLongformQueue({ targetSeconds: 10, beatSeconds: 5, sourceImageUrl: "https://example.com/still.png", script: "Garden\nTrees" }), provider: "modal" } });
+  const retained = { ...mixed.queue.beats[0], status: "approved" as const, job_id: "existing-fal-clip", last_frame_url: "https://example.com/frame.png" };
+  const modalChild = await prisma.generateJob.create({ data: { createdBy: "test", recipe: "modal-wan-i2v", backend: "modal", status: "running", modalCallId: "modal-receipt", cardJson: { longform: true, queue_id: mixed.row.id, beat_id: mixed.queue.beats[1].id } } });
+  await saveLongformQueue({ id: mixed.row.id, createdBy: "test", queue: { ...mixed.queue, beats: [retained, { ...mixed.queue.beats[1], status: "generating", job_id: modalChild.id }] } });
+  await prisma.generateJob.create({ data: { id: runId(mixed.row.id), createdBy: "test", recipe: LONGFORM_RUN_RECIPE, status: "queued", cardJson: { ...state, provider: "modal", queue_id: mixed.row.id, attempted_beats: [mixed.queue.beats[1].id], reserved_usd: .8 } } });
+  let modalCollections = 0;
+  await tickLongformRuns({
+    generateLongformBeat: async () => { throw new Error("No existing clip may be regenerated"); },
+    pollFalMotion: async () => { throw new Error("A Modal receipt must never be polled on fal"); },
+    collectModalMotion: async row => { modalCollections++; assert.equal(row.id, modalChild.id); return { done: true, stored: `spark:generate-jobs/${row.id}/0.mp4` }; },
+    syncLongformFromChild: async child => {
+      const current = (await loadLongformJob(mixed.row.id))!;
+      await saveLongformQueue({ id: mixed.row.id, createdBy: "test", queue: markLongformBeatFromChildJob(current.queue, child.id, child) });
+    },
+  });
+  assert.equal(modalCollections, 1);
+  assert.equal((await prisma.generateJob.findUniqueOrThrow({ where: { id: runId(mixed.row.id) } })).status, "review");
+  assert.deepEqual((await loadLongformJob(mixed.row.id))!.queue.beats[0], retained);
   console.log("PASS: background continuity, concurrent claims, pause/resume, budget reservation, review gate, and ambiguous failure hold");
 }
 main().finally(() => prisma.$disconnect()).catch(err => { console.error(err); process.exitCode = 1; });

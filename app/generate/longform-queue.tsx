@@ -2,7 +2,8 @@
 
 import { GuidedScenes } from "./guided-scenes";
 import { emptyLongformBeat } from "@/lib/generate-longform";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { videoProvider } from "@/lib/generate-video-provider";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
 
 import {
@@ -104,6 +105,12 @@ export function LongformPanel({
   onStitch: () => void;
 }) {
   const [showExport, setShowExport] = useState(false);
+  const player = useRef<HTMLDivElement>(null);
+  const watch = (id: string) => {
+    setShowExport(false);
+    onSelect(id);
+    requestAnimationFrame(() => player.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  };
   const liveEstimate =
     estimate ||
     estimateLongform({
@@ -192,7 +199,7 @@ export function LongformPanel({
           Default segment length for new scenes
           <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
           <button type="button" disabled={busy} onClick={()=>onReplace({...queue,beats:queue.beats.map(b=>({...b,seconds:queue.beat_seconds}))})}>Apply duration to existing scenes</button>
-          <span className="gen-hint">{wan30PriceHint(queue.beat_seconds)} per beat</span>
+          <span className="gen-hint">{queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
         </label>
         <label>
           Target duration
@@ -221,6 +228,13 @@ export function LongformPanel({
         </label>
       </div>
 
+      <label className="gen-field">Render new scenes with
+        <select aria-label="Video renderer" value={queue.provider} disabled={primaryBusy || isRunActive(run?.status)} onChange={e => onReplace({ ...queue, provider: videoProvider(e.target.value), beat_seconds: e.target.value === "modal" ? 5 : queue.beat_seconds })}>
+          <option value="fal">fal · Wan 3.0</option>
+          <option value="modal">Modal · Wan 2.2 · H100</option>
+        </select>
+        <span className="gen-hint">Applies to future renders. Saved scenes and approvals stay intact. Modal supports 5-second, 720p silent scenes; chained scenes still run in order.</span>
+      </label>
       <GuidedScenes queue={queue} busy={primaryBusy} onReplace={onReplace}/>
       <div>
         <p className="gen-label gen-label-live">Scene plan (one scene per line)</p>
@@ -242,7 +256,7 @@ export function LongformPanel({
         <p>
           <strong>Generation estimate:</strong> {liveEstimate.beat_count} clips · {liveEstimate.planned_seconds}s total · ${liveEstimate.usd_720p.toFixed(2)} at selected resolutions. Estimate only, not a verified charge.
         </p>
-        <p>Video generation uses fal. Modal’s monthly credits apply to Modal jobs, including your scheduled market-video narration, and do not cover these clips. Regenerating clips costs extra.</p>
+        <p>{queue.provider === "modal" ? "Modal bills GPU time, including startup and the brief warm period. This planning allowance is not a guaranteed price; eligible Modal credits apply." : "These new scenes use fal. Modal credits do not cover fal jobs."} Regenerating clips costs extra. Watching or approving a saved clip does not render it again.</p>
       </div>
 
       <div className="gen-row">
@@ -371,7 +385,7 @@ export function LongformPanel({
                   </p>
                 ) : null}
                 {beat.job_id && (beat.status === "ready" || beat.status === "approved") ? (
-                  <button type="button" className="gen-clip-thumbnail" onClick={() => { setShowExport(false); onSelect(beat.id); }}><img src={beat.last_frame_url || beat.source_image_url} alt={`Preview clip ${i + 1}`} loading="lazy" />Watch clip {i + 1} · {beat.seconds}s</button>
+                  <button type="button" className="gen-clip-thumbnail" onClick={() => watch(beat.id)}><img src={beat.last_frame_url || beat.source_image_url} alt={`Preview clip ${i + 1}`} loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} />Watch saved clip {i + 1} · {beat.seconds}s</button>
                 ) : null}
                 <div className="gen-beat-actions">
                   {failedHoldIds.has(beat.id) ? (
@@ -458,7 +472,7 @@ export function LongformPanel({
         </div>
       )}
 
-      {(showExport && queue.stitch_job_id || selected?.job_id && ["ready", "approved"].includes(selected.status)) && <div className="gen-main-player">
+      {(showExport && queue.stitch_job_id || selected?.job_id && ["ready", "approved"].includes(selected.status)) && <div className="gen-main-player" ref={player}>
         <GatedClip src={mediaSrc(showExport && queue.stitch_job_id ? queue.stitch_job_id : selected!.job_id)} poster={showExport ? undefined : selected?.source_image_url} label={showExport ? "Final export" : `Clip ${selectedIndex + 1}`} />
       </div>}
       <div className="gen-longform-stitch">

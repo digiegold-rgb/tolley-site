@@ -1,3 +1,5 @@
+import { collectModalMotion } from "./generate-modal-video";
+import { MODAL_VIDEO_RECIPE } from "./generate-video-provider";
 import { prisma } from "./prisma";
 import { loadLongformJob } from "./generate-longform-store";
 import { generateLongformBeat, stitchLongform } from "./generate-longform-actions";
@@ -9,7 +11,7 @@ import { LONGFORM_RUN_RECIPE, LONGFORM_HEARTBEAT_ID, reserveBeat, type LongformR
 
 // Runs on Spark. Each tick does one provider poll, submission, or local export.
 // Persist the reservation BEFORE submitting. Ambiguous outcomes stop for review.
-const productionDependencies = { generateLongformBeat, stitchLongform, pollFalMotion, persistMotionVideo, syncLongformFromChild };
+const productionDependencies = { generateLongformBeat, stitchLongform, pollFalMotion, collectModalMotion, persistMotionVideo, syncLongformFromChild };
 export async function tickLongformRuns(overrides: Partial<typeof productionDependencies> = {}) {
   const dependencies = { ...productionDependencies, ...overrides };
   await prisma.generateJob.upsert({ where: { id: LONGFORM_HEARTBEAT_ID },
@@ -47,12 +49,12 @@ export async function tickLongformRuns(overrides: Partial<typeof productionDepen
             if (!child) throw new Error("The active clip job is missing. Review before retrying.");
             if (child.status === "running" || child.status === "queued") {
               if (!child.modalCallId) throw new Error("Submission has no provider receipt. Review before retrying.");
-              const poll = await dependencies.pollFalMotion(falModelIdFromCard(child.cardJson, child.recipe), child.modalCallId);
+              const poll = child.recipe === MODAL_VIDEO_RECIPE ? await dependencies.collectModalMotion(child) : await dependencies.pollFalMotion(falModelIdFromCard(child.cardJson, child.recipe), child.modalCallId);
               if ("pending" in poll) { await finish("queued"); return; }
               if ("failed" in poll) {
                 child = await prisma.generateJob.update({ where: { id: child.id }, data: { status: "failed", error: poll.error.slice(0, 1000), completedAt: new Date() } });
               } else if ("done" in poll) {
-                const stored = await dependencies.persistMotionVideo(child.id, poll.videoUrl, poll.contentType, { slowMo: (child.cardJson as { slow_mo?: boolean }).slow_mo === true });
+                const stored = "stored" in poll ? poll.stored : await dependencies.persistMotionVideo(child.id, poll.videoUrl, poll.contentType, { slowMo: (child.cardJson as { slow_mo?: boolean }).slow_mo === true });
                 child = await prisma.generateJob.update({ where: { id: child.id }, data: { status: "done", error: null, outputUrls: [stored], completedAt: new Date() } });
               }
             }

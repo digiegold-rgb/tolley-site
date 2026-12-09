@@ -147,13 +147,18 @@ type ModalJob = {
   recipe?: string;
   card?: GenerateJobCard | GenerateMotionCard | Record<string, unknown>;
   output_urls?: string[];
+  output_types?: ("image" | "video")[];
   error?: string | null;
   modal_call_id?: string | null;
   createdAt?: string;
 };
 
 function isMotionJob(job: ModalJob): boolean {
-  return job.recipe === "fal-wan-i2v" || job.recipe === "fal-wan-flf2v";
+  return job.recipe === "fal-wan-i2v" || job.recipe === "fal-wan-flf2v" || job.recipe === "modal-wan-i2v" || job.recipe === "fal-seedance-ref" || job.recipe === "fal-kling-elements";
+}
+
+function isVideoOutput(job: ModalJob, index: number): boolean {
+  return job.output_types?.[index] === "video" || (!job.output_types && index === 0 && isEngineVideoJob(job));
 }
 
 function isStitchJob(job: ModalJob): boolean {
@@ -251,15 +256,15 @@ function EngineGallery({
         {items.map((j) =>
           (j.output_urls ?? []).map((_, i) => (
             <div key={`${j.id}-${i}`} className="gen-gallery-cell">
-              {isEngineVideoJob(j) ? (
-                <GatedClip src={stillSrc(j.id, i)} />
+              {isVideoOutput(j, i) ? (
+                <GatedClip src={stillSrc(j.id, i)} poster={i === 0 && j.output_types?.[1] === "image" ? stillSrc(j.id, 1) : undefined} />
               ) : (
                 <a href={stillSrc(j.id, i)} target="_blank" rel="noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={stillSrc(j.id, i)} alt="Generate result" loading="lazy" />
                 </a>
               )}
-              {onUseStill && !isEngineVideoJob(j) && (
+              {onUseStill && !isVideoOutput(j, i) && (
                 <button type="button" className="gen-use-still" onClick={() => onUseStill(stillSrc(j.id, i))}>
                   Use as source
                 </button>
@@ -281,8 +286,7 @@ function ModalGallery({
 }) {
   const stills = jobs.filter(
     (j) =>
-      !isMotionJob(j) &&
-      !isStitchJob(j) &&
+      !isEngineVideoJob(j) &&
       !isBeatQueueJob(j) &&
       !isLongformQueueJob(j) &&
       !isCinemaQueueJob(j) &&
@@ -297,11 +301,11 @@ function ModalGallery({
         {stills.map((j) =>
           (j.output_urls ?? []).map((_, i) => (
             <div key={`${j.id}-${i}`} className="gen-gallery-cell">
-              <a href={stillSrc(j.id, i)} target="_blank" rel="noreferrer">
+              {isVideoOutput(j, i) ? <GatedClip src={stillSrc(j.id, i)} /> : <a href={stillSrc(j.id, i)} target="_blank" rel="noreferrer">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={stillSrc(j.id, i)} alt="Modal still" loading="lazy" />
-              </a>
-              {onUseStill && (
+              </a>}
+              {onUseStill && !isVideoOutput(j, i) && (
                 <button type="button" className="gen-use-still" onClick={() => onUseStill(stillSrc(j.id, i))}>
                   Use as source
                 </button>
@@ -324,14 +328,15 @@ function MotionGallery({ jobs }: { jobs: ModalJob[] }) {
       <h2>Motion clips</h2>
       <div className="gen-gallery-grid">
         {clips.map((j) =>
-          (j.output_urls ?? []).map((_, i) => (
+          (j.output_urls ?? []).map((_, i) => isVideoOutput(j, i) ? (
             <div key={`${j.id}-${i}`} className="gen-gallery-cell">
               <GatedClip
                 src={stillSrc(j.id, i)}
+                poster={j.output_types?.[1] === "image" ? stillSrc(j.id, 1) : undefined}
                 label={isStitchJob(j) ? "Stitched" : undefined}
               />
             </div>
-          )),
+          ) : null),
         )}
       </div>
     </div>
@@ -500,6 +505,10 @@ export default function GenerateStudio() {
   );
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (MODES.some(m => m.id === params.get("mode"))) setMode(params.get("mode") as Mode);
+    else if (params.has("queue")) setMode("motion2");
+    else if (params.has("cinema")) setMode("cinema");
     fetch("/api/generate/chat", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -520,6 +529,8 @@ export default function GenerateStudio() {
       storageKey: CINEMA_QUEUE_STORAGE_KEY,
       param: CINEMA_QUEUE_PARAM,
     });
+    if (boundLongform) bindLongformId(boundLongform);
+    if (boundCinema) bindCinemaId(boundCinema);
     const jobsQs = new URLSearchParams();
     if (boundLongform) jobsQs.set("queue", boundLongform);
     if (boundCinema) jobsQs.set("cinema", boundCinema);
@@ -1002,7 +1013,7 @@ export default function GenerateStudio() {
       setMotion2Notice(msg);
       return;
     }
-    setStage("longform beat → fal…");
+    setStage("Submitting scene…");
     const j = await longformAction("generate", {
       beatId: id,
       dryRun,
@@ -1010,7 +1021,7 @@ export default function GenerateStudio() {
       retry: opts?.retry === true,
     });
     if (j.dryRun) {
-      const note = j.note || j.estimate?.note || "Dry run — no fal spend. Untick Dry run and hit Go.";
+      const note = j.note || j.estimate?.note || "Dry run — no rendering charge. Untick Dry run and hit Go.";
       setStage(null);
       setMotion2Notice(note);
       setMessages((m) => [...m, { id: mid(), role: "assistant", content: note }]);
@@ -1020,9 +1031,9 @@ export default function GenerateStudio() {
     if (spawnErr) throw new Error(spawnErr);
     setActiveJobId(j.child!.id);
     setMotion2Notice(
-      j.already_running ? `Already running… beat ${j.child!.id}` : `fal running… beat ${j.child!.id}`,
+      j.already_running ? `Already running… beat ${j.child!.id}` : `Rendering… beat ${j.child!.id}`,
     );
-    setStage(`fal running… beat ${j.child!.id}`);
+    setStage(`Rendering… beat ${j.child!.id}`);
     try {
       await waitForLongformChild(j.child!.id);
     } catch (err) {
@@ -1048,7 +1059,7 @@ export default function GenerateStudio() {
       return;
     }
     const estimate = remainingRenderEstimate(queue);
-    if (!window.confirm(`Start background rendering? Estimated fal generation: $${estimate.toFixed(2)} for remaining clips. Retries need a new approval. Modal credits do not cover fal.`)) return;
+    if (!window.confirm(`Start background rendering? ${queue.provider === "modal" ? "Modal GPU planning allowance" : "Estimated fal generation"}: $${estimate.toFixed(2)} for remaining clips. Actual cost can vary. Saved scenes are kept; retries need a new approval.`)) return;
     setStage("Saving background run…");
     try {
       if (!backgroundRunRef.current || !isRunActive(backgroundRunRef.current.status)) await longformAction("save");
@@ -1566,13 +1577,13 @@ export default function GenerateStudio() {
           try {
             sj = (await readJson(s)) as typeof sj;
           } catch {
-            setStage(`fal running… beat ${jobId}`);
-            setMotion2Notice(`fal running… beat ${jobId}`);
+            setStage(`Rendering… beat ${jobId}`);
+            setMotion2Notice(`Rendering… beat ${jobId}`);
             return;
           }
           const job = sj.job;
           if (!job) {
-            setStage(sj.error || `fal running… beat ${jobId}`);
+            setStage(sj.error || `Rendering… beat ${jobId}`);
             return;
           }
           setModalJobs((list) => [job, ...list.filter((x) => x.id !== job.id)]);
@@ -1587,9 +1598,9 @@ export default function GenerateStudio() {
           } else {
             setActiveJobId(job.id);
             setStage(
-              job.status === "queued" ? `queued on fal… beat ${jobId}` : `fal running… beat ${jobId}`,
+              job.status === "queued" ? `Queued… beat ${jobId}` : `Rendering… beat ${jobId}`,
             );
-            setMotion2Notice(`fal running… beat ${jobId}`);
+            setMotion2Notice(`Rendering… beat ${jobId}`);
             void refreshLongformQueue();
           }
         } finally {
@@ -2017,7 +2028,7 @@ export default function GenerateStudio() {
             Generate <em>Directed by you.</em>
           </h1>
           <p className="gen-lede">
-            Talk to the page. Modal stills fill a job card for Qwen-Image-Edit. Motion takes a keep still into a 5s fal Wan I2V clip. Motion 2 chains Wan 3.0 segments with last-frame continuity. Cinema is the estate-lady path (Seedance 2.0 / Kling fallback) — not Wan. Text → Image / Video and I2V run on fal (FLUX / Wan) — not Spark Gemini.
+            Create stills, animate a starting image, or plan a longer video. Motion 2 offers Modal Wan 2.2 and fal Wan 3.0 with last-frame continuity. Cinema uses Seedance or Kling on fal. Saved scenes stay available for review and export.
           </p>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
@@ -2036,7 +2047,9 @@ export default function GenerateStudio() {
                   ? "fal · Wan 3.0 I2V"
                   : "fal · set FAL_KEY"
                 : mode === "motion2"
-                  ? falStatus?.configured
+                  ? longformQueue.provider === "modal"
+                    ? modalStatus?.configured ? "Modal · Wan 2.2 · H100" : "Modal video unavailable"
+                    : falStatus?.configured
                     ? "fal · Wan 3.0 longform"
                     : "fal · set FAL_KEY"
                 : mode === "cinema"
@@ -2159,7 +2172,12 @@ export default function GenerateStudio() {
                 key={m.id}
                 type="button"
                 className={`gen-tab ${mode === m.id ? "gen-tab-on" : ""}`}
-                onClick={() => setMode(m.id)}
+                onClick={() => {
+                  setMode(m.id);
+                  const url = new URL(window.location.href);
+                  url.searchParams.set("mode", m.id);
+                  window.history.replaceState(null, "", url);
+                }}
                 disabled={busy}
               >
                 {m.label}
@@ -2766,7 +2784,11 @@ export default function GenerateStudio() {
             </>
           ) : mode === "motion2" ? (
             <LongformPanel
-              onReplace={commitLongformLocal}
+              onReplace={(next) => {
+                const providerChanged = next.provider !== longformQueueRef.current.provider;
+                commitLongformLocal(next);
+                if (providerChanged) void longformAction("save").catch(err => setError(err instanceof Error ? err.message : String(err)));
+              }}
               queue={longformQueue}
               run={backgroundRun}
               workerOnline={backgroundWorkerOnline}

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { generateOutputMediaType } from "./generate-output-media";
 import { classifyModalOutputs, serializeJobOutputUrls } from "@/lib/generate-output";
 import { durableUrlsFromModalResult } from "@/lib/generate-output-persist";
 import { type ModalCallResult } from "@/lib/generate-modal";
@@ -31,6 +32,7 @@ export function serializeJob(row: {
     modal_call_id: row.modalCallId,
     // Never hand the browser a public Blob CDN URL (or a raw Spark/private path).
     output_urls: serializeJobOutputUrls(row.id, row.outputUrls),
+    output_types: row.outputUrls.map((url, index) => generateOutputMediaType(url, row.recipe, index)),
     error: row.error,
     createdBy: row.createdBy,
     startedAt: row.startedAt,

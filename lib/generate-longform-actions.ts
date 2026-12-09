@@ -13,6 +13,8 @@ import { STITCH_RECIPE, approvedLongformJobIds, canGenerateLongformBeat, canStit
   longformParentJobStatus, markLongformBeatGenerating, motionCardFromLongformBeat, patchLongformBeat,
   remainingLongformSpend, type LongformQueue } from "./generate-longform";
 import { cardBeatId, saveLongformQueue } from "./generate-longform-store";
+import { spawnModalMotion, modalVideoStatus } from "./generate-modal-video";
+import { modalVideoValidation, MODAL_VIDEO_RECIPE } from "./generate-video-provider";
 import { prisma } from "./prisma";
 
 function jsonError(error: string, status: number, extra?: Record<string, unknown>) {
@@ -36,7 +38,7 @@ async function existingInFlightChild(
     where: {
       createdBy,
       status: { in: ["queued", "running"] },
-      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v"] },
+      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE] },
     },
     orderBy: { updatedAt: "desc" },
     take: 20,
@@ -88,6 +90,12 @@ export async function generateLongformBeat(
   const ready = canGenerateLongformBeat(queue, beatId, null, { retry: opts.retry });
   if (!ready.ok || !ready.beat) return jsonError(ready.reason || "Cannot generate this beat", 400);
   const beat = ready.beat;
+  const useModal = queue.provider === "modal";
+  if (useModal) {
+    const invalid = modalVideoValidation(beat);
+    if (invalid) return jsonError(invalid, 400);
+    if (!opts.dryRun && !modalVideoStatus().configured) return jsonError("Modal video is not configured.", 503);
+  }
 
   // Scan the motion prompt only. The default negative lists "child" / "minor"
   // as tokens to avoid — concatenating it falsely refused every Motion 2 spawn
@@ -129,7 +137,7 @@ export async function generateLongformBeat(
       queue: saved.queue,
       job: serializeJob(saved.row),
       estimate,
-      fal_input: spawnInputForLongformCard(parsed).input,
+      ...(useModal ? { modal_input: { model: "Wan 2.2", seconds: 5, resolution: "720p", audio: false } } : { fal_input: spawnInputForLongformCard(parsed).input }),
       note: estimate.note,
     });
   }
@@ -143,13 +151,14 @@ export async function generateLongformBeat(
     kind: "longform",
     ripple: opts.ripple,
     slow_mo: beat.slow_mo,
+    provider: queue.provider,
   };
   const child = await prisma.generateJob.create({
     data: {
       status: "queued",
-      backend: "fal",
+      backend: useModal ? "modal" : "fal",
       kind: "longform",
-      recipe: parsed.end_image_url ? "fal-wan-flf2v" : "fal-wan-i2v",
+      recipe: useModal ? MODAL_VIDEO_RECIPE : parsed.end_image_url ? "fal-wan-flf2v" : "fal-wan-i2v",
       cardJson: storedCard,
       createdBy,
     },
@@ -165,7 +174,7 @@ export async function generateLongformBeat(
     },
   });
 
-  if (!isFalConfigured()) {
+  if (!useModal && !isFalConfigured()) {
     await prisma.generateJob.update({
       where: { id: child.id },
       data: {
@@ -190,7 +199,7 @@ export async function generateLongformBeat(
   }
 
   try {
-    const spawned = await spawnFalWan30Motion(parseGenerateMotionCard(parsed));
+    const spawned = useModal ? await spawnModalMotion(parsed, child.id) : await spawnFalWan30Motion(parseGenerateMotionCard(parsed));
     await prisma.generateJob.update({
       where: { id: child.id },
       data: {
@@ -198,7 +207,7 @@ export async function generateLongformBeat(
         recipe: spawned.recipe,
         modalCallId: spawned.callId,
         startedAt: new Date(),
-        cardJson: { ...storedCard, fal_model: spawned.falModelId },
+        cardJson: { ...storedCard, ...("falModelId" in spawned ? { fal_model: String(spawned.falModelId) } : { modal_model: "wan22-h100" }) },
       },
     });
     const parent = await prisma.generateJob.findUnique({ where: { id: saved.row.id } });
