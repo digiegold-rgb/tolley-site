@@ -145,7 +145,7 @@ export function LongformPanel({
       </ol>
       <p className="gen-hint">Animate the person in your starting image. This generates new motion; it is not face replacement or 4K upscaling. Review each clip for identity drift before continuing.</p>
       <div className="gen-video-status" role="status">
-        <strong>{isRunActive(run?.status) ? (run?.mode === "export" ? "Exporting on Spark" : "Generating on fal · saving and preparing continuity on Spark") : run?.status === "paused" ? "Rendering paused" : run?.status === "review" ? "Your clips are ready to review" : run?.status === "failed" ? "This run needs attention" : queue.stitch_job_id ? "Video ready" : "Ready to plan"}</strong>
+        <strong>{isRunActive(run?.status) ? (run?.mode === "export" ? "Exporting on Spark" : "Generating clips · saving and preparing scene continuity") : run?.status === "paused" ? "Rendering paused" : run?.status === "review" ? "Your clips are ready to review" : run?.status === "failed" ? "This run needs attention" : queue.stitch_job_id ? "Video ready" : "Ready to plan"}</strong>
         <p>{isRunActive(run?.status) ? "You can close this page. Return here to review the results." : "Each clip starts from the previous clip’s last frame. Check every join before exporting."}</p>
         {queue.beats.length > 0 && <><progress max={queue.beats.length} value={queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} />
           <span>{queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} of {queue.beats.length} clips ready · {progress.approved} approved</span></>}

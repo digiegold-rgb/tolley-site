@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.96';
+export const APP_VERSION = '1.96.1';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.96.1', date: '2026-12-08', title: 'Clarify video renderer status', items: ['Scene planning and background progress reflect the choice of Modal or fal.'] },
   { version: '1.96', date: '2026-12-08', title: 'Modal scene rendering and saved-video previews', items: ['Choose Modal Wan on H100 for new five-second silent scenes while retaining existing clips and approvals.', 'Video thumbnails render as images, saved-project links open the video workflow, and clip previews include retry and download controls.'] },
   { version: '1.95', date: '2026-12-08', title: 'Guided video scenes and compact playback', items: ['Draft timed scenes from a video idea, then review individual durations, audio and generation estimates.', 'Compact clip previews keep the main player stable; edits preserve earlier clips and reset dependent continuity.', 'Export reuse avoids repeating unchanged work. Starting-image animation is clearly distinguished from face replacement and upscaling.'] },
   { version: '1.94.1', date: '2026-12-08', title: 'Use the new starting image in Generate', items: ['Changing the starting image rebuilds the clip plan and clears old missing-image errors and continuity frames.', 'Segment-length changes now update the planned clips and their cost estimate; previous renders remain in the library.'] },

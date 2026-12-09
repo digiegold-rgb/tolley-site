@@ -2083,7 +2083,7 @@ export default function GenerateStudio() {
                 : mode === "motion"
                   ? "Chat fills the motion card. Source still + motion prompt → 5s Wan I2V. Optional last-frame still = FLF2V."
                   : mode === "motion2"
-                    ? "Chat writes a multi-line scene plan (one prompt per beat). Wan 3.0 segments (default 15s) + last-frame extract chain the take."
+                    ? "Chat writes one prompt per scene. Choose Modal or fal in the video renderer settings; each scene can continue from the previous scene’s last frame."
                   : mode === "cinema"
                     ? "Chat writes cinema beats (one VO / shot line per beat). Seedance 2.0 refs + native audio. Kling is the face-filter fallback."
                   : mode === "v2v"
