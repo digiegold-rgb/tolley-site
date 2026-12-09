@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Pinned LTX runtime preflight and CLI construction. No service mutations."""
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,6 +18,125 @@ COMPONENTS = {
     "duration-head": ("model_patches/ltx-2.5-duration-head-bf16.safetensors", 3843690),
     "spatial-upsampler": ("latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors", 995778752),
 }
+# Local Spark add-ons. Stock jobs never read these paths.
+ADDON_ROOT = Path("/mnt/nas-ssd/ltx25-addons")
+ADDON_FILES = {
+    "encoder": {
+        "relative": "text_encoders/gemma4-12b-heretic-with-proj-ltx-2.5-bf16.safetensors",
+        "sha256": "3879fe2fce5b71e41204870b8950c8e1c3318ce63e3a31dee8f563f9ec29bd4f",
+        "label": "Abliterated encoder",
+    },
+    "lora": {
+        "relative": "loras/nsfw-helper-multi-concept-experimental-ltx-2.3.safetensors",
+        "sha256": "73f3d7786d2e2d8ecf5cd474da2694d2731424be29b0bd6c98f2d0c8acb898c2",
+        "label": "NSFW LoRA",
+    },
+}
+ADDON_LABELS = {
+    "off": "Stock encoder",
+    "encoder": "Abliterated encoder only",
+    "lora": "NSFW LoRA only",
+    "both": "Abliterated encoder + NSFW LoRA",
+}
+
+
+def addon_label(mode):
+    return ADDON_LABELS.get(mode, "Unknown LTX setup")
+
+
+def addon_root(override=None):
+    if override is not None:
+        return Path(override)
+    env = os.environ.get("LTX25_ADDONS_ROOT", "").strip()
+    return Path(env) if env else ADDON_ROOT
+
+
+def _addon_selection(mode):
+    if mode in (None, "", "off"):
+        return set()
+    if mode == "encoder":
+        return {"encoder"}
+    if mode == "lora":
+        return {"lora"}
+    if mode == "both":
+        return {"encoder", "lora"}
+    raise ValueError(
+        f"Unknown LTX add-on setup: {mode!r}. The job was not rendered and the stock pipeline was not used."
+    )
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _cached_sha256(path, expected, receipt_dir):
+    stat = path.stat()
+    receipt = Path(receipt_dir) / f"{expected}.json"
+    try:
+        saved = json.loads(receipt.read_text())
+        if (
+            saved.get("path") == str(path)
+            and saved.get("size") == stat.st_size
+            and saved.get("mtime_ns") == stat.st_mtime_ns
+            and saved.get("sha256") == expected
+        ):
+            return expected
+    except (OSError, ValueError):
+        pass
+    try:
+        digest = _sha256(path)
+    except OSError as error:
+        raise RuntimeError(
+            f"LTX add-on could not be read: {path}. {error}. The stock pipeline was not used."
+        ) from error
+    if digest == expected:
+        try:
+            receipt.parent.mkdir(parents=True, exist_ok=True)
+            pending = receipt.with_suffix(".json.tmp")
+            pending.write_text(json.dumps({
+                "path": str(path),
+                "size": stat.st_size,
+                "mtime_ns": stat.st_mtime_ns,
+                "sha256": digest,
+            }))
+            pending.replace(receipt)
+        except OSError:
+            pass
+    return digest
+
+
+def verify_addon(kind, root, receipt_dir):
+    spec = ADDON_FILES[kind]
+    path = (Path(root) / spec["relative"]).resolve()
+    if path.name == "gemma4-12b-with-proj-ltx-2.5-bf16.safetensors" or not path.is_file():
+        raise RuntimeError(
+            f"LTX add-on is missing ({spec['label']}): {path}. "
+            "The job was not rendered. The stock encoder and no-LoRA pipeline were not used."
+        )
+    digest = _cached_sha256(path, spec["sha256"], receipt_dir)
+    if digest != spec["sha256"]:
+        raise RuntimeError(
+            f"LTX add-on checksum mismatch ({spec['label']}): {path} is {path.stat().st_size} bytes. "
+            f"Expected sha256 {spec['sha256']}, got {digest}. "
+            "The job was not rendered. The stock pipeline was not used."
+        )
+    return path
+
+
+def resolve_addons(mode, root=None, receipt_dir=None):
+    """Return (encoder_path, lora_path). Off returns (None, None) and does not touch disk."""
+    selected = _addon_selection(mode)
+    if not selected:
+        return None, None
+    root = addon_root(root)
+    receipt = Path(receipt_dir) if receipt_dir is not None else Path.home() / "ltx25-validation"
+    encoder = verify_addon("encoder", root, receipt) if "encoder" in selected else None
+    lora = verify_addon("lora", root, receipt) if "lora" in selected else None
+    return encoder, lora
 
 
 def preflight(runtime, models):
@@ -45,7 +166,7 @@ def preflight(runtime, models):
             "render_validated": False}
 
 
-def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False, resolution="720p", seconds=5):
+def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False, resolution="720p", seconds=5, addons="off", encoder_path=None, lora_path=None):
     if aspect not in ("16:9", "9:16"):
         raise ValueError("LTX supports portrait or landscape presets only")
     if not isinstance(seed, int) or not 0 <= seed <= 2147483647:
@@ -65,9 +186,41 @@ def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=No
     args.extend(["--prompt", prompt, "--output-path", str(output), "--seed", str(seed),
                  "--width", str(width), "--height", str(height), "--num-frames", "9" if smoke else str(seconds * 24 + 1),
                  "--frame-rate", "24", "--offload", "disk", "--quantization", "fp8-cast"])
+    selected = _addon_selection(addons)
+    if "encoder" in selected:
+        if encoder_path is None:
+            raise ValueError("Abliterated encoder was requested, but no verified file was provided. Refusing to use the stock encoder.")
+        chosen = Path(encoder_path).resolve()
+        stock = (Path(models) / COMPONENTS["text-encoder"][0]).resolve()
+        if chosen == stock:
+            raise ValueError("Refusing to use the stock text encoder for an add-on job.")
+        index = args.index("--text-encoder-path")
+        args[index + 1] = str(chosen)
+    elif encoder_path is not None:
+        raise ValueError("An encoder path was provided for a job that does not use the abliterated encoder.")
     if image is not None:
         args.extend(["--image", str(image), "0", "0.8"])
+    if "lora" in selected:
+        if lora_path is None:
+            raise ValueError("NSFW LoRA was requested, but no verified file was provided. Refusing to render without it.")
+        args.extend(["--lora", str(Path(lora_path)), "1.0"])
+    elif lora_path is not None:
+        raise ValueError("A LoRA path was provided for a job that does not use the NSFW LoRA.")
     return args
+
+
+def job_arguments(runtime, models, folder, card, root=None, receipt_dir=None):
+    """Build the distilled-pipeline argv for one staged card. Verifies add-on files first."""
+    mode = card.get("addons") or "off"
+    encoder_path, lora_path = resolve_addons(mode, root=root, receipt_dir=receipt_dir)
+    image = Path(folder) / "source.png" if card.get("source_image_url") else None
+    return command(
+        runtime, models,
+        prompt=card["prompt"], output=Path(folder) / "raw.mp4",
+        aspect=card["aspect"], seed=card["seed"], image=image,
+        resolution=card.get("resolution", "720p"), seconds=card.get("seconds", 5),
+        addons=mode, encoder_path=encoder_path, lora_path=lora_path,
+    )
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 import { useLtx25Capabilities } from "./use-ltx25-ready";
 import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxSceneCard, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
-import { LTX25_MODEL, ltx25Validation } from "@/lib/generate-ltx25";
+import { LTX25_ADDON_OPTIONS, LTX25_MODEL, ltx25AddonLabel, ltx25Validation, ltxAddonMode } from "@/lib/generate-ltx25";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
 import { emptyLongformBeat, LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX } from "@/lib/generate-longform";
@@ -112,7 +112,7 @@ export function LongformPanel({
   onRetry: (id: string) => void;
   onStitch: () => void;
 }) {
-  const {ready:ltxReady,profiles:ltxProfiles} = useLtx25Capabilities();
+  const {ready:ltxReady,profiles:ltxProfiles,addons:ltxAddonReady} = useLtx25Capabilities();
   const isLtx = queue.provider === "spark" && queue.video_model === LTX25_MODEL;
   const totalSeconds = queue.beats.reduce((n,b)=>n+b.seconds,0);
   function appendScenes(count:number) {
@@ -216,7 +216,12 @@ export function LongformPanel({
         {queue.provider === "spark" && <label>Local model <select disabled={rendererSaving} value={queue.video_model || "wan"} onChange={e => void selectLocalModel(e.target.value)}>
           <option value="wan">Wan 2.2</option><option value={LTX25_MODEL} disabled={!ltxReady}>LTX-2.5{!ltxReady ? " · unavailable" : ""}</option>
         </select></label>}
-        {queue.provider === "spark" && queue.video_model === LTX25_MODEL && <p className="gen-hint">LTX-2.5 supports portrait or landscape clips with optional audio. Only locally validated resolution/duration combinations can render.</p>}
+        {queue.provider === "spark" && queue.video_model === LTX25_MODEL && <>
+          <label>LTX add-ons <select aria-label="LTX add-ons" disabled={rendererSaving} value={queue.ltx_addons || "off"} onChange={e => void saveScenes({ ...queue, ltx_addons: ltxAddonMode(e.target.value) })}>
+            {LTX25_ADDON_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={option.value !== "off" && !ltxAddonReady}>{option.label}{option.value !== "off" && !ltxAddonReady ? " · needs worker update" : ""}</option>)}
+          </select></label>
+          <p className="gen-hint">LTX-2.5 supports portrait or landscape clips with optional audio. Only locally validated resolution/duration combinations can render. Stock encoder is the default. Abliterated encoder + NSFW LoRA is the setup that tested best. Each new clip keeps the setup selected when it starts.</p>
+        </>}
         <p className="gen-hint">Wan on Spark and Modal supports 5-second, 720p silent clips from a starting image. Spark uses your local machine and electricity. Chained scenes render in order.</p>
         {rendererIssue && <div className="gen-renderer-warning" role="status">
           <p>{rendererIssue}</p>
@@ -455,6 +460,7 @@ export function LongformPanel({
                   <button type="button" disabled={primaryBusy||i===queue.beats.length-1} onClick={()=>{const beats=queue.beats.slice();[beats[i+1],beats[i]]=[beats[i],beats[i+1]];saveScenes({...queue,beats});}}>Move later</button>
                   <button type="button" disabled={primaryBusy} onClick={()=>saveScenes({...queue,beats:queue.beats.filter(b=>b.id!==beat.id)})}>Remove scene</button>
                 </div>
+                {isLtx && beat.ltx_addons && <p className="gen-hint">This clip uses {ltx25AddonLabel(beat.ltx_addons)}.</p>}
                 {beat.error ? (
                   <p className="gen-err" data-testid={`motion2-beat-error-${i + 1}`}>
                     {formatLongformFalError(beat.error)}

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-from runtime import command, preflight
+from runtime import addon_label, job_arguments, preflight
 from prompt_check import validate_prompt
 
 
@@ -18,12 +18,11 @@ def main():
     if not ready['ready_for_import_test']:
         raise SystemExit(json.dumps(ready))
     card = json.loads((folder / 'input.json').read_text())
+    mode = card.get('addons') or 'off'
+    setup = addon_label(mode if isinstance(mode, str) else '')
     try:
         validate_prompt(card['prompt'], models)
-        image = folder / 'source.png' if card.get('source_image_url') else None
-        args = command(runtime, models, prompt=card['prompt'], output=folder / 'raw.mp4',
-                       aspect=card['aspect'], seed=card['seed'], image=image,
-                       resolution=card.get('resolution', '720p'), seconds=card.get('seconds', 5))
+        args = job_arguments(runtime, models, folder, card)
         subprocess.run(args, check=True)
         resolution = card.get('resolution', '720p')
         width, height = (1280, 720) if resolution == '720p' else (3840, 2160) if resolution == '4k' else (1920, 1080)
@@ -36,9 +35,9 @@ def main():
                         *(['-c:a', 'aac'] if card['audio'] else ['-an']),
                         '-movflags', '+faststart', str(folder / 'output.mp4')], check=True)
         subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(folder / 'output.mp4'), '-f', 'null', '-'], check=True)
-        result = {'done': True, 'seconds': card.get('seconds', 5), 'resolution': resolution}
+        result = {'done': True, 'seconds': card.get('seconds', 5), 'resolution': resolution, 'addons': mode, 'setup': setup}
     except Exception as error:
-        result = {'failed': True, 'error': str(error)[:1000]}
+        result = {'failed': True, 'error': str(error)[:1000], 'addons': mode, 'setup': setup}
     pending = folder / 'result.json.tmp'
     pending.write_text(json.dumps(result))
     pending.replace(folder / 'result.json')

@@ -3,7 +3,7 @@ import { requireGenerateAdmin } from "@/lib/generate-auth";
 import { prisma } from "@/lib/prisma";
 import { serializeJob } from "@/lib/generate-job-store";
 import { isBlockedStudioRequest } from "@/lib/generate-director";
-import { LTX25_MODEL, LTX25_MODEL_REVISION, ltx25CardSchema } from "@/lib/generate-ltx25";
+import { LTX25_ADDON_WORKER_ERROR, LTX25_MODEL, LTX25_MODEL_REVISION, ltx25CardSchema } from "@/lib/generate-ltx25";
 import { ltx25Ready, ltx25Capabilities } from "@/lib/generate-ltx25-ready";
 
 export const runtime = "nodejs";
@@ -40,6 +40,7 @@ export async function POST(request: Request) {
     return Response.json({ job: serializeJob(existing), started: true });
   }
   if (!await ltx25Ready(card)) return Response.json({ error: "This LTX resolution/duration is not ready on Spark" }, { status: 503 });
+  if (card.addons !== "off" && !(await ltx25Capabilities()).addons) return Response.json({ error: LTX25_ADDON_WORKER_ERROR }, { status: 503 });
   let row;
   try {
     row = await prisma.generateJob.create({ data: {

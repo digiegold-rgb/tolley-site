@@ -1,6 +1,6 @@
 "use client";
 import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
-import { isLtx25Recipe } from "@/lib/generate-ltx25";
+import { LTX25_ADDON_OPTIONS, isLtx25Recipe, ltx25AddonLabel, ltxAddonMode, type Ltx25AddonMode } from "@/lib/generate-ltx25";
 import { useLtx25Capabilities } from "./use-ltx25-ready";
 import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
 
@@ -192,6 +192,20 @@ function isEngineVideoJob(job: ModalJob): boolean {
   return job.recipe === ENGINE_RECIPE_T2V || isMotionJob(job) || isStitchJob(job);
 }
 
+function ltxStatusLabel(addons: unknown) {
+  return ltxAddonMode(addons) === "off" ? "Spark · LTX-2.5" : `Spark · LTX-2.5 · ${ltx25AddonLabel(addons)}`;
+}
+
+function ltxSetupSentence(job: ModalJob): string | null {
+  if (!isLtx25Recipe(job.recipe || "")) return null;
+  const card = job.card;
+  const addons = card && typeof card === "object" && "addons" in card ? (card as { addons?: unknown }).addons : undefined;
+  const label = ltx25AddonLabel(addons);
+  if (job.status === "done") return `Rendered with ${label}.`;
+  if (job.status === "failed") return `Submitted with ${label}.`;
+  return `This job will use ${label}.`;
+}
+
 function isFalJob(job: ModalJob): boolean {
   if (isLtx25Recipe(job.recipe || "")) return false;
   return isEngineJob(job) || isMotionJob(job);
@@ -277,6 +291,7 @@ function EngineGallery({
                   Use as source
                 </button>
               )}
+              {isLtx25Recipe(j.recipe || "") && <p className="gen-hint">{ltxSetupSentence(j)}</p>}
             </div>
           )),
         )}
@@ -352,10 +367,11 @@ function MotionGallery({ jobs }: { jobs: ModalJob[] }) {
 }
 
 export default function GenerateStudio() {
-  const {ready:ltxReady,profiles:ltxProfiles} = useLtx25Capabilities();
+  const {ready:ltxReady,profiles:ltxProfiles,addons:ltxAddonReady} = useLtx25Capabilities();
   const [ltxResolution,setLtxResolution] = useState<Ltx25Resolution>("720p");
   const [ltxSelected, setLtxSelected] = useState(false);
   const [ltxAudio, setLtxAudio] = useState(false);
+  const [ltxAddons, setLtxAddons] = useState<Ltx25AddonMode>("off");
   const ltxRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const [mode, setMode] = useState<Mode>("modal");
   const [inference, setInference] = useState("");
@@ -1717,9 +1733,10 @@ export default function GenerateStudio() {
         if (poll.current) clearInterval(poll.current);
         setStage(null);
         setError(job.error || "generation failed");
+        setModalJobs((list) => [job, ...list.filter((x) => x.id !== job.id)]);
       } else {
         setStage(
-          isLtx25Recipe(job.recipe || "") ? (job.status === "queued" ? "queued on Spark…" : "LTX-2.5 rendering on Spark…") :
+          isLtx25Recipe(job.recipe || "") ? `${job.status === "queued" ? "queued on Spark" : "LTX-2.5 rendering on Spark"} · ${ltx25AddonLabel((job.card as { addons?: unknown } | undefined)?.addons)}…` :
           isFalJob(job) || mode === "motion" || mode === "motion2" || mode === "t2i" || mode === "t2v" || mode === "i2v"
             ? job.status === "queued"
               ? "queued on fal…"
@@ -1841,7 +1858,7 @@ export default function GenerateStudio() {
   async function submitLtx(source = "") {
     setError(null); setResultUrl(null); setStage(dryRun ? "checking settings…" : "queueing on Spark…");
     const card = { prompt: composeEnginePrompt(inference, description), aspect, seconds, resolution:ltxResolution,
-      source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo };
+      source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo, addons: ltxAddons };
     const fingerprint = JSON.stringify(card);
     if (ltxRequest.current?.fingerprint !== fingerprint) ltxRequest.current = { fingerprint, id: crypto.randomUUID() };
     const r = await fetch("/api/generate/ltx25", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -2081,6 +2098,9 @@ export default function GenerateStudio() {
     window.history.replaceState(null, "", url);
   }
 
+  const activeLtxJob = modalJobs.find((job) => job.id === activeJobId);
+  const activeLtxSentence = mode !== "motion2" && activeLtxJob ? ltxSetupSentence(activeLtxJob) : null;
+
   return (
     <GenerateLibraryAccess.Provider value={libraryAccess}>
     <main className="gen-page">
@@ -2110,7 +2130,7 @@ export default function GenerateStudio() {
                   ? "fal · Wan 3.0 I2V"
                   : "fal · set FAL_KEY"
                 : mode === "motion2"
-                  ? longformQueue.provider === "spark" ? (longformQueue.video_model === "ltx-2.5-distilled" ? "Spark · LTX-2.5" : "Spark · local Wan 2.2") : longformQueue.provider === "modal"
+                  ? longformQueue.provider === "spark" ? (longformQueue.video_model === "ltx-2.5-distilled" ? ltxStatusLabel(longformQueue.ltx_addons) : "Spark · local Wan 2.2") : longformQueue.provider === "modal"
                     ? modalStatus?.configured ? "Modal · Wan 2.2 · H100" : "Modal video unavailable"
                     : falStatus?.configured
                     ? "fal · Wan 3.0 longform"
@@ -2124,11 +2144,11 @@ export default function GenerateStudio() {
                     ? "fal · FLUX.1 [dev]"
                     : "fal · set FAL_KEY"
                   : mode === "t2v"
-                    ? ltxSelected ? "Spark · LTX-2.5" : falStatus?.configured
+                    ? ltxSelected ? ltxStatusLabel(ltxAddons) : falStatus?.configured
                       ? "fal · Wan T2V"
                       : "fal · set FAL_KEY"
                     : mode === "i2v"
-                      ? ltxSelected ? "Spark · LTX-2.5" : falStatus?.configured
+                      ? ltxSelected ? ltxStatusLabel(ltxAddons) : falStatus?.configured
                         ? "fal · Wan I2V"
                         : "fal · set FAL_KEY"
                       : "V2V · not wired"}
@@ -3197,6 +3217,10 @@ export default function GenerateStudio() {
                   <p className="gen-hint">{ltxResolution === "4k-upscaled" ? "Renders at 1080p, then resizes to 3840×2160 (portrait: 2160×3840). Upscaling does not create native 4K detail." : `${ltxResolutionLabel(ltxResolution)} · ${seconds} seconds · 24 fps.`} For multiple scenes, open Motion 2.</p>
                   {!ltxProfiles.some(p=>p.startsWith("4k:")) && <p className="gen-hint">Native 4K needs more free GPU memory than this shared setup currently provides. Use the 4K upscale option for a 4K file.</p>}
                   <details><summary>How much detail can I describe?</summary><p>Use 4–8 concrete sentences: character appearance and clothing, one main action, location, light, camera movement, and sound. Use a reference image to help preserve a person's appearance; consistency is not guaranteed across scenes.</p><p>{composeEnginePrompt(inference,description).length.toLocaleString()} / 8,000 characters. The model reads at most 1,024 tokens (word pieces); oversized prompts are rejected before GPU rendering, rather than silently shortened. Put the most important details first.</p></details>
+                  <label>LTX add-ons <select aria-label="LTX add-ons" value={ltxAddons} disabled={busy} onChange={e => setLtxAddons(e.target.value as Ltx25AddonMode)}>
+                    {LTX25_ADDON_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={option.value !== "off" && !ltxAddonReady}>{option.label}{option.value !== "off" && !ltxAddonReady ? " · needs worker update" : ""}</option>)}
+                  </select></label>
+                  <p className="gen-hint">Stock encoder is the default. Abliterated encoder + NSFW LoRA is the setup that tested best. Each job keeps the setup it starts with. A missing or mismatched add-on file fails that job before rendering.</p>
                   <label><input type="checkbox" checked={ltxAudio} disabled={busy} onChange={e => setLtxAudio(e.target.checked)} /> Generate audio</label></>}
               </>}
               {(mode === "i2v" || mode === "t2v") && !ltxSelected && (
@@ -3245,6 +3269,7 @@ export default function GenerateStudio() {
               {activeJobId ? ` · ${activeJobId}` : ""}
             </p>
           )}
+          {activeLtxSentence && <p className="gen-hint">{activeLtxSentence}</p>}
           {error && <p className="gen-err">{error}</p>}
           {resultUrl && libraryUnlocked && mode !== "motion2" && (
             <div className="gen-result">
