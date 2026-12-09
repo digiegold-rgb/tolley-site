@@ -12,6 +12,8 @@ import { reconcileSceneEdits, applyLongformSettings, canStitchLongform, emptyLon
 import { reconcileLongformParent } from "@/lib/generate-longform-advance";
 import { latestLongformJob, loadLongformJob, saveLongformQueue } from "@/lib/generate-longform-store";
 import { prisma } from "@/lib/prisma";
+import { modalVideoStatus } from "@/lib/generate-modal-video";
+import { modalVideoValidation } from "@/lib/generate-video-provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -143,7 +145,12 @@ export async function POST(req: NextRequest) {
         if (!exporting && (!body.confirmSpend || !Number.isFinite(Number(body.budgetUsd)) || Number(body.budgetUsd) + 0.001 < estimate)) {
           return jsonError(`Approve the estimated $${estimate.toFixed(2)} for the remaining clips.`, 402, { needs_confirm: true, budgetUsd: estimate });
         }
-        const state = { queue_id: loaded.row.id, mode: exporting ? "export" : "render", budget_usd: exporting ? 0 : estimate, reserved_usd: 0, attempted_beats: [] };
+        if (!exporting && queue.provider === "modal") {
+          if (!modalVideoStatus().configured) return jsonError("Modal video is not configured.", 503);
+          const invalid = queue.beats.filter(b => b.status === "draft").map(modalVideoValidation).find(Boolean);
+          if (invalid) return jsonError(invalid, 400);
+        }
+        const state = { queue_id: loaded.row.id, provider: queue.provider, mode: exporting ? "export" : "render", budget_usd: exporting ? 0 : estimate, reserved_usd: 0, attempted_beats: [] };
         await prisma.generateJob.upsert({ where: { id: runId(loaded.row.id) },
           create: { id: runId(loaded.row.id), recipe: LONGFORM_RUN_RECIPE, status: "queued", backend: "spark", createdBy: gate.createdBy, cardJson: state },
           update: { status: "queued", cardJson: state, error: null, completedAt: null } });
@@ -174,6 +181,7 @@ export async function POST(req: NextRequest) {
       const source =
         typeof body.sourceImageUrl === "string" ? body.sourceImageUrl : queue.source_image_url;
       if (!source.trim()) return jsonError("Keep still required to plan beats", 400);
+      const provider = queue.provider;
       queue = planLongformQueue({
         targetSeconds: body.targetSeconds ?? queue.target_seconds,
         beatSeconds: body.beatSeconds ?? queue.beat_seconds,
@@ -184,6 +192,7 @@ export async function POST(req: NextRequest) {
         endImageUrl: typeof body.endImageUrl === "string" ? body.endImageUrl : queue.end_image_url,
         title: typeof body.title === "string" ? body.title : queue.title,
       });
+      queue.provider = provider;
     } else if (action === "patch") {
       const patch = (body.patch && typeof body.patch === "object" ? body.patch : {}) as Record<
         string,

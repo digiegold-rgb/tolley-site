@@ -25,6 +25,7 @@ import {
   type GenerateMotionCard,
   type MotionAspect,
 } from "./generate-motion-card";
+import { videoProvider, MODAL_VIDEO_ESTIMATE_USD, type GenerateVideoProvider } from "./generate-video-provider";
 import { needsSpendConfirm, SPEND_CONFIRM_USD } from "./generate-queue-binding";
 import { scriptHasLady2Identity, withLady2Identity, withLady2IdentityNote } from "./generate-lady2-refs";
 import {
@@ -54,6 +55,7 @@ export type LongformBeat = MotionBeat & {
 };
 
 export type LongformQueue = {
+  provider: GenerateVideoProvider;
   recipe: typeof LONGFORM_RECIPE;
   title: string;
   target_seconds: number;
@@ -155,14 +157,14 @@ export function remainingLongformSpend(queue: LongformQueue): {
 } {
   const drafts = remainingLongformDrafts(queue);
   const seconds = drafts.reduce((s, b) => s + b.seconds, 0);
-  const usd = Math.round(drafts.reduce((n,b)=>n+wan30UsdForSeconds(b.seconds,b.resolution),0)*100)/100;
+  const usd = Math.round(drafts.reduce((n,b)=>n+(queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,b.resolution)),0)*100)/100;
   return {
     beats: drafts.length,
     seconds,
     usd,
     needs_confirm: needsSpendConfirm(usd, SPEND_CONFIRM_USD),
     message:
-      `About $${usd.toFixed(2)} for ${drafts.length} remaining Wan 3.0 beat(s) ` +
+      `About $${usd.toFixed(2)} for ${drafts.length} remaining ${queue.provider === "modal" ? "Modal Wan 2.2" : "fal Wan 3.0"} beat(s) ` +
       `(${seconds}s at selected resolutions). Continue?`,
   };
 }
@@ -177,10 +179,10 @@ export function estimateLongformQueue(queue: LongformQueue): LongformEstimate {
   return {
     ...base,
     beat_count: queue.beats.length,
-    fal_calls: queue.beats.length,
+    fal_calls: queue.provider === "modal" ? 0 : queue.beats.length,
     planned_seconds: queue.beats.reduce((n,b)=>n+b.seconds,0),
-    usd_720p: queue.beats.reduce((n,b)=>n+wan30UsdForSeconds(b.seconds,b.resolution),0),
-    usd_1080p: queue.beats.reduce((n,b)=>n+wan30UsdForSeconds(b.seconds,"1080p"),0),
+    usd_720p: queue.beats.reduce((n,b)=>n+(queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,b.resolution)),0),
+    usd_1080p: queue.beats.reduce((n,b)=>n+(queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,"1080p")),0),
     remaining_seconds: remaining.seconds,
     remaining_usd_720p: remaining.usd,
     needs_confirm: remaining.needs_confirm,
@@ -230,6 +232,7 @@ export function emptyLongformBeat(partial?: Partial<LongformBeat>): LongformBeat
 
 export function emptyLongformQueue(partial?: Partial<LongformQueue>): LongformQueue {
   return {
+    provider: videoProvider(partial?.provider),
     recipe: LONGFORM_RECIPE,
     title: (partial?.title || "").trim() || "Longform take",
     target_seconds: clampTargetSeconds(partial?.target_seconds ?? LONGFORM_TARGET_DEFAULT),
@@ -286,6 +289,7 @@ export function parseLongformQueue(raw: unknown): LongformQueue {
   const rec = asRecord(raw);
   const beatsRaw = Array.isArray(rec.beats) ? rec.beats : [];
   return emptyLongformQueue({
+    provider: videoProvider(rec.provider),
     title: typeof rec.title === "string" ? rec.title : undefined,
     target_seconds: Number.isFinite(Number(rec.target_seconds ?? rec.targetSeconds))
       ? Number(rec.target_seconds ?? rec.targetSeconds)
@@ -584,10 +588,11 @@ export function longformRunningNotice(
   if (!beat) return null;
   const child = (children || []).find((c) => c.id === beat.job_id);
   const jobId = beat.job_id || child?.id || "";
+  const provider = queue.provider === "modal" ? "Modal" : "fal";
   if (child?.status === "queued" || (!child && beat.status === "generating" && !jobId)) {
-    return jobId ? `queued on fal… beat ${jobId}` : "queued on fal…";
+    return jobId ? `queued on ${provider}… beat ${jobId}` : `queued on ${provider}…`;
   }
-  return jobId ? `fal running… beat ${jobId}` : "fal running…";
+  return jobId ? `${provider} running… beat ${jobId}` : `${provider} running…`;
 }
 
 /** Parent fal-wan-longform job: running while any child is in flight, else queued. */

@@ -61,7 +61,7 @@ export function spawnKwargsForCard(
   return cardToModalKwargs(card, extras);
 }
 
-function createModalClient(env: NodeJS.ProcessEnv = process.env) {
+export function createModalClient(env: NodeJS.ProcessEnv = process.env) {
   const tokenId = (env.MODAL_TOKEN_ID || "").trim();
   const tokenSecret = (env.MODAL_TOKEN_SECRET || "").trim();
   if (!tokenId || !tokenSecret) {

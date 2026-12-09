@@ -1,5 +1,7 @@
 # Chat-driven Modal stills on `/generate`
 
+Motion 2 also offers Modal Wan 2.2 video rendering for new scenes. Existing fal clips remain saved and reviewable. See [Modal video](generate-modal-video.md) for supported settings and deployment.
+
 Identity stills run on Modal (A100 BF16, Diffusers `QwenImageEditPlusPipeline` / `Qwen/Qwen-Image-Edit-2511`). Spark Comfy / InstantID / face_lock / UltraSharp are not used. GPU **routing** is a separate stub (`docs/gpu-router.md`): `/generate` stills, Animate, and realestate generate all go through `routeGpuJob`; Nebius is reserved for long/batch later and is not wired; Spark is never a GPU backend.
 
 Finished stills persist wall time (`durationMs`) and Modal `costUsd` when the worker returns it (often null) on `GenerateJob`.

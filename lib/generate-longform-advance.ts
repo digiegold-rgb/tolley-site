@@ -23,6 +23,8 @@ import { cardBeatId, cardQueueId, findLongformParentForChild, loadLongformJob } 
 import { formatStuckQueueError, isStuckInFlightChild } from "./generate-queue-binding";
 import { falModelIdFromCard, persistMotionVideo, pollFalMotion } from "./generate-motion";
 import { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX } from "./generate-last-frame";
+import { collectModalMotion } from "./generate-modal-video";
+import { MODAL_VIDEO_RECIPE } from "./generate-video-provider";
 import { prisma } from "./prisma";
 
 export { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX };
@@ -111,9 +113,9 @@ async function unlockStuckLongformChild(child: ChildRow): Promise<ChildRow> {
     });
   }
   try {
-    const poll = await pollFalMotion(falModelIdFromCard(child.cardJson, child.recipe || ""), child.modalCallId);
+    const poll = child.recipe === MODAL_VIDEO_RECIPE ? await collectModalMotion({ ...child, modalCallId: child.modalCallId }) : await pollFalMotion(falModelIdFromCard(child.cardJson, child.recipe || ""), child.modalCallId);
     if ("done" in poll && poll.done) {
-      const url = await persistMotionVideo(child.id, poll.videoUrl, poll.contentType);
+      const url = "stored" in poll ? poll.stored : await persistMotionVideo(child.id, poll.videoUrl, poll.contentType);
       return prisma.generateJob.update({
         where: { id: child.id },
         data: { status: "done", outputUrls: [url], completedAt: new Date(), error: null },
@@ -125,6 +127,7 @@ async function unlockStuckLongformChild(child: ChildRow): Promise<ChildRow> {
         data: { status: "failed", error: poll.error.slice(0, 2000), completedAt: new Date() },
       });
     }
+    if (child.recipe === MODAL_VIDEO_RECIPE) return child;
     return prisma.generateJob.update({
       where: { id: child.id },
       data: {
@@ -135,6 +138,7 @@ async function unlockStuckLongformChild(child: ChildRow): Promise<ChildRow> {
     });
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
+    if (child.recipe === MODAL_VIDEO_RECIPE) return child;
     return prisma.generateJob.update({
       where: { id: child.id },
       data: {
@@ -164,7 +168,7 @@ export async function reconcileLongformParent(loaded: {
     where: {
       createdBy: loaded.row.createdBy,
       status: { in: ["queued", "running", "done", "failed"] },
-      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v"] },
+      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE] },
     },
     orderBy: { updatedAt: "desc" },
     take: 40,

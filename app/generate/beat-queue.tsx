@@ -31,20 +31,32 @@ export function GatedClip({
   label?: string;
   poster?: string;
 }) {
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => { setFailed(false); }, [src]);
   return (
     <div className="gen-gated-clip">
       <video
+        key={`${src}-${attempt}`}
         src={src}
         controls
         playsInline
         preload="metadata"
         poster={poster}
+        onError={() => setFailed(true)}
+        onCanPlay={() => setFailed(false)}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
           if (playbackRate !== 1) el.playbackRate = playbackRate;
         }}
       />
       {label ? <p className="gen-clip-label">{label}</p> : null}
+      {failed && <p className="gen-err" role="alert">Preview could not play. Your saved scene and approval have not changed. Check that the library is unlocked, then retry or download the clip.</p>}
+      <div className="gen-beat-actions">
+        {failed && <button type="button" onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry preview</button>}
+        <a href={src} target="_blank" rel="noreferrer">Open clip</a>
+        <a href={`${src}${src.includes("?") ? "&" : "?"}download=1`} download>Download clip</a>
+      </div>
     </div>
   );
 }

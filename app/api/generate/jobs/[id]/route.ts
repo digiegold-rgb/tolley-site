@@ -22,6 +22,8 @@ import {
   pollFalMotion,
 } from "@/lib/generate-motion";
 import { prisma } from "@/lib/prisma";
+import { collectModalMotion } from "@/lib/generate-modal-video";
+import { MODAL_VIDEO_RECIPE } from "@/lib/generate-video-provider";
 
 function cardWantsSlowMo(cardJson: unknown): boolean {
   return Boolean(
@@ -55,6 +57,21 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
 
   const queueId = cardQueueId(row.cardJson);
   if (queueId && await activeLongformRun(queueId)) return NextResponse.json({ job: serializeJob(row) });
+
+  if (row.status === "running" && row.recipe === MODAL_VIDEO_RECIPE) {
+    try {
+      const poll = await collectModalMotion(row);
+      if ("pending" in poll) return NextResponse.json({ job: serializeJob(row) });
+      const fresh = await prisma.generateJob.update({ where: { id: row.id }, data: "done" in poll
+        ? { status: "done", outputUrls: [poll.stored], error: null, ...(await generateJobFinishPatch(row.id)) }
+        : { status: "failed", error: poll.error, ...(await generateJobFinishPatch(row.id)) } });
+      await syncLongformFromChild(fresh);
+      return NextResponse.json({ job: serializeJob(fresh) });
+    } catch {
+      // A transport/storage interruption must not discard a completed paid render.
+      return NextResponse.json({ job: serializeJob(row), error: "Could not collect the Modal result yet. Retry refresh; do not regenerate." }, { status: 503 });
+    }
+  }
 
   if (row.status === "running" && row.modalCallId && isFalImageRecipe(row.recipe)) {
     try {
