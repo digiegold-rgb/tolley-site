@@ -41,6 +41,7 @@ under private `~/ltx25-jobs/<jobId>` directories. Storage failures retry collect
 not generation. Missing results from inactive services stop for review.
 
 Admission shares the existing Spark database lock, waits for ComfyUI queues,
+releases idle ComfyUI model caches only when an LTX job is waiting,
 and requires 24 GiB available memory. Each render has a 20 GiB memory limit,
 no swap, and a 30-minute timeout. This validated baseline does not interrupt
 Qwen or invoke the old creator switcher (which also stops trading services).

@@ -39,6 +39,12 @@ const production = {
     } catch { return false; }
   },
   queueBusy,
+  async releaseIdleCache() {
+    for (const port of [8189,8190]) {
+      const response=await fetch(`http://127.0.0.1:${port}/free`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({unload_models:true,free_memory:true}),signal:AbortSignal.timeout(5000)});
+      if(!response.ok)throw new Error("Could not release idle ComfyUI model cache");
+    }
+  },
   async capacity() {
     const mem = await readFile("/proc/meminfo", "utf8");
     return Number(mem.match(/^MemAvailable:\s+(\d+)/m)?.[1] || 0) >= 24 * 1024 * 1024;
@@ -95,10 +101,11 @@ export async function tickLtx25Jobs(overrides: Partial<typeof production> = {}) 
       }
     }
     if (!healthy || await prisma.generateJob.count({ where: { recipe: { in: [...LTX25_RECIPES, SPARK_VIDEO_RECIPE] }, status: "running" } })) return;
-    if (!await deps.capacity()) return;
-    if (await deps.queueBusy(8189) || await deps.queueBusy(8190)) return;
     const next = await prisma.generateJob.findFirst({ where: { recipe: { in: LTX25_RECIPES }, status: "queued" }, orderBy: { createdAt: "asc" } });
     if (!next) return;
+    if (await deps.queueBusy(8189) || await deps.queueBusy(8190)) return;
+    await deps.releaseIdleCache();
+    if (!await deps.capacity()) return;
     try {
       const card=ltx25CardSchema.parse(next.cardJson);
       if (!profiles.includes(`${card.resolution}:${card.seconds}`)) throw new Error("This LTX resolution/duration is not validated on Spark.");
