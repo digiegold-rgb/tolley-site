@@ -156,7 +156,7 @@ type ModalJob = {
 };
 
 function isMotionJob(job: ModalJob): boolean {
-  return job.recipe === "fal-wan-i2v" || job.recipe === "fal-wan-flf2v" || job.recipe === "modal-wan-i2v" || job.recipe === "fal-seedance-ref" || job.recipe === "fal-kling-elements";
+  return job.recipe === "fal-wan-i2v" || job.recipe === "fal-wan-flf2v" || job.recipe === "modal-wan-i2v" || job.recipe === "spark-wan-i2v" || job.recipe === "fal-seedance-ref" || job.recipe === "fal-kling-elements";
 }
 
 function isVideoOutput(job: ModalJob, index: number): boolean {
@@ -394,6 +394,7 @@ export default function GenerateStudio() {
   const [backgroundRun, setBackgroundRun] = useState<LongformRunView | null>(null);
   const backgroundRunRef = useRef<LongformRunView | null>(null);
   const [backgroundWorkerOnline, setBackgroundWorkerOnline] = useState(false);
+  const [longformLoaded, setLongformLoaded] = useState(false);
   const [longformEstimate, setLongformEstimate] = useState<LongformEstimate | null>(null);
   const [longformRipple, setLongformRipple] = useState(false);
   const [selectedLongformBeatId, setSelectedLongformBeatId] = useState<string | null>(null);
@@ -586,7 +587,7 @@ export default function GenerateStudio() {
         if (j.beat_queue_job && typeof j.beat_queue_job === "object" && j.beat_queue_job.id) {
           setBeatQueueJobId(String(j.beat_queue_job.id));
         }
-        if (j.longform_queue) {
+        if (j.longform_queue && longformEditRevision.current === 0) {
           try {
             let loaded = parseLongformQueue(j.longform_queue);
             const parentId =
@@ -613,7 +614,7 @@ export default function GenerateStudio() {
             /* keep empty plan */
           }
         }
-        if (j.longform_queue_job && typeof j.longform_queue_job === "object" && j.longform_queue_job.id) {
+        if (longformEditRevision.current === 0 && j.longform_queue_job && typeof j.longform_queue_job === "object" && j.longform_queue_job.id) {
           bindLongformId(String(j.longform_queue_job.id));
         }
         if (j.cinema_queue) {
@@ -1001,6 +1002,7 @@ export default function GenerateStudio() {
     }
     if (data.estimate) setLongformEstimate(data.estimate);
     if (data.job?.id) bindLongformId(data.job.id);
+    setLongformLoaded(true);
     } finally { longformRefreshing.current = false; }
   }
 
@@ -1084,7 +1086,7 @@ export default function GenerateStudio() {
       return;
     }
     const estimate = remainingRenderEstimate(queue);
-    if (!window.confirm(`Start background rendering? ${queue.provider === "modal" ? "Modal GPU planning allowance" : "Estimated fal generation"}: $${estimate.toFixed(2)} for remaining clips. Actual cost can vary. Saved scenes are kept; retries need a new approval.`)) return;
+    if (!window.confirm(queue.provider === "spark" ? "Render these clips on your Spark? Cloud render fee: $0. This uses your local GPU and electricity. Existing clips are kept." : `Start background rendering? ${queue.provider === "modal" ? "Modal GPU planning allowance" : "Estimated fal generation"}: $${estimate.toFixed(2)} for remaining clips. Actual cost can vary. Saved scenes are kept; retries need a new approval.`)) return;
     setStage("Saving background run…");
     try {
       if (!backgroundRunRef.current || !isRunActive(backgroundRunRef.current.status)) await longformAction("save");
@@ -2075,7 +2077,7 @@ export default function GenerateStudio() {
                   ? "fal · Wan 3.0 I2V"
                   : "fal · set FAL_KEY"
                 : mode === "motion2"
-                  ? longformQueue.provider === "modal"
+                  ? longformQueue.provider === "spark" ? "Spark · local Wan 2.2" : longformQueue.provider === "modal"
                     ? modalStatus?.configured ? "Modal · Wan 2.2 · H100" : "Modal video unavailable"
                     : falStatus?.configured
                     ? "fal · Wan 3.0 longform"
@@ -2107,7 +2109,7 @@ export default function GenerateStudio() {
         {savedLongformClips.length > 0 && <button type="button" disabled={busy} aria-pressed={mode === "motion2"} onClick={() => chooseMode("motion2")}>Motion 2 · {savedLongformClips.length} saved clips</button>}
         {savedCinemaClips.length > 0 && <button type="button" disabled={busy} aria-pressed={mode === "cinema"} onClick={() => chooseMode("cinema")}>Cinema · {savedCinemaClips.length} saved clips</button>}
       </nav>}
-      {modalAuthed && mode === "motion2" && <SavedProjectClips key={`longform-${longformJobId}`} clips={savedLongformClips} title="Motion 2" busy={busy || isRunActive(backgroundRun?.status)} onApprove={id => { longformAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
+      {modalAuthed && mode === "motion2" && <SavedProjectClips key={`longform-${longformJobId}`} clips={savedLongformClips} title="Motion 2" busy={busy || !longformLoaded || isRunActive(backgroundRun?.status)} onApprove={id => { longformAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
       {modalAuthed && mode === "cinema" && <SavedProjectClips key={`cinema-${cinemaJobId}`} clips={savedCinemaClips} title="Cinema" busy={busy} onApprove={id => { cinemaAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
       {previousLongformId && <p className="gen-banner">Your previously rendered project is preserved. <a href={`/generate?mode=motion2&queue=${encodeURIComponent(previousLongformId)}`}>Open previous saved clips</a></p>}
       <div id="generate-editor" className={`gen-grid${mode === "motion2" ? " gen-grid-longform" : ""}`}>
@@ -2823,17 +2825,23 @@ export default function GenerateStudio() {
             <LongformPanel
               onDraftPlan={applyPlannedScenes}
               manualPlanPending={manualPlanPending}
-              onReplace={(next) => {
-                const providerChanged = next.provider !== longformQueueRef.current.provider;
+              onReplace={async (next) => {
+                const previous = longformQueueRef.current;
+                const providerChanged = next.provider !== previous.provider;
                 commitLongformLocal(next);
-                if (providerChanged) void longformAction("save").catch(err => setError(err instanceof Error ? err.message : String(err)));
+                if (providerChanged) {
+                  setStage("Saving renderer…");
+                  try { await longformAction("save"); }
+                  catch (error) { commitLongformLocal(previous); throw error; }
+                  finally { setStage(null); }
+                }
               }}
               queue={longformQueue}
               run={backgroundRun}
               workerOnline={backgroundWorkerOnline}
               onPause={() => { longformAction("pause-background").catch(err => setError(String(err))); }}
               estimate={longformEstimate}
-              busy={busy || isRunActive(backgroundRun?.status)}
+              busy={busy || !longformLoaded || isRunActive(backgroundRun?.status)}
               selectedId={selectedLongformBeatId}
               dryRun={dryRun}
               ripple={longformRipple}

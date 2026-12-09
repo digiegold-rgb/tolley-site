@@ -11,7 +11,7 @@ import { modalVideoValidation, MODAL_VIDEO_RECIPE } from "./generate-video-provi
 
 export function modalVideoStatus() { return { configured: isModalConfigured(), model: "Wan 2.2 · H100", seconds: 5, resolution: "720p", audio: false }; }
 
-async function sourceBytes(url: string): Promise<Buffer> {
+export async function motionSourceBytes(url: string): Promise<Buffer> {
   const lady = lady2SlotFromPath(url);
   if (lady) return readableToBuffer((await fetchConfiguredLady2Ref(lady)).body);
   const gated = parseGatedJobImagePath(url);
@@ -28,7 +28,7 @@ async function sourceBytes(url: string): Promise<Buffer> {
 export async function spawnModalMotion(card: GenerateMotionCard, jobId: string) {
   const invalid = modalVideoValidation(card);
   if (invalid) throw new Error(invalid);
-  const bytes = await sourceBytes(card.source_image_url);
+  const bytes = await motionSourceBytes(card.source_image_url);
   if (!bytes.length || bytes.length > 20 * 1024 * 1024) throw new Error("Starting image must be under 20 MB.");
   const client = await createModalClient();
   const fn = await client.functions.fromName("tolley-generate-video", "render");

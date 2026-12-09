@@ -24,7 +24,7 @@ import { formatStuckQueueError, isStuckInFlightChild } from "./generate-queue-bi
 import { falModelIdFromCard, persistMotionVideo, pollFalMotion } from "./generate-motion";
 import { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX } from "./generate-last-frame";
 import { collectModalMotion } from "./generate-modal-video";
-import { MODAL_VIDEO_RECIPE } from "./generate-video-provider";
+import { MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE } from "./generate-video-provider";
 import { prisma } from "./prisma";
 
 export { extractAndPersistLastFrame, LAST_FRAME_OUTPUT_INDEX };
@@ -101,7 +101,7 @@ type ChildRow = {
 };
 
 async function unlockStuckLongformChild(child: ChildRow): Promise<ChildRow> {
-  if (!isStuckInFlightChild(child)) return child;
+  if (child.recipe === SPARK_VIDEO_RECIPE || !isStuckInFlightChild(child)) return child;
   if (!child.modalCallId) {
     return prisma.generateJob.update({
       where: { id: child.id },
@@ -168,7 +168,7 @@ export async function reconcileLongformParent(loaded: {
     where: {
       createdBy: loaded.row.createdBy,
       status: { in: ["queued", "running", "done", "failed"] },
-      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE] },
+      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE] },
     },
     orderBy: { updatedAt: "desc" },
     take: 40,

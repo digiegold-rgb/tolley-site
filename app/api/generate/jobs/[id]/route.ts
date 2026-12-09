@@ -23,7 +23,7 @@ import {
 } from "@/lib/generate-motion";
 import { prisma } from "@/lib/prisma";
 import { collectModalMotion } from "@/lib/generate-modal-video";
-import { MODAL_VIDEO_RECIPE } from "@/lib/generate-video-provider";
+import { MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE } from "@/lib/generate-video-provider";
 
 function cardWantsSlowMo(cardJson: unknown): boolean {
   return Boolean(
@@ -55,6 +55,8 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const row = await prisma.generateJob.findUnique({ where: { id } });
   if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
+  // Local jobs are collected only by the on-machine worker, never a cloud SDK.
+  if (row.recipe === SPARK_VIDEO_RECIPE) return NextResponse.json({ job: serializeJob(row) });
   const queueId = cardQueueId(row.cardJson);
   if (queueId && await activeLongformRun(queueId)) return NextResponse.json({ job: serializeJob(row) });
 

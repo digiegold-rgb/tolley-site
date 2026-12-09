@@ -1222,3 +1222,13 @@
 .gen-saved-choices button, .gen-saved-project-tabs button { display: flex; gap: .5rem; align-items: center; color: var(--gen-text); background: var(--gen-card); border: 1px solid var(--gen-line); padding: .6rem; border-radius: .5rem; cursor: pointer; }
 .gen-saved-choices button[aria-pressed="true"], .gen-saved-project-tabs button[aria-pressed="true"] { border-color: #aaa6ff; background: #aaa6ff22; }
 .gen-saved-choices img { width: 40px; height: 56px; object-fit: cover; }
+
+.gen-renderers { margin: 1rem 0; padding: 1rem; border: 1px solid #73739766; border-radius: 1rem; min-width: 0; }
+.gen-renderers legend { font-weight: 700; padding: 0 .35rem; }
+.gen-renderer-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+.gen-renderer-options button { display: flex; flex-direction: column; gap: .45rem; text-align: left; padding: 1rem; border: 1px solid #73739788; border-radius: .75rem; background: #151522; color: #ededff; cursor: pointer; }
+.gen-renderer-options button[aria-checked="true"] { border: 2px solid #b5a6ff; background: #393050; }
+.gen-renderer-options button span { font-size: .85rem; line-height: 1.4; }
+.gen-renderer-options button:disabled { cursor: wait; opacity: .65; }
+.gen-renderer-options button:focus-visible { outline: 3px solid #75ddff; outline-offset: 3px; }
+@media (max-width: 640px) { .gen-renderer-options { grid-template-columns: 1fr; } }

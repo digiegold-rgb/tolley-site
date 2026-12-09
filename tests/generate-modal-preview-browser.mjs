@@ -54,7 +54,7 @@ try {
   if (process.env.CHECK_PROVIDER_EDIT === '1') {
     assert.equal(new URL(base).hostname, '127.0.0.1', 'Provider editing is only allowed in the isolated test server');
     const saved = page.waitForResponse(r => r.url().endsWith('/api/generate/longform') && r.request().method() === 'POST');
-    await page.getByLabel('Video renderer', { exact: true }).selectOption('modal');
+    await page.getByTestId('renderer-modal').click();
     assert.equal((await saved).status(), 200);
     const after = await readQueue();
     assert.equal(after.provider, 'modal');

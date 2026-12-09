@@ -14,8 +14,9 @@ import { STITCH_RECIPE, approvedLongformJobIds, canGenerateLongformBeat, canStit
   remainingLongformSpend, type LongformQueue } from "./generate-longform";
 import { cardBeatId, saveLongformQueue } from "./generate-longform-store";
 import { spawnModalMotion, modalVideoStatus } from "./generate-modal-video";
-import { modalVideoValidation, MODAL_VIDEO_RECIPE } from "./generate-video-provider";
+import { modalVideoValidation, MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE, sparkVideoValidation } from "./generate-video-provider";
 import { prisma } from "./prisma";
+import { sparkVideoWorkerHealthy } from "./generate-longform-run-store";
 
 function jsonError(error: string, status: number, extra?: Record<string, unknown>) {
   return NextResponse.json({ error, ...extra }, { status });
@@ -38,7 +39,7 @@ async function existingInFlightChild(
     where: {
       createdBy,
       status: { in: ["queued", "running"] },
-      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE] },
+      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE] },
     },
     orderBy: { updatedAt: "desc" },
     take: 20,
@@ -91,6 +92,12 @@ export async function generateLongformBeat(
   if (!ready.ok || !ready.beat) return jsonError(ready.reason || "Cannot generate this beat", 400);
   const beat = ready.beat;
   const useModal = queue.provider === "modal";
+  const useSpark = queue.provider === "spark";
+  if (useSpark) {
+    const invalid = sparkVideoValidation(beat);
+    if (invalid) return jsonError(invalid, 400);
+    if (!opts.dryRun && !await sparkVideoWorkerHealthy()) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
+  }
   if (useModal) {
     const invalid = modalVideoValidation(beat);
     if (invalid) return jsonError(invalid, 400);
@@ -137,7 +144,7 @@ export async function generateLongformBeat(
       queue: saved.queue,
       job: serializeJob(saved.row),
       estimate,
-      ...(useModal ? { modal_input: { model: "Wan 2.2", seconds: 5, resolution: "720p", audio: false } } : { fal_input: spawnInputForLongformCard(parsed).input }),
+      ...(useSpark ? { spark_input: { model: "Wan 2.2 LightX2V", seconds: 5, resolution: "720p", audio: false } } : useModal ? { modal_input: { model: "Wan 2.2", seconds: 5, resolution: "720p", audio: false } } : { fal_input: spawnInputForLongformCard(parsed).input }),
       note: estimate.note,
     });
   }
@@ -156,9 +163,9 @@ export async function generateLongformBeat(
   const child = await prisma.generateJob.create({
     data: {
       status: "queued",
-      backend: useModal ? "modal" : "fal",
+      backend: useSpark ? "spark" : useModal ? "modal" : "fal",
       kind: "longform",
-      recipe: useModal ? MODAL_VIDEO_RECIPE : parsed.end_image_url ? "fal-wan-flf2v" : "fal-wan-i2v",
+      recipe: useSpark ? SPARK_VIDEO_RECIPE : useModal ? MODAL_VIDEO_RECIPE : parsed.end_image_url ? "fal-wan-flf2v" : "fal-wan-i2v",
       cardJson: storedCard,
       createdBy,
     },
@@ -173,6 +180,10 @@ export async function generateLongformBeat(
       startedAt: saved.row.startedAt || new Date(),
     },
   });
+
+  if (useSpark) {
+    return NextResponse.json({ queue: generating, job: serializeJob(saved.row), child: serializeJob(child), started: true, kind: "longform", estimate });
+  }
 
   if (!useModal && !isFalConfigured()) {
     await prisma.generateJob.update({

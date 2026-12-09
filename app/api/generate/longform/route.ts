@@ -14,8 +14,9 @@ import { latestLongformJob, loadLongformJob, saveLongformQueue } from "@/lib/gen
 import { prisma } from "@/lib/prisma";
 import { parseScenePlan, queueFromScenePlan, queueFromManualScenePlan } from "@/lib/generate-scene-plan";
 import { isAllowedMotionStillUrl } from "@/lib/generate-motion-card";
+import { sparkVideoWorkerHealthy } from "@/lib/generate-longform-run-store";
 import { modalVideoStatus } from "@/lib/generate-modal-video";
-import { modalVideoValidation } from "@/lib/generate-video-provider";
+import { modalVideoValidation, sparkVideoValidation, videoProviderLabel } from "@/lib/generate-video-provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -149,6 +150,11 @@ export async function POST(req: NextRequest) {
         if (!exporting && (!body.confirmSpend || !Number.isFinite(Number(body.budgetUsd)) || Number(body.budgetUsd) + 0.001 < estimate)) {
           return jsonError(`Approve the estimated $${estimate.toFixed(2)} for the remaining clips.`, 402, { needs_confirm: true, budgetUsd: estimate });
         }
+        if (!exporting && queue.provider === "spark") {
+          if (!await sparkVideoWorkerHealthy()) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
+          const invalid = queue.beats.filter(b => b.status === "draft").map(sparkVideoValidation).find(Boolean);
+          if (invalid) return jsonError(invalid, 400);
+        }
         if (!exporting && queue.provider === "modal") {
           if (!modalVideoStatus().configured) return jsonError("Modal video is not configured.", 503);
           const invalid = queue.beats.filter(b => b.status === "draft").map(modalVideoValidation).find(Boolean);
@@ -181,8 +187,8 @@ export async function POST(req: NextRequest) {
       const settings = body.queue ? parseLongformQueue(body.queue) : queue;
       if (!isAllowedMotionStillUrl(settings.source_image_url)) return jsonError("Choose a starting image before planning scenes.", 400);
       const plan = parseScenePlan(body.scenePlan, settings.target_seconds);
-      if (settings.provider === "modal" && plan.scenes.some(scene => scene.seconds !== 5)) return jsonError("Modal scenes must be 5 seconds.", 400);
-      queue = queueFromScenePlan(settings, plan, settings.provider === "modal" ? false : body.audio === true);
+      if (settings.provider !== "fal" && plan.scenes.some(scene => scene.seconds !== 5)) return jsonError(`${videoProviderLabel(settings.provider)} scenes must be 5 seconds.`, 400);
+      queue = queueFromScenePlan(settings, plan, settings.provider !== "fal" ? false : body.audio === true);
     } else if (action === "save") {
       if (body.queue) queue = reconcileSceneEdits(queue, applyLongformSettings(queue, parseLongformQueue(body.queue)));
     } else if (action === "plan") {

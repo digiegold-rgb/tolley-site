@@ -146,7 +146,7 @@ export function remainingLongformUsd(
   queue: LongformQueue,
   resolution: MotionResolution = "720p",
 ): number {
-  return wan30UsdForSeconds(remainingLongformSeconds(queue), resolution);
+  return queue.provider === "spark" ? 0 : queue.provider === "modal" ? remainingLongformDrafts(queue).length * MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(remainingLongformSeconds(queue), resolution);
 }
 
 export function remainingLongformSpend(queue: LongformQueue): {
@@ -158,14 +158,14 @@ export function remainingLongformSpend(queue: LongformQueue): {
 } {
   const drafts = remainingLongformDrafts(queue);
   const seconds = drafts.reduce((s, b) => s + b.seconds, 0);
-  const usd = Math.round(drafts.reduce((n,b)=>n+(queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,b.resolution)),0)*100)/100;
+  const usd = Math.round(drafts.reduce((n,b)=>n+(queue.provider === "spark" ? 0 : queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,b.resolution)),0)*100)/100;
   return {
     beats: drafts.length,
     seconds,
     usd,
     needs_confirm: needsSpendConfirm(usd, SPEND_CONFIRM_USD),
     message:
-      `About $${usd.toFixed(2)} for ${drafts.length} remaining ${queue.provider === "modal" ? "Modal Wan 2.2" : "fal Wan 3.0"} beat(s) ` +
+      `About $${usd.toFixed(2)} for ${drafts.length} remaining ${queue.provider === "spark" ? "Spark Wan 2.2" : queue.provider === "modal" ? "Modal Wan 2.2" : "fal Wan 3.0"} beat(s) ` +
       `(${seconds}s at selected resolutions). Continue?`,
   };
 }
@@ -180,14 +180,14 @@ export function estimateLongformQueue(queue: LongformQueue): LongformEstimate {
   return {
     ...base,
     beat_count: queue.beats.length,
-    fal_calls: queue.provider === "modal" ? 0 : queue.beats.length,
+    fal_calls: queue.provider === "fal" ? queue.beats.length : 0,
     planned_seconds: queue.beats.reduce((n,b)=>n+b.seconds,0),
-    usd_720p: queue.beats.reduce((n,b)=>n+(queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,b.resolution)),0),
-    usd_1080p: queue.beats.reduce((n,b)=>n+(queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,"1080p")),0),
+    usd_720p: queue.beats.reduce((n,b)=>n+(queue.provider === "spark" ? 0 : queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,b.resolution)),0),
+    usd_1080p: queue.beats.reduce((n,b)=>n+(queue.provider === "spark" ? 0 : queue.provider === "modal" ? MODAL_VIDEO_ESTIMATE_USD : wan30UsdForSeconds(b.seconds,"1080p")),0),
     remaining_seconds: remaining.seconds,
     remaining_usd_720p: remaining.usd,
     needs_confirm: remaining.needs_confirm,
-    note:
+    note: queue.provider === "spark" ? "Local Spark rendering: $0 cloud render fee. Electricity and local machine time still apply." :
       remaining.beats < base.beat_count
         ? `${base.note} Remaining: ${remaining.beats} drafts ≈ ${remaining.seconds}s (~$${remaining.usd.toFixed(2)} @720p).`
         : base.note,
@@ -591,7 +591,7 @@ export function longformRunningNotice(
   if (!beat) return null;
   const child = (children || []).find((c) => c.id === beat.job_id);
   const jobId = beat.job_id || child?.id || "";
-  const provider = queue.provider === "modal" ? "Modal" : "fal";
+  const provider = queue.provider === "spark" ? "Spark" : queue.provider === "modal" ? "Modal" : "fal";
   if (child?.status === "queued" || (!child && beat.status === "generating" && !jobId)) {
     return jobId ? `queued on ${provider}… beat ${jobId}` : `queued on ${provider}…`;
   }
