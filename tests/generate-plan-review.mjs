@@ -21,7 +21,7 @@ try{
  await page.route('**/api/generate/chat',async r=>{if(r.request().method()!=='POST')return r.continue();const b=r.request().postDataJSON();assert.equal(b.scenePlan,true);assert.equal(b.targetSeconds,15);plannedRequests++;await r.fulfill({json:{scenePlan:{scenes:[{prompt:`Plan ${plannedRequests}: Slow camera push.`,seconds:5},{prompt:`Plan ${plannedRequests}: Finish the camera move.`,seconds:10}]}}});});
  await page.route('**/api/generate/longform',async r=>{
   if(r.request().method()!=='POST')return r.continue();const b=r.request().postDataJSON();
-  if(b.action==='plan-scenes' && blockSave)return r.fulfill({status:503,json:{error:'Temporary save failure'}});
+  if(['plan-scenes','plan'].includes(b.action) && blockSave)return r.fulfill({status:503,json:{error:'Temporary save failure'}});
   if(b.action==='start-background'){attemptedStarts++;assert.equal(b.confirmSpend,true);assert.ok(b.budgetUsd>0);assert.equal(b.queueId,currentId);return r.fulfill({json:{queue:b.queue,job:{id:currentId},workerOnline:true,run:{status:'queued',mode:'render',reservedUsd:0,budgetUsd:b.budgetUsd}}});}
   assert.ok(!['generate','generate-next','run-remaining','stitch','export-background'].includes(b.action),'No paid endpoints in planning test');return r.continue();
  });
@@ -47,16 +47,34 @@ try{
  assert.equal(attemptedStarts,0);assert.equal(dialogs,0);
  await page.getByTestId('motion2-go').click();await page.waitForTimeout(100);assert.equal(dialogs,1);assert.equal(attemptedStarts,0,'Canceling cost approval cannot start a run');
  blockSave=true;await page.getByLabel('Video idea',{exact:true}).fill('Another plan.');await page.getByRole('button',{name:'Draft scene plan — no video charge'}).click();await page.getByRole('alert').filter({hasText:'Temporary save failure'}).waitFor();assert.equal(await page.locator('.gen-longform-prompt').first().inputValue(),'Plan 2: Slow camera push.');blockSave=false;
- await page.getByTestId('motion2-script').fill('Manual opening.\nManual middle.\nManual ending.');
+ await page.setViewportSize({width:390,height:844});
+ await page.getByTestId('motion2-script').fill('');
+ await page.getByRole('button',{name:'Build manual scene plan',exact:true}).click();
+ const planError=page.getByTestId('motion2-plan-error');
+ await planError.waitFor();assert.match(await planError.textContent(),/Enter at least one scene/);
+ assert.ok(await planError.evaluate(el=>el===document.activeElement&&el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().bottom<=innerHeight),'The planning error must be focused and on-screen next to the clicked button');
+ assert.equal(await page.locator('.gen-longform-prompt').first().inputValue(),'Plan 2: Slow camera push.');
+ await page.locator('.gen-longform input[type="range"]').press('End');
+ assert.equal(await page.locator('.gen-longform input[type="range"]').inputValue(),'300');
+ await page.getByTestId('motion2-script').fill('Manual opening.\nManual middle.\nManual turn.\nManual ending.');
  assert.equal(await page.getByTestId('motion2-go').textContent(),'Create review clips — no video charge');
  assert.equal(await page.getByTestId('motion2-beat-generate-1').isDisabled(),true);
- await page.getByTestId('motion2-go').click();await page.waitForFunction(()=>document.querySelectorAll('.gen-longform-prompt').length===3);
+ blockSave=true;
+ await page.getByRole('button',{name:'Build manual scene plan',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('[data-testid="motion2-plan-error"]')?.textContent==='Temporary save failure');
+ await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="motion2-plan-error"]');return el===document.activeElement&&el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().bottom<=innerHeight;});
+ blockSave=false;
+ await page.getByRole('button',{name:'Build manual scene plan',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('.gen-longform-prompt').length===4);
+ assert.equal(await page.locator('.gen-longform input[type="range"]').inputValue(),'20');
+ assert.equal(await planError.count(),0);
  assert.equal(dialogs,1);assert.equal(attemptedStarts,0);
- assert.equal((await db.generateJob.findUnique({where:{id:currentId}})).cardJson.beats[0].prompt,'Manual opening.');
+ const manualSaved=(await db.generateJob.findUnique({where:{id:currentId}})).cardJson;
+ assert.equal(manualSaved.beats[0].prompt,'Manual opening.');assert.equal(manualSaved.target_seconds,20);assert.equal(manualSaved.beats.length,4);
  acceptSpend=true;await page.getByTestId('motion2-go').click();await page.waitForFunction(()=>document.querySelector('.gen-video-status')?.textContent.includes('Generating clips'));
  assert.equal(attemptedStarts,1);assert.equal(dialogs,2);
  assert.equal(await db.generateJob.count({where:{recipe:'generate-longform-run',cardJson:{path:['queue_id'],equals:currentId}}}),0,'Rendering endpoint is intercepted; no real run created');
  assert.deepEqual((await db.generateJob.findUnique({where:{id:originalId}})).cardJson,before.cardJson);
  assert.deepEqual(errors,[]);
- console.log('PASS: guided and chat plans persist directly to Review clips; reload keeps cards and prior-project link; manual planning precedes cost approval; failed saves preserve cards; only explicit approval submits the reviewed plan; no paid jobs.');
+ console.log('PASS: manual button creates exactly four clips despite a 300s target, updates target to 20s, and focuses inline validation/network errors on mobile; guided and chat plans persist directly to Review clips; reload keeps cards and prior-project link; manual planning precedes cost approval; failed saves preserve cards; only explicit approval submits the reviewed plan; no paid jobs.');
 }finally{await browser.close();await db.generateJob.deleteMany({where:{id:{in:[...created]}}});await db.$disconnect();}

@@ -1,4 +1,4 @@
-import { emptyLongformBeat, type LongformQueue } from './generate-longform';
+import { emptyLongformBeat, parseScriptLines, planLongformQueue, LONGFORM_TARGET_MAX, LONGFORM_TARGET_MIN, type LongformQueue } from './generate-longform';
 export type ScenePlan = { scenes: { prompt: string; seconds: number }[] };
 export function parseScenePlan(raw: unknown, target: number): ScenePlan {
   if (!Number.isInteger(target) || target < 5 || target > 300) throw new Error('Choose a target from 5 to 300 seconds.');
@@ -11,4 +11,17 @@ export function parseScenePlan(raw: unknown, target: number): ScenePlan {
 }
 export function queueFromScenePlan(queue: LongformQueue, plan: ScenePlan, audio: boolean): LongformQueue {
   return {...queue, script:plan.scenes.map(s=>s.prompt).join('\n'), stitch_job_id:'',stitch_error:'',continuity_error:'', beats:plan.scenes.map((s,i)=>emptyLongformBeat({...s,aspect:queue.aspect,audio,source_image_url:i===0?queue.source_image_url:'',from_prev_last:i>0}))};
+}
+
+/** Manual lines define the scene count; the target follows the resulting clips. */
+export function queueFromManualScenePlan(queue: LongformQueue): LongformQueue {
+  const lines = parseScriptLines(queue.script);
+  if (!lines.length) throw new Error('Enter at least one scene in Scene plan before building.');
+  const seconds = queue.beat_seconds;
+  if (queue.provider === 'modal' && seconds !== 5) throw new Error('Modal scenes use 5 seconds. Set the default segment length to 5 seconds.');
+  const total = lines.length * seconds;
+  if (total > LONGFORM_TARGET_MAX) throw new Error(`This plan totals ${total} seconds. Use fewer scenes or shorter segments to stay within ${LONGFORM_TARGET_MAX} seconds.`);
+  if (total < LONGFORM_TARGET_MIN) throw new Error(`The plan needs at least ${LONGFORM_TARGET_MIN} seconds. Add a scene or increase the default segment length.`);
+  const planned = planLongformQueue({script:queue.script,targetSeconds:total,beatSeconds:seconds,sourceImageUrl:queue.source_image_url,aspect:queue.aspect,endImageUrl:queue.end_image_url,title:queue.title});
+  return {...queue,script:planned.script,target_seconds:total,beats:planned.beats,stitch_job_id:'',stitch_error:'',continuity_error:''};
 }

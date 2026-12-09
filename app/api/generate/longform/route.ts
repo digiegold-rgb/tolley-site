@@ -7,12 +7,12 @@ import { generateLongformBeat, stitchLongform } from "@/lib/generate-longform-ac
 import { serializeJob } from "@/lib/generate-job-store";
 import { falPublicLongformStatus } from "@/lib/generate-motion";
 import { reconcileSceneEdits, applyLongformSettings, canStitchLongform, emptyLongformQueue, estimateLongform, estimateLongformQueue,
-  nextGeneratableLongformBeat, parseLongformQueue, patchLongformBeat, planLongformQueue,
+  nextGeneratableLongformBeat, parseLongformQueue, patchLongformBeat,
   setLongformBeatStatus, type BeatStatus, type LongformQueue } from "@/lib/generate-longform";
 import { reconcileLongformParent } from "@/lib/generate-longform-advance";
 import { latestLongformJob, loadLongformJob, saveLongformQueue } from "@/lib/generate-longform-store";
 import { prisma } from "@/lib/prisma";
-import { parseScenePlan, queueFromScenePlan } from "@/lib/generate-scene-plan";
+import { parseScenePlan, queueFromScenePlan, queueFromManualScenePlan } from "@/lib/generate-scene-plan";
 import { isAllowedMotionStillUrl } from "@/lib/generate-motion-card";
 import { modalVideoStatus } from "@/lib/generate-modal-video";
 import { modalVideoValidation } from "@/lib/generate-video-provider";
@@ -186,23 +186,18 @@ export async function POST(req: NextRequest) {
     } else if (action === "save") {
       if (body.queue) queue = reconcileSceneEdits(queue, applyLongformSettings(queue, parseLongformQueue(body.queue)));
     } else if (action === "plan") {
-      const lines = String(body.script ?? queue.script).split(/\r?\n/).filter(line=>line.trim() && !line.trim().startsWith("#"));
-      if (lines.length && lines.length * Number(body.beatSeconds ?? queue.beat_seconds) !== Number(body.targetSeconds ?? queue.target_seconds)) return jsonError("Scene count × segment length must match the target. Edit the target or use guided scene planning for mixed durations.",400);
-      const source =
-        typeof body.sourceImageUrl === "string" ? body.sourceImageUrl : queue.source_image_url;
-      if (!source.trim()) return jsonError("Keep still required to plan beats", 400);
-      const provider = queue.provider;
-      queue = planLongformQueue({
-        targetSeconds: body.targetSeconds ?? queue.target_seconds,
-        beatSeconds: body.beatSeconds ?? queue.beat_seconds,
-        sourceImageUrl: source,
-        script: typeof body.script === "string" ? body.script : queue.script,
-        fallbackPrompt: typeof body.fallbackPrompt === "string" ? body.fallbackPrompt : undefined,
-        aspect: typeof body.aspect === "string" ? (body.aspect as LongformQueue["aspect"]) : queue.aspect,
-        endImageUrl: typeof body.endImageUrl === "string" ? body.endImageUrl : queue.end_image_url,
-        title: typeof body.title === "string" ? body.title : queue.title,
-      });
-      queue.provider = provider;
+      const settings = body.queue ? parseLongformQueue(body.queue) : queue;
+      const source = typeof body.sourceImageUrl === "string" ? body.sourceImageUrl : settings.source_image_url;
+      if (!isAllowedMotionStillUrl(source)) return jsonError("Choose a starting image before building the scene plan.", 400);
+      queue = queueFromManualScenePlan(parseLongformQueue({
+        ...settings,
+        source_image_url: source,
+        script: typeof body.script === "string" ? body.script : settings.script,
+        beat_seconds: body.beatSeconds ?? settings.beat_seconds,
+        aspect: typeof body.aspect === "string" ? body.aspect : settings.aspect,
+        end_image_url: typeof body.endImageUrl === "string" ? body.endImageUrl : settings.end_image_url,
+        title: typeof body.title === "string" ? body.title : settings.title,
+      }));
     } else if (action === "patch") {
       const patch = (body.patch && typeof body.patch === "object" ? body.patch : {}) as Record<
         string,
