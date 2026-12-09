@@ -10,7 +10,7 @@ const queue={recipe:'fal-wan-longform',provider:'fal',title:'Renderer selection'
 try{
  await db.generateJob.create({data:{id,recipe:queue.recipe,status:'queued',backend:'fal',cardJson:queue,createdBy:'shop-admin'}});
  const cookie=createHmac('sha256',process.env.AUTH_SECRET).update(`shop-admin:${process.env.SHOP_ADMIN_PIN}`).digest('base64url');
- await db.generateJob.upsert({where:{id:'generate-ltx25-worker'},create:{id:'generate-ltx25-worker',recipe:'generate-ltx25-worker',status:'done',createdBy:'system',cardJson:{}},update:{status:'done'}});
+ await db.generateJob.upsert({where:{id:'generate-ltx25-worker'},create:{id:'generate-ltx25-worker',recipe:'generate-ltx25-worker',status:'done',createdBy:'system',cardJson:{profiles:['720p:5','720p:10','1080p:5','4k-upscaled:5']}},update:{status:'done',cardJson:{profiles:['720p:5','720p:10','1080p:5','4k-upscaled:5']}}});
  const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.context().addCookies([{name:'shop_admin',value:cookie,url:base}]);
  await page.route('https://example.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>'}));
  await page.goto(`${base}/generate?mode=motion2&queue=${id}`,{waitUntil:'domcontentloaded'});
@@ -26,8 +26,20 @@ try{
  const modelQueue=await db.generateJob.findUniqueOrThrow({where:{id}});assert.equal(modelQueue.cardJson.video_model,'ltx-2.5-distilled');assert.deepEqual(modelQueue.cardJson.beats,queue.beats);
  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>document.querySelector('[data-testid="renderer-spark"]')?.getAttribute('aria-checked')==='true');
  assert.match(await page.getByTestId('motion2-estimate').textContent(),/\$0\.00 cloud render fee/);
+ await page.getByRole('button',{name:'Add 5 scenes',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('.gen-longform-prompt').length===7);
+ await page.getByLabel('New LTX scene resolution').selectOption('1080p');
+ await page.getByRole('button',{name:'Apply LTX settings to unrendered scenes',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Clip 2 LTX resolution"]')?.value==='1080p');
+ // Save through the same API used by autosave; inspect preserved approval and new settings.
+ await page.waitForTimeout(2200);
+ const expanded=await db.generateJob.findUniqueOrThrow({where:{id}});
+ assert.equal(expanded.cardJson.beats.length,7);
+ assert.equal(expanded.cardJson.beats[0].job_id,'old-saved-clip');
+ assert.equal(expanded.cardJson.beats[1].ltx_resolution,'1080p');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.getByTestId('renderer-spark').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/tolley-spark-renderer-buttons.png'});
+ await db.generateJob.update({where:{id},data:{cardJson:modelQueue.cardJson}});
  const post=body=>page.request.post(base+'/api/generate/longform',{headers:{origin:base},data:{...body,queueId:id}});
  // Offline local renderer fails before child creation; it cannot fall back to fal.
  await db.generateJob.deleteMany({where:{id:'generate-ltx25-worker'}});

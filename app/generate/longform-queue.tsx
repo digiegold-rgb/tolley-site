@@ -1,10 +1,11 @@
 "use client";
 
-import { useLtx25Ready } from "./use-ltx25-ready";
+import { useLtx25Capabilities } from "./use-ltx25-ready";
+import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxSceneCard, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
 import { LTX25_MODEL, ltx25Validation } from "@/lib/generate-ltx25";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
-import { emptyLongformBeat } from "@/lib/generate-longform";
+import { emptyLongformBeat, LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX } from "@/lib/generate-longform";
 import { useEffect, useRef, useState } from "react";
 import { videoProviderLabel, modalVideoValidation, sparkVideoValidation, type GenerateVideoProvider } from "@/lib/generate-video-provider";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
@@ -111,7 +112,14 @@ export function LongformPanel({
   onRetry: (id: string) => void;
   onStitch: () => void;
 }) {
-  const ltxReady = useLtx25Ready();
+  const {ready:ltxReady,profiles:ltxProfiles} = useLtx25Capabilities();
+  const isLtx = queue.provider === "spark" && queue.video_model === LTX25_MODEL;
+  const totalSeconds = queue.beats.reduce((n,b)=>n+b.seconds,0);
+  function appendScenes(count:number) {
+    if (queue.beats.length+count>LONGFORM_MAX_SCENES || totalSeconds+count*queue.beat_seconds>LONGFORM_TARGET_MAX) return;
+    const added = Array.from({length:count},(_,i)=>emptyLongformBeat({seconds:queue.beat_seconds,ltx_resolution:queue.ltx_resolution,aspect:queue.aspect,source_image_url:queue.beats.length+i===0?queue.source_image_url:"",from_prev_last:queue.beats.length+i>0}));
+    void saveScenes({...queue,beats:[...queue.beats,...added],target_seconds:totalSeconds+count*queue.beat_seconds});
+  }
   const [planError, setPlanError] = useState<string | null>(null);
   const planErrorElement = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -134,6 +142,13 @@ export function LongformPanel({
   const liveEstimate = estimateLongformQueue(queue);
   const [rendererSaving, setRendererSaving] = useState(false);
   const [rendererError, setRendererError] = useState("");
+  async function saveScenes(next:LongformQueue) {
+    if (rendererSaving) return;
+    setRendererError(""); setRendererSaving(true);
+    try { await onReplace(next); }
+    catch(error) {setRendererError(error instanceof Error?error.message:String(error));}
+    finally {setRendererSaving(false);}
+  }
   async function selectRenderer(provider: GenerateVideoProvider) {
     setRendererError(""); setRendererSaving(true);
     try { await onReplace({ ...queue, provider, beat_seconds: provider === "fal" ? queue.beat_seconds : 5 }); }
@@ -146,7 +161,7 @@ export function LongformPanel({
     catch (error) { setRendererError(error instanceof Error ? error.message : String(error)); }
     finally { setRendererSaving(false); }
   }
-  const rendererIssue = queue.provider === "fal" ? null : queue.beats.filter(b => b.status === "draft").map(queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? ltx25Validation : sparkVideoValidation) : modalVideoValidation).find(Boolean);
+  const rendererIssue = queue.provider === "fal" ? null : queue.beats.filter(b => b.status === "draft").map(queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? (b:LongformBeat) => ltx25Validation(ltxSceneCard(b)) : sparkVideoValidation) : modalVideoValidation).find(Boolean);
   const progress = longformProgress(queue);
   const stitchOk = canStitchLongform(queue);
   const selected = queue.beats.find((b) => b.id === selectedId) || queue.beats[0] || null;
@@ -201,13 +216,22 @@ export function LongformPanel({
         {queue.provider === "spark" && <label>Local model <select disabled={rendererSaving} value={queue.video_model || "wan"} onChange={e => void selectLocalModel(e.target.value)}>
           <option value="wan">Wan 2.2</option><option value={LTX25_MODEL} disabled={!ltxReady}>LTX-2.5{!ltxReady ? " · unavailable" : ""}</option>
         </select></label>}
-        {queue.provider === "spark" && queue.video_model === LTX25_MODEL && <p className="gen-hint">LTX-2.5 supports 5-second portrait or landscape clips with optional generated audio.</p>}
+        {queue.provider === "spark" && queue.video_model === LTX25_MODEL && <p className="gen-hint">LTX-2.5 supports portrait or landscape clips with optional audio. Only locally validated resolution/duration combinations can render.</p>}
         <p className="gen-hint">Wan on Spark and Modal supports 5-second, 720p silent clips from a starting image. Spark uses your local machine and electricity. Chained scenes render in order.</p>
         {rendererIssue && <div className="gen-renderer-warning" role="status">
           <p>{rendererIssue}</p>
-          <button type="button" onClick={() => { const beats = queue.beats.map(b => b.status === "draft" && !b.job_id ? { ...b, seconds: 5, resolution: "720p" as const, audio: false, end_image_url: "" } : b); void onReplace({ ...queue, beats, target_seconds: beats.reduce((sum,b) => sum + b.seconds, 0) }); }}>Set unrendered clips to 5s · 720p · silent</button>
+          <button type="button" onClick={() => { const beats = queue.beats.map(b => b.status === "draft" && !b.job_id ? { ...b, seconds: 5, resolution: "720p" as const, audio: false, end_image_url: "" } : b); void saveScenes({ ...queue, beats, target_seconds: beats.reduce((sum,b) => sum + b.seconds, 0) }); }}>Set unrendered clips to 5s · 720p · silent</button>
         </div>}
         {rendererError && <p className="gen-err" role="alert">{rendererError}</p>}
+      </fieldset>
+      <fieldset disabled={primaryBusy || isRunActive(run?.status)}><legend>Scene count and final length</legend>
+        <p>{queue.beats.length} scenes · {Math.floor(totalSeconds/60)}m {totalSeconds%60}s when stitched. Up to {LONGFORM_MAX_SCENES} scenes and 20 minutes per project, subject to storage and export capacity.</p>
+        <div className="gen-row" style={{flexWrap:"wrap"}}>{[1,5,10].map(n=><button type="button" key={n} disabled={queue.beats.length+n>LONGFORM_MAX_SCENES || totalSeconds+n*queue.beat_seconds>LONGFORM_TARGET_MAX} onClick={()=>appendScenes(n)}>Add {n} {n===1?"scene":"scenes"}</button>)}</div>
+        <p className="gen-hint">Scenes render one at a time and are joined after approval. Longer projects take more render time; character and motion continuity can drift. Continue in a new project when this one reaches its limit.</p>
+        {isLtx && <><label>Resolution for new LTX scenes <select aria-label="New LTX scene resolution" value={queue.ltx_resolution || "720p"} onChange={e=>void saveScenes({...queue,ltx_resolution:e.target.value as Ltx25Resolution,beat_seconds:5})}>
+          {LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}{!ltxProfiles.some(p=>p.startsWith(res+":"))?" · unavailable":""}</option>)}
+        </select></label><button type="button" onClick={()=>void saveScenes({...queue,beats:queue.beats.map(b=>b.status==="draft"&&!b.job_id?{...b,ltx_resolution:queue.ltx_resolution,seconds:queue.beat_seconds}:b)})}>Apply LTX settings to unrendered scenes</button>
+        <p className="gen-hint">4K upscaled renders at 1080p then resizes; it does not add native 4K detail. Mixed-resolution exports use the largest clip size, resizing smaller clips to fit.</p></>}
       </fieldset>
       <button
         type="button"
@@ -251,16 +275,17 @@ export function LongformPanel({
       <div className="gen-card-grid">
         <label>
           Default segment length for new scenes
-          <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
-          <button type="button" disabled={busy} onClick={()=>onReplace({...queue,beats:queue.beats.map(b=>({...b,seconds:queue.beat_seconds}))})}>Apply duration to existing scenes</button>
-          <span className="gen-hint">{queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5: 5s · 720p · optional audio · $0 cloud render fee" : "Spark: 5s · 720p · silent · $0 cloud render fee") : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
+          <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy || isLtx} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
+          {isLtx && <div className="gen-row">{LTX25_DURATION_OPTIONS.map(n=><button type="button" key={n} aria-pressed={queue.beat_seconds===n} disabled={busy || !ltxProfiles.includes(ltxProfile(queue.ltx_resolution || "720p",n))} onClick={()=>onBeatSeconds(n)}>{n}s</button>)}</div>}
+          <button type="button" disabled={busy} onClick={()=>saveScenes({...queue,beats:queue.beats.map(b=>b.status==="draft"&&!b.job_id?{...b,seconds:queue.beat_seconds}:b)})}>Apply duration to unrendered scenes</button>
+          <span className="gen-hint">{queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5 · optional audio · $0 cloud render fee" : "Spark: 5s · 720p · silent · $0 cloud render fee") : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
         </label>
         <label>
           Target duration
           <input
             type="range"
             min={5}
-            max={300}
+            max={Math.min(LONGFORM_TARGET_MAX,LONGFORM_MAX_SCENES*queue.beat_seconds)}
             step={5}
             value={queue.target_seconds}
             disabled={busy}
@@ -412,20 +437,23 @@ export function LongformPanel({
                 </button>
                 <textarea
                   className="gen-longform-prompt"
+                  aria-label={`Scene ${i+1} description`}
+                  maxLength={5000}
                   value={beat.prompt}
                   disabled={primaryBusy || beat.status === "generating"}
                   onChange={(e) => onPatch(beat.id, { prompt: e.target.value })}
                   onFocus={() => onSelect(beat.id)}
                 />
+                {isLtx && <p className="gen-hint">{beat.prompt.length} / 5,000 characters. Aim for 4–8 detailed sentences. Model limit: 1,024 tokens; oversized prompts fail before rendering.</p>}
                 <div className="gen-scene-controls">
-                  <label>Seconds <input aria-label={`Clip ${i+1} seconds`} type="number" min={2} max={30} step={1} value={beat.seconds} disabled={primaryBusy} onChange={e=>onPatch(beat.id,{seconds:Number(e.target.value)})}/></label>
-                  {[2,3,5,10,15,30].map(n=><button type="button" key={n} disabled={primaryBusy} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
+                  <label>Seconds <input aria-label={`Clip ${i+1} seconds`} type="number" min={2} max={30} step={1} value={beat.seconds} disabled={primaryBusy || isLtx} onChange={e=>onPatch(beat.id,{seconds:Number(e.target.value)})}/></label>
+                  {(isLtx ? LTX25_DURATION_OPTIONS : [2,3,5,10,15,30]).map(n=><button type="button" key={n} disabled={primaryBusy || (isLtx && !ltxProfiles.includes(ltxProfile(ltxSceneCard(beat).resolution,n)))} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
                   <label>Audio <select aria-label={`Clip ${i+1} audio`} disabled={primaryBusy} value={beat.audio?'on':'off'} onChange={e=>onPatch(beat.id,{audio:e.target.value==='on'})}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
-                  <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>
+                  {isLtx ? <label>Resolution <select aria-label={`Clip ${i+1} LTX resolution`} disabled={primaryBusy} value={ltxSceneCard(beat).resolution} onChange={e=>onPatch(beat.id,{ltx_resolution:e.target.value as Ltx25Resolution,seconds:5})}>{LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}</option>)}</select></label> : <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>}
                   {!beat.audio && /\b(says?|speaks?|dialogue|whispers?)\b/i.test(beat.prompt) && <p>Dialogue is requested, but this scene is silent. Enable audio if you want speech.</p>}
-                  <button type="button" disabled={primaryBusy||i===0} onClick={()=>{const beats=queue.beats.slice();[beats[i-1],beats[i]]=[beats[i],beats[i-1]];onReplace({...queue,beats});}}>Move earlier</button>
-                  <button type="button" disabled={primaryBusy||i===queue.beats.length-1} onClick={()=>{const beats=queue.beats.slice();[beats[i+1],beats[i]]=[beats[i],beats[i+1]];onReplace({...queue,beats});}}>Move later</button>
-                  <button type="button" disabled={primaryBusy} onClick={()=>onReplace({...queue,beats:queue.beats.filter(b=>b.id!==beat.id)})}>Remove scene</button>
+                  <button type="button" disabled={primaryBusy||i===0} onClick={()=>{const beats=queue.beats.slice();[beats[i-1],beats[i]]=[beats[i],beats[i-1]];saveScenes({...queue,beats});}}>Move earlier</button>
+                  <button type="button" disabled={primaryBusy||i===queue.beats.length-1} onClick={()=>{const beats=queue.beats.slice();[beats[i+1],beats[i]]=[beats[i],beats[i+1]];saveScenes({...queue,beats});}}>Move later</button>
+                  <button type="button" disabled={primaryBusy} onClick={()=>saveScenes({...queue,beats:queue.beats.filter(b=>b.id!==beat.id)})}>Remove scene</button>
                 </div>
                 {beat.error ? (
                   <p className="gen-err" data-testid={`motion2-beat-error-${i + 1}`}>
@@ -511,7 +539,7 @@ export function LongformPanel({
         </div>
       )}
 
-      <button type="button" disabled={primaryBusy} onClick={()=>onReplace({...queue,beats:[...queue.beats,emptyLongformBeat({seconds:queue.beat_seconds,source_image_url:queue.beats.length?"":queue.source_image_url,from_prev_last:queue.beats.length>0})]})}>Add scene</button>
+      <button type="button" disabled={primaryBusy || queue.beats.length>=LONGFORM_MAX_SCENES || totalSeconds+queue.beat_seconds>LONGFORM_TARGET_MAX} onClick={()=>appendScenes(1)}>Add scene</button>
       {selected && selectedIndex > 0 && stillLooksUsable(selected.source_image_url) && (
         <div className="gen-still-preview">
           <p className="gen-hint">Beat {selectedIndex + 1} source (last frame of previous when chained)</p>

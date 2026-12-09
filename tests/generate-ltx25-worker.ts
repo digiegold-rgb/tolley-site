@@ -9,7 +9,7 @@ async function main() {
   const prefix = `ltxtest${Date.now()}`;
   let submits = 0, complete = false, storeFails = false, ambiguous = false, active = true;
   const deps: Parameters<typeof tickLtx25Jobs>[0] = {
-    ready: async () => true, capacity: async () => true, queueBusy: async () => false, prepare: async () => {}, sync: async () => {},
+    ready: async () => true, releaseIdleCache: async () => {}, capacity: async () => true, queueBusy: async () => false, prepare: async () => {}, sync: async () => {},
     readResult: async () => { if (!complete) throw new Error("pending"); return { done: true }; },
     active: async () => active,
     store: async id => { if (storeFails) throw new Error("storage offline"); return `spark:generate-jobs/${id}/0.mp4`; },

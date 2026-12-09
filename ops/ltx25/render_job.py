@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import sys
 from runtime import command, preflight
+from prompt_check import validate_prompt
 
 
 def main():
@@ -18,17 +19,24 @@ def main():
         raise SystemExit(json.dumps(ready))
     card = json.loads((folder / 'input.json').read_text())
     try:
+        validate_prompt(card['prompt'], models)
         image = folder / 'source.png' if card.get('source_image_url') else None
         args = command(runtime, models, prompt=card['prompt'], output=folder / 'raw.mp4',
-                       aspect=card['aspect'], seed=card['seed'], image=image)
+                       aspect=card['aspect'], seed=card['seed'], image=image,
+                       resolution=card.get('resolution', '720p'), seconds=card.get('seconds', 5))
         subprocess.run(args, check=True)
-        crop = '720:1280' if card['aspect'] == '9:16' else '1280:720'
+        resolution = card.get('resolution', '720p')
+        width, height = (1280, 720) if resolution == '720p' else (3840, 2160) if resolution == '4k' else (1920, 1080)
+        if card['aspect'] == '9:16': width, height = height, width
+        filters = f'crop={width}:{height}'
+        if resolution == '4k-upscaled': filters += f',scale={width*2}:{height*2}:flags=lanczos'
+
         subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', str(folder / 'raw.mp4'),
-                        '-t', '5', '-vf', 'crop=' + crop, '-c:v', 'libx264', '-crf', '18',
+                        '-t', str(card.get('seconds', 5)), '-vf', filters, '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-threads', '4',
                         *(['-c:a', 'aac'] if card['audio'] else ['-an']),
                         '-movflags', '+faststart', str(folder / 'output.mp4')], check=True)
         subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(folder / 'output.mp4'), '-f', 'null', '-'], check=True)
-        result = {'done': True, 'seconds': 5}
+        result = {'done': True, 'seconds': card.get('seconds', 5), 'resolution': resolution}
     except Exception as error:
         result = {'failed': True, 'error': str(error)[:1000]}
     pending = folder / 'result.json.tmp'

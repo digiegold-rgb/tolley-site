@@ -1,6 +1,7 @@
 "use client";
+import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
 import { isLtx25Recipe } from "@/lib/generate-ltx25";
-import { useLtx25Ready } from "./use-ltx25-ready";
+import { useLtx25Capabilities } from "./use-ltx25-ready";
 import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
 
 
@@ -351,7 +352,8 @@ function MotionGallery({ jobs }: { jobs: ModalJob[] }) {
 }
 
 export default function GenerateStudio() {
-  const ltxReady = useLtx25Ready();
+  const {ready:ltxReady,profiles:ltxProfiles} = useLtx25Capabilities();
+  const [ltxResolution,setLtxResolution] = useState<Ltx25Resolution>("720p");
   const [ltxSelected, setLtxSelected] = useState(false);
   const [ltxAudio, setLtxAudio] = useState(false);
   const ltxRequest = useRef<{ fingerprint: string; id: string } | null>(null);
@@ -1514,7 +1516,7 @@ export default function GenerateStudio() {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ scenePlan: true, message: text,
             history: messages.map(m => ({ role: m.role, content: m.content })),
-            inference: snapshot.script, mode: "motion2", provider: snapshot.provider, targetSeconds: snapshot.target_seconds }),
+            inference: snapshot.script, mode: "motion2", provider: snapshot.provider, videoModel:snapshot.video_model, beatSeconds:snapshot.beat_seconds, targetSeconds: snapshot.target_seconds }),
         });
         const data = await readJson(res) as { scenePlan?: unknown; error?: string; refused?: boolean; reply?: string };
         if (!res.ok || data.refused) throw new Error(data.error || data.reply || "Planning failed.");
@@ -1838,7 +1840,7 @@ export default function GenerateStudio() {
 
   async function submitLtx(source = "") {
     setError(null); setResultUrl(null); setStage(dryRun ? "checking settings…" : "queueing on Spark…");
-    const card = { prompt: composeEnginePrompt(inference, description), aspect, seconds,
+    const card = { prompt: composeEnginePrompt(inference, description), aspect, seconds, resolution:ltxResolution,
       source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo };
     const fingerprint = JSON.stringify(card);
     if (ltxRequest.current?.fingerprint !== fingerprint) ltxRequest.current = { fingerprint, id: crypto.randomUUID() };
@@ -2065,6 +2067,7 @@ export default function GenerateStudio() {
     mode !== "v2v" &&
     promptReady &&
     (!needImage || i2vReady);
+  const ltxControlsValid = !((mode === "t2v" || mode === "i2v") && ltxSelected) || (ltxProfiles.includes(ltxProfile(ltxResolution,seconds)) && composeEnginePrompt(inference,description).length<=8000);
   const nsfwState = nsfwChipState(card);
 
   const previousLongformId = longformQueue.previous_project_id;
@@ -2600,7 +2603,7 @@ export default function GenerateStudio() {
                   <input type="checkbox" checked={dryRun} disabled={busy} onChange={(e) => setDryRun(e.target.checked)} />
                   Dry run (no GPU)
                 </label>
-                <button className="gen-go" type="button" onClick={go} disabled={!canGo} style={{ marginLeft: "auto" }}>
+                <button className="gen-go" type="button" onClick={go} disabled={!canGo || !ltxControlsValid} style={{ marginLeft: "auto" }}>
                   {busy ? "Working…" : dryRun ? "Dry run" : "Go"}
                 </button>
               </div>
@@ -2773,7 +2776,7 @@ export default function GenerateStudio() {
                   <input type="checkbox" checked={dryRun} disabled={busy} onChange={(e) => setDryRun(e.target.checked)} />
                   Dry run (no GPU)
                 </label>
-                <button className="gen-go" type="button" onClick={go} disabled={!canGo} style={{ marginLeft: "auto" }}>
+                <button className="gen-go" type="button" onClick={go} disabled={!canGo || !ltxControlsValid} style={{ marginLeft: "auto" }}>
                   {busy ? "Working…" : dryRun ? "Dry run" : "Go"}
                 </button>
               </div>
@@ -2859,8 +2862,8 @@ export default function GenerateStudio() {
                 const previous = longformQueueRef.current;
                 const providerChanged = next.provider !== previous.provider || next.video_model !== previous.video_model;
                 commitLongformLocal(next);
-                if (providerChanged) {
-                  setStage("Saving renderer…");
+                {
+                  setStage(providerChanged ? "Saving renderer…" : "Saving scene settings…");
                   try { await longformAction("save"); }
                   catch (error) { commitLongformLocal(previous); throw error; }
                   finally { setStage(null); }
@@ -3180,14 +3183,23 @@ export default function GenerateStudio() {
               )}
 
               {(mode === "i2v" || mode === "t2v") && <>
-                <label>Video model <select value={ltxSelected ? "ltx" : "wan"} disabled={busy} onChange={e => setLtxSelected(e.target.value === "ltx")}>
+                <label>Video model <select value={ltxSelected ? "ltx" : "wan"} disabled={busy} onChange={e => { setLtxSelected(e.target.value === "ltx"); setSeconds(5); setI2vSlowMo(false); if (aspect !== "9:16" && aspect !== "16:9") setAspect("9:16"); }}>
                   <option value="wan">Wan · fal</option>
                   <option value="ltx" disabled={!ltxReady}>LTX-2.5 · Spark{!ltxReady ? " · unavailable" : ""}</option>
                 </select></label>
-                {ltxSelected && <><p className="gen-hint">Local 5-second, 720p portrait or landscape clips. No cloud render fee. Square and slow motion are unavailable.</p>
+                {ltxSelected && <><p className="gen-hint">Local portrait or landscape clips. Higher resolution and longer clips take more time and memory. Unavailable settings have not passed validation on this Spark.</p>
+                  <fieldset disabled={busy}><legend>LTX resolution</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
+                    {LTX25_RESOLUTIONS.map(res=><button key={res} type="button" aria-pressed={ltxResolution===res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))} onClick={()=>{setLtxResolution(res);setSeconds(5);}}>{ltxResolutionLabel(res)}</button>)}
+                  </div></fieldset>
+                  <fieldset disabled={busy}><legend>Clip length</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
+                    {LTX25_DURATION_OPTIONS.map(n=><button key={n} type="button" aria-pressed={seconds===n} disabled={!ltxProfiles.includes(ltxProfile(ltxResolution,n))} onClick={()=>setSeconds(n)}>{n} seconds</button>)}
+                  </div></fieldset>
+                  <p className="gen-hint">{ltxResolution === "4k-upscaled" ? "Renders at 1080p, then resizes to 3840×2160 (portrait: 2160×3840). Upscaling does not create native 4K detail." : `${ltxResolutionLabel(ltxResolution)} · ${seconds} seconds · 24 fps.`} For multiple scenes, open Motion 2.</p>
+                  {!ltxProfiles.some(p=>p.startsWith("4k:")) && <p className="gen-hint">Native 4K needs more free GPU memory than this shared setup currently provides. Use the 4K upscale option for a 4K file.</p>}
+                  <details><summary>How much detail can I describe?</summary><p>Use 4–8 concrete sentences: character appearance and clothing, one main action, location, light, camera movement, and sound. Use a reference image to help preserve a person's appearance; consistency is not guaranteed across scenes.</p><p>{composeEnginePrompt(inference,description).length.toLocaleString()} / 8,000 characters. The model reads at most 1,024 tokens (word pieces); oversized prompts are rejected before GPU rendering, rather than silently shortened. Put the most important details first.</p></details>
                   <label><input type="checkbox" checked={ltxAudio} disabled={busy} onChange={e => setLtxAudio(e.target.checked)} /> Generate audio</label></>}
               </>}
-              {(mode === "i2v" || mode === "t2v") && (
+              {(mode === "i2v" || mode === "t2v") && !ltxSelected && (
                 <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />
               )}
 
@@ -3200,9 +3212,9 @@ export default function GenerateStudio() {
                   <select className="gen-select" value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={busy}>
                     <option value="9:16">9:16 vertical</option>
                     <option value="16:9">16:9 wide</option>
-                    <option value="1:1">1:1 square</option>
+                    <option value="1:1" disabled={ltxSelected && (mode === "t2v" || mode === "i2v")}>1:1 square</option>
                   </select>
-                  {mode !== "t2i" && (
+                  {mode !== "t2i" && !((mode === "t2v" || mode === "i2v") && ltxSelected) && (
                     <label style={{ fontSize: 13, color: "var(--gen-muted)", display: "flex", alignItems: "center", gap: 8 }}>
                       <input
                         type="range"
@@ -3220,7 +3232,7 @@ export default function GenerateStudio() {
                     <input type="checkbox" checked={dryRun} disabled={busy} onChange={(e) => setDryRun(e.target.checked)} />
                     Dry run (no GPU)
                   </label>
-                  <button className="gen-go" type="button" onClick={go} disabled={!canGo} style={{ marginLeft: "auto" }}>
+                  <button className="gen-go" type="button" onClick={go} disabled={!canGo || !ltxControlsValid} style={{ marginLeft: "auto" }}>
                     {busy ? "Working…" : dryRun ? "Dry run" : "Generate"}
                   </button>
                 </div>

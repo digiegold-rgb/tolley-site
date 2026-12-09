@@ -91,7 +91,7 @@ describe("longform duration → beat count", () => {
     assert.equal(beatCountForDuration(15), 1);
     assert.equal(beatCountForDuration(16), 2);
     assert.equal(beatCountForDuration(300, 15), 20);
-    assert.equal(beatCountForDuration(9999), 20);
+    assert.equal(beatCountForDuration(9999), 80);
   });
 
   it("estimates fal calls before spend and stays honest about chained beats", () => {

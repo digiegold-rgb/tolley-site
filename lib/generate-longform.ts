@@ -1,3 +1,4 @@
+import { LTX25_RESOLUTIONS, type Ltx25Resolution } from "./generate-ltx25-presets";
 /**
  * Motion 2 / longform — Wan 3.0 I2V segments (5 / 15 / 30s; default 15s)
  * chained by last-frame extract.
@@ -41,7 +42,8 @@ export { STITCH_RECIPE };
 
 export const LONGFORM_TARGET_DEFAULT = 180;
 export const LONGFORM_TARGET_MIN = 5;
-export const LONGFORM_TARGET_MAX = 300;
+export const LONGFORM_TARGET_MAX = 1200;
+export const LONGFORM_MAX_SCENES = 120;
 export const LONGFORM_BEAT_SECONDS = MOTION_SECONDS_LONGFORM_DEFAULT;
 export const LONGFORM_CONTINUITY = "last_frame" as const;
 
@@ -50,6 +52,7 @@ export function isLongformRecipe(recipe: string | null | undefined): boolean {
 }
 
 export type LongformBeat = MotionBeat & {
+  ltx_resolution?: Ltx25Resolution;
   /** Gated PNG of this clip’s last frame (filled after generate). */
   last_frame_url: string;
 };
@@ -57,6 +60,7 @@ export type LongformBeat = MotionBeat & {
 export type LongformQueue = {
   provider: GenerateVideoProvider;
   video_model?: "wan" | "ltx-2.5-distilled";
+  ltx_resolution?: Ltx25Resolution;
   recipe: typeof LONGFORM_RECIPE;
   title: string;
   previous_project_id?: string;
@@ -228,6 +232,7 @@ export function emptyLongformBeat(partial?: Partial<LongformBeat>): LongformBeat
     from_prev_last: partial?.from_prev_last === true,
     job_id: (partial?.job_id || "").trim(),
     error: (partial?.error || "").trim(),
+    ...(partial?.ltx_resolution ? {ltx_resolution:partial.ltx_resolution} : {}),
     last_frame_url: (partial?.last_frame_url || "").trim(),
   };
 }
@@ -237,6 +242,7 @@ export function emptyLongformQueue(partial?: Partial<LongformQueue>): LongformQu
     provider: videoProvider(partial?.provider),
     video_model: partial?.video_model === "ltx-2.5-distilled" ? "ltx-2.5-distilled" : "wan",
     recipe: LONGFORM_RECIPE,
+    ltx_resolution: partial?.ltx_resolution || "720p",
     title: (partial?.title || "").trim() || "Longform take",
     ...(partial?.previous_project_id ? { previous_project_id: partial.previous_project_id.trim() } : {}),
     target_seconds: clampTargetSeconds(partial?.target_seconds ?? LONGFORM_TARGET_DEFAULT),
@@ -263,6 +269,7 @@ function asRecord(raw: unknown): Record<string, unknown> {
 export function parseLongformBeat(raw: unknown): LongformBeat {
   const rec = asRecord(raw);
   const beat = emptyLongformBeat({
+    ltx_resolution: LTX25_RESOLUTIONS.includes(rec.ltx_resolution as Ltx25Resolution) ? rec.ltx_resolution as Ltx25Resolution : undefined,
     id: typeof rec.id === "string" ? rec.id : undefined,
     status: isBeatStatus(rec.status) ? rec.status : "draft",
     prompt: typeof rec.prompt === "string" ? rec.prompt : undefined,
@@ -295,6 +302,7 @@ export function parseLongformQueue(raw: unknown): LongformQueue {
   return emptyLongformQueue({
     provider: videoProvider(rec.provider),
     video_model: rec.video_model === "ltx-2.5-distilled" ? "ltx-2.5-distilled" : "wan",
+    ltx_resolution: LTX25_RESOLUTIONS.includes(rec.ltx_resolution as Ltx25Resolution) ? rec.ltx_resolution as Ltx25Resolution : undefined,
     title: typeof rec.title === "string" ? rec.title : undefined,
     previous_project_id: typeof rec.previous_project_id === "string" ? rec.previous_project_id : undefined,
     target_seconds: Number.isFinite(Number(rec.target_seconds ?? rec.targetSeconds))
@@ -882,7 +890,7 @@ export type { BeatStatus };
 
 /** Detach changed clips and their downstream continuity, retaining historical jobs. */
 export function reconcileSceneEdits(previous: LongformQueue, next: LongformQueue): LongformQueue {
-  const signature = (b: LongformBeat) => JSON.stringify([b.id,b.prompt,b.seconds,b.audio,b.resolution,b.source_image_url,b.end_image_url,b.aspect,b.negative_prompt,b.seed,b.slow_mo,b.from_prev_last]);
+  const signature = (b: LongformBeat) => JSON.stringify([b.id,b.prompt,b.seconds,b.audio,b.resolution,b.ltx_resolution,b.source_image_url,b.end_image_url,b.aspect,b.negative_prompt,b.seed,b.slow_mo,b.from_prev_last]);
   const first = next.beats.findIndex((b,i) => !previous.beats[i] || signature(b) !== signature(previous.beats[i]));
   if (first < 0 && next.beats.length === previous.beats.length) return next;
   if (previous.beats.some(b=>b.status === 'generating')) throw new Error('Wait for the active clip before editing scenes.');

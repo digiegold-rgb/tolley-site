@@ -30,6 +30,6 @@ test('manual lines set the target instead of duplicating scenes to fill an old t
 test('manual plans give actionable errors for empty text and real limits',()=>{
  const q=planLongformQueue({targetSeconds:180,beatSeconds:5,sourceImageUrl:'https://example.com/source.png'});
  assert.throws(()=>queueFromManualScenePlan({...q,script:' \n# comments only'}),/Enter at least one scene/);
- assert.throws(()=>queueFromManualScenePlan({...q,script:Array(61).fill('Scene.').join('\n')}),/305 seconds/);
+ assert.throws(()=>queueFromManualScenePlan({...q,script:Array(121).fill('Scene.').join('\n')}),/120 scenes/);
  assert.throws(()=>queueFromManualScenePlan({...q,provider:'modal',beat_seconds:15,script:'Scene.'}),/Set the default segment length to 5/);
 });

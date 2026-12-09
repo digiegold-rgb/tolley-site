@@ -91,7 +91,7 @@ export async function tickLongformRuns(overrides: Partial<typeof productionDepen
         } catch (err) {
           await finish("failed", (err instanceof Error ? err.message : String(err)).slice(0, 1000));
         }
-      });
+      }, initial.mode === "export" ? 1800000 : 240000);
     } catch (err) {
       // Another process holds this queue; leave it for the next scheduled tick.
       console.warn("longform tick deferred", candidate.id, err instanceof Error ? err.message : "lock unavailable");

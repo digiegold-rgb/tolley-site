@@ -4,14 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { serializeJob } from "@/lib/generate-job-store";
 import { isBlockedStudioRequest } from "@/lib/generate-director";
 import { LTX25_MODEL, LTX25_MODEL_REVISION, ltx25CardSchema } from "@/lib/generate-ltx25";
-import { ltx25Ready } from "@/lib/generate-ltx25-ready";
+import { ltx25Ready, ltx25Capabilities } from "@/lib/generate-ltx25-ready";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function GET() {
   const gate = await requireGenerateAdmin();
   if (!gate.ok) return gate.response;
-  return Response.json({ ready: await ltx25Ready(), model: LTX25_MODEL });
+  return Response.json({ ...await ltx25Capabilities(), model: LTX25_MODEL });
 }
 export async function POST(request: Request) {
   const gate = await requireGenerateAdmin();
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     if (!same) return Response.json({ error: "Request ID already used with different settings" }, { status: 409 });
     return Response.json({ job: serializeJob(existing), started: true });
   }
-  if (!await ltx25Ready()) return Response.json({ error: "LTX-2.5 is not ready on Spark" }, { status: 503 });
+  if (!await ltx25Ready(card)) return Response.json({ error: "This LTX resolution/duration is not ready on Spark" }, { status: 503 });
   let row;
   try {
     row = await prisma.generateJob.create({ data: {
