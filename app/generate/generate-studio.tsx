@@ -2863,32 +2863,27 @@ export default function GenerateStudio() {
                   setError(err instanceof Error ? err.message : String(err)),
                 );
               }}
-              onPlan={() => {
+              onPlan={async () => {
                 setError(null);
                 setMotion2Notice(null);
                 if (!isAllowedMotionStillUrl(longformQueueRef.current.source_image_url)) {
-                  setError("Keep still required to plan beats.");
-                  return;
+                  throw new Error("Choose a starting image before building the scene plan.");
                 }
-                setStage("planning Motion 2 beats…");
-                longformAction("plan", {
-                  sourceImageUrl: longformQueueRef.current.source_image_url,
-                  script: longformQueueRef.current.script,
-                  targetSeconds: longformQueueRef.current.target_seconds,
-                  beatSeconds: longformQueueRef.current.beat_seconds,
-                  endImageUrl: longformQueueRef.current.end_image_url,
-                  aspect: longformQueueRef.current.aspect,
-                })
-                  .then((j) => {
-                    const n = j.queue?.beats.length || longformQueueRef.current.beats.length;
-                    setManualPlanPending(false);
-                    setSelectedLongformBeatId(j.queue?.beats[0]?.id || null);
-                    const msg = `${n} scenes saved in Review clips. Review them before approving the generation estimate.`;
-                    setMotion2Notice(msg);
-                    showReviewClips();
-                  })
-                  .catch((err) => setError(err instanceof Error ? err.message : String(err)))
-                  .finally(() => setStage(null));
+                setStage("Building review clips…");
+                try {
+                  const j = await longformAction("plan", {
+                    sourceImageUrl: longformQueueRef.current.source_image_url,
+                    script: longformQueueRef.current.script,
+                    beatSeconds: longformQueueRef.current.beat_seconds,
+                    endImageUrl: longformQueueRef.current.end_image_url,
+                    aspect: longformQueueRef.current.aspect,
+                  });
+                  const n = j.queue?.beats.length || longformQueueRef.current.beats.length;
+                  setManualPlanPending(false);
+                  setSelectedLongformBeatId(j.queue?.beats[0]?.id || null);
+                  setMotion2Notice(`${n} scenes saved in Review clips. Target updated to ${j.queue?.target_seconds || longformQueueRef.current.target_seconds}s. Review them before approving generation.`);
+                  showReviewClips();
+                } finally { setStage(null); }
               }}
               onPatch={patchLongformBeatLocal}
               onGenerate={(id) => {

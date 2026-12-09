@@ -3,7 +3,7 @@
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
 import { emptyLongformBeat } from "@/lib/generate-longform";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { videoProvider } from "@/lib/generate-video-provider";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
 
@@ -93,7 +93,7 @@ export function LongformPanel({
   onEndStill: (url: string) => void;
   onDryRun: (on: boolean) => void;
   onRipple: (on: boolean) => void;
-  onPlan: () => void;
+  onPlan: () => Promise<void>;
   onLoadLady2: () => void;
   onPatch: (id: string, patch: Partial<LongformBeat>) => void;
   onGenerate: (id: string) => void;
@@ -109,6 +109,18 @@ export function LongformPanel({
   onRetry: (id: string) => void;
   onStitch: () => void;
 }) {
+  const [planError, setPlanError] = useState<string | null>(null);
+  const planErrorElement = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!planError) return;
+    planErrorElement.current?.scrollIntoView({ block: "center", behavior: "instant" });
+    planErrorElement.current?.focus({ preventScroll: true });
+  }, [planError]);
+  async function buildManualPlan() {
+    setPlanError(null);
+    try { await onPlan(); }
+    catch (err) { setPlanError(err instanceof Error ? err.message : String(err)); }
+  }
   const [showExport, setShowExport] = useState(false);
   const player = useRef<HTMLDivElement>(null);
   const watch = (id: string) => {
@@ -211,7 +223,7 @@ export function LongformPanel({
           Target duration
           <input
             type="range"
-            min={15}
+            min={5}
             max={300}
             step={5}
             value={queue.target_seconds}
@@ -245,7 +257,7 @@ export function LongformPanel({
       <div>
         <p className="gen-label gen-label-live">Scene plan (one scene per line)</p>
         <p className="gen-hint">
-          Optional manual entry. Guided planning and director chat fill Review clips automatically. For manual text, use one line per shot and click Build manual scene plan. Line count × default duration must match the target.
+          Optional manual entry. Guided planning and director chat fill Review clips automatically. For manual text, use one line per shot and click Build manual scene plan. Each line becomes one clip at the default segment length; the target duration updates automatically.
         </p>
         <textarea
           data-testid="motion2-script"
@@ -284,7 +296,7 @@ export function LongformPanel({
           />
           Ripple continuity on regenerate
         </label>
-        <button type="button" className="gen-seed-random" disabled={primaryBusy} onClick={onPlan}>
+        <button type="button" className="gen-seed-random" disabled={primaryBusy} onClick={() => void buildManualPlan()}>
           Build manual scene plan
         </button>
         <button
@@ -292,12 +304,13 @@ export function LongformPanel({
           className="gen-go"
           data-testid="motion2-go"
           disabled={primaryBusy || (!needsManualPlan && (generateLocked || (!canGo && !inFlight.length)))}
-          onClick={needsManualPlan ? onPlan : onGo}
+          onClick={needsManualPlan ? () => void buildManualPlan() : onGo}
           style={{ marginLeft: "auto" }}
         >
           {primaryBusy ? "Working…" : needsManualPlan ? "Create review clips — no video charge" : dryRun ? "Preview plan" : "Approve estimate and generate"}
         </button>
       </div>
+      {planError && <p ref={planErrorElement} tabIndex={-1} className="gen-err" role="alert" data-testid="motion2-plan-error">{planError}</p>}
       <p className="gen-hint">
         Drafting fills Review clips without starting video generation. Check those scene cards, then approve the estimate to render them. Failed or uncertain submissions stop for review.
       </p>
