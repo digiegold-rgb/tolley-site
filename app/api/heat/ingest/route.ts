@@ -3,7 +3,7 @@ import { heatIngestAuthorized } from "@/lib/heat/auth";
 import { parseHeatBody } from "@/lib/heat/parse";
 import { saveHeatIngest } from "@/lib/heat/store";
 import { rateLimitByIp } from "@/lib/rate-limit";
-import { parsePlannerEvents } from "@/lib/heat/planner-schema";
+import { parsePlannerEvents, plannerEventErrorReason } from "@/lib/heat/planner-schema";
 import { saveMonthlyGuess } from "@/lib/heat/bill-store";
 import { savePlannerEvents } from "@/lib/heat/planner-store";
 
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
   if (json && typeof json === "object" && "events" in json) {
     let events;
     try { events = parsePlannerEvents((json as { events: unknown }).events); }
-    catch { return NextResponse.json({ error: "Invalid planner events" }, { status: 400 }); }
+    catch (error) { return NextResponse.json({ error: "Invalid planner events", reason: plannerEventErrorReason(error) }, { status: 400 }); }
     try {
       const saved = await savePlannerEvents(events);
       // A completed-day upload starts each month's immutable guess without a page visit.
