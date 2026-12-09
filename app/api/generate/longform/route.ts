@@ -12,6 +12,8 @@ import { reconcileSceneEdits, applyLongformSettings, canStitchLongform, emptyLon
 import { reconcileLongformParent } from "@/lib/generate-longform-advance";
 import { latestLongformJob, loadLongformJob, saveLongformQueue } from "@/lib/generate-longform-store";
 import { prisma } from "@/lib/prisma";
+import { parseScenePlan, queueFromScenePlan } from "@/lib/generate-scene-plan";
+import { isAllowedMotionStillUrl } from "@/lib/generate-motion-card";
 import { modalVideoStatus } from "@/lib/generate-modal-video";
 import { modalVideoValidation } from "@/lib/generate-video-provider";
 
@@ -107,6 +109,8 @@ export async function POST(req: NextRequest) {
     retry?: unknown;
     confirmSpend?: unknown;
     budgetUsd?: unknown;
+    scenePlan?: unknown;
+    audio?: unknown;
   };
   try {
     body = await req.json();
@@ -173,7 +177,13 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (action === "save") {
+    if (action === "plan-scenes") {
+      const settings = body.queue ? parseLongformQueue(body.queue) : queue;
+      if (!isAllowedMotionStillUrl(settings.source_image_url)) return jsonError("Choose a starting image before planning scenes.", 400);
+      const plan = parseScenePlan(body.scenePlan, settings.target_seconds);
+      if (settings.provider === "modal" && plan.scenes.some(scene => scene.seconds !== 5)) return jsonError("Modal scenes must be 5 seconds.", 400);
+      queue = queueFromScenePlan(settings, plan, settings.provider === "modal" ? false : body.audio === true);
+    } else if (action === "save") {
       if (body.queue) queue = reconcileSceneEdits(queue, applyLongformSettings(queue, parseLongformQueue(body.queue)));
     } else if (action === "plan") {
       const lines = String(body.script ?? queue.script).split(/\r?\n/).filter(line=>line.trim() && !line.trim().startsWith("#"));
@@ -246,9 +256,13 @@ export async function POST(req: NextRequest) {
     return jsonError(err instanceof Error ? err.message : "Longform update failed", 400);
   }
 
-  const saved = await saveLongformQueue({ createdBy: gate.createdBy, queue, id: loaded?.row.id });
+  const preservePrevious = ["plan", "plan-scenes"].includes(action) && Boolean(loaded && (loaded.queue.stitch_job_id || loaded.queue.beats.some(beat => beat.job_id)));
+  const previousId = preservePrevious ? loaded?.row.id : loaded?.queue.previous_project_id;
+  if (previousId) queue = { ...queue, previous_project_id: previousId };
+  const saved = await saveLongformQueue({ createdBy: gate.createdBy, queue, id: preservePrevious ? undefined : loaded?.row.id });
   return NextResponse.json({
     queue: saved.queue,
+    previousProjectId: preservePrevious ? loaded?.row.id : undefined,
     job: serializeJob(saved.row),
     estimate: publicEstimate(saved.queue),
     fal: falPublicLongformStatus(),

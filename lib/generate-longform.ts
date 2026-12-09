@@ -58,6 +58,7 @@ export type LongformQueue = {
   provider: GenerateVideoProvider;
   recipe: typeof LONGFORM_RECIPE;
   title: string;
+  previous_project_id?: string;
   target_seconds: number;
   beat_seconds: number;
   continuity: typeof LONGFORM_CONTINUITY;
@@ -235,6 +236,7 @@ export function emptyLongformQueue(partial?: Partial<LongformQueue>): LongformQu
     provider: videoProvider(partial?.provider),
     recipe: LONGFORM_RECIPE,
     title: (partial?.title || "").trim() || "Longform take",
+    ...(partial?.previous_project_id ? { previous_project_id: partial.previous_project_id.trim() } : {}),
     target_seconds: clampTargetSeconds(partial?.target_seconds ?? LONGFORM_TARGET_DEFAULT),
     beat_seconds: clampMotionSeconds(partial?.beat_seconds, LONGFORM_BEAT_SECONDS),
     continuity: LONGFORM_CONTINUITY,
@@ -291,6 +293,7 @@ export function parseLongformQueue(raw: unknown): LongformQueue {
   return emptyLongformQueue({
     provider: videoProvider(rec.provider),
     title: typeof rec.title === "string" ? rec.title : undefined,
+    previous_project_id: typeof rec.previous_project_id === "string" ? rec.previous_project_id : undefined,
     target_seconds: Number.isFinite(Number(rec.target_seconds ?? rec.targetSeconds))
       ? Number(rec.target_seconds ?? rec.targetSeconds)
       : undefined,

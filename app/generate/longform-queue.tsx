@@ -1,5 +1,6 @@
 "use client";
 
+import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
 import { emptyLongformBeat } from "@/lib/generate-longform";
 import { useRef, useState } from "react";
@@ -34,6 +35,8 @@ function stillLooksUsable(url: string): boolean {
 export function LongformPanel({
   queue,
   onReplace,
+  onDraftPlan,
+  manualPlanPending,
   run,
   workerOnline,
   onPause,
@@ -70,6 +73,8 @@ export function LongformPanel({
 }: {
   queue: LongformQueue;
   onReplace: (queue: LongformQueue) => void;
+  onDraftPlan: (plan: ScenePlan, audio: boolean) => Promise<void>;
+  manualPlanPending: boolean;
   run: LongformRunView | null;
   workerOnline: boolean;
   onPause: () => void;
@@ -127,6 +132,7 @@ export function LongformPanel({
   const failedHold = failedHoldLongformBeats(queue);
   const failedHoldIds = new Set(failedHold.map((b) => b.id));
   const generateLocked = motion2GenerateLocked(queue);
+  const needsManualPlan = manualPlanPending || (!queue.beats.length && Boolean(queue.script.trim()));
   const primaryBusy = busy || inFlight.length > 0;
   const failBanner = failedHold[0]
     ? formatLongformFalError(failedHold[0].error) +
@@ -235,11 +241,11 @@ export function LongformPanel({
         </select>
         <span className="gen-hint">Applies to future renders. Saved scenes and approvals stay intact. Modal supports 5-second, 720p silent scenes; chained scenes still run in order.</span>
       </label>
-      <GuidedScenes queue={queue} busy={primaryBusy} onReplace={onReplace}/>
+      <GuidedScenes queue={queue} busy={primaryBusy} onPlan={onDraftPlan}/>
       <div>
         <p className="gen-label gen-label-live">Scene plan (one scene per line)</p>
         <p className="gen-hint">
-          Manual plan: one line per shot, with as many sentences as needed. Line count × default duration must match the target. Use guided planning for mixed durations.
+          Optional manual entry. Guided planning and director chat fill Review clips automatically. For manual text, use one line per shot and click Build manual scene plan. Line count × default duration must match the target.
         </p>
         <textarea
           data-testid="motion2-script"
@@ -285,15 +291,15 @@ export function LongformPanel({
           type="button"
           className="gen-go"
           data-testid="motion2-go"
-          disabled={generateLocked || primaryBusy || (!canGo && !inFlight.length)}
-          onClick={onGo}
+          disabled={primaryBusy || (!needsManualPlan && (generateLocked || (!canGo && !inFlight.length)))}
+          onClick={needsManualPlan ? onPlan : onGo}
           style={{ marginLeft: "auto" }}
         >
-          {primaryBusy ? "Working…" : dryRun ? "Preview plan" : "Generate in background"}
+          {primaryBusy ? "Working…" : needsManualPlan ? "Create review clips — no video charge" : dryRun ? "Preview plan" : "Approve estimate and generate"}
         </button>
       </div>
       <p className="gen-hint">
-        Approve the estimated cost once before starting. Failed or uncertain submissions stop for review rather than automatically charging for retries.
+        Drafting fills Review clips without starting video generation. Check those scene cards, then approve the estimate to render them. Failed or uncertain submissions stop for review.
       </p>
       {!queue.beats.length ? (
         <p className="gen-hint" data-testid="motion2-plan-first">
@@ -330,7 +336,7 @@ export function LongformPanel({
       {queue.continuity_error ? <p className="gen-err">{queue.continuity_error}</p> : null}
 
       {queue.beats.length > 0 && (
-        <div className="gen-longform-review">
+        <div id="generate-review-clips" className="gen-longform-review" tabIndex={-1}>
           <div className="gen-longform-head">
             <p className="gen-label">Review clips</p>
             <p className="gen-hint">
@@ -403,7 +409,7 @@ export function LongformPanel({
                         type="button"
                         className="gen-seed-random"
                         data-testid={`motion2-beat-retry-${i + 1}`}
-                        disabled={primaryBusy}
+                        disabled={primaryBusy || needsManualPlan}
                         onClick={() => onRetry(beat.id)}
                       >
                         Retry
@@ -414,7 +420,7 @@ export function LongformPanel({
                       type="button"
                       className="gen-seed-random"
                       data-testid={`motion2-beat-generate-${i + 1}`}
-                      disabled={primaryBusy || generateLocked || inFlightIds.has(beat.id)}
+                      disabled={primaryBusy || needsManualPlan || generateLocked || inFlightIds.has(beat.id)}
                       onClick={() => onGenerate(beat.id)}
                     >
                       {inFlightIds.has(beat.id)

@@ -1,15 +1,15 @@
 "use client";
 import { useRef, useState } from 'react';
-import { parseScenePlan, queueFromScenePlan } from '@/lib/generate-scene-plan';
+import { parseScenePlan, type ScenePlan } from '@/lib/generate-scene-plan';
 import type { LongformQueue } from '@/lib/generate-longform';
-export function GuidedScenes({queue,busy,onReplace}:{queue:LongformQueue;busy:boolean;onReplace:(q:LongformQueue)=>void}) {
+export function GuidedScenes({queue,busy,onPlan}:{queue:LongformQueue;busy:boolean;onPlan:(plan:ScenePlan,audio:boolean)=>Promise<void>}) {
  const latest = useRef(queue); latest.current = queue;
  const [brief,setBrief]=useState(''); const [audio,setAudio]=useState(false); const [working,setWorking]=useState(false); const [error,setError]=useState('');
  async function draft(){const snapshot=JSON.stringify(queue);setWorking(true);setError('');try{
   const response=await fetch('/api/generate/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenePlan:true,mode:'motion2',provider:queue.provider,message:brief,targetSeconds:queue.target_seconds})});
   const data=await response.json();if(!response.ok)throw new Error(data.error||'Planning failed');
   if (snapshot !== JSON.stringify(latest.current)) throw new Error("The project changed while planning. Draft again using the current settings.");
-  onReplace(queueFromScenePlan(queue,parseScenePlan(data.scenePlan,queue.target_seconds),queue.provider === 'modal' ? false : audio));
+  await onPlan(parseScenePlan(data.scenePlan,queue.target_seconds),queue.provider === 'modal' ? false : audio);
  }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setWorking(false);}}
  return <fieldset disabled={busy||working} className="gen-guided-scenes"><legend>Describe your video</legend>
  <textarea aria-label="Video idea" value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Describe the whole sequence. We will propose scenes and timing for review." rows={4}/>
