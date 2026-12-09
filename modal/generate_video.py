@@ -17,7 +17,7 @@ models = modal.Volume.from_name("vater-wan22-models")
 _process = None
 _log = None
 
-@app.function(image=image, volumes={"/models": models}, gpu="H100", cpu=4, memory=65536,
+@app.function(image=image, volumes={"/models": models}, gpu="H100", cpu=4, memory=131072,
               timeout=900, retries=0, max_containers=2, min_containers=0, scaledown_window=120)
 def render(job_id: str, image_bytes: bytes, prompt: str, negative_prompt: str = "",
            aspect: str = "9:16", seed: int = 0):

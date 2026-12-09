@@ -10,7 +10,7 @@ The initial supported configuration is a five-second, 720p silent scene, using o
 
 - Deploy with `modal deploy modal/generate_video.py`.
 - Web and background worker both need the existing `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET`. No browser credentials or new public worker endpoint.
-- The worker accepts one input per container, allows at most two containers, has no automatic paid retries, a 900-second execution timeout, and a 120-second idle window before scaling to zero. It reuses the ComfyUI process between requests. H100 does not use the inherited L40S CPU block swapping.
+- The worker accepts one input per container, allows at most two containers, has no automatic paid retries, a 900-second execution timeout, and a 120-second idle window before scaling to zero. It reuses the ComfyUI process between requests. The H100 worker reserves 128 GiB of host RAM for model loading and does not use the inherited L40S CPU block swapping.
 - Independent projects can overlap; scenes using a previous scene's last frame still run sequentially.
 - Child recipe `modal-wan-i2v` identifies the provider receipt. Polling, stuck-job reconciliation, and background collection route this recipe to Modal. Historical fal receipts keep their original polling path.
 - The background run reserves an estimated allowance before submitting. An ambiguous submission stops for review. A failed result download must not trigger regeneration. Refresh the original job to retry collection.
