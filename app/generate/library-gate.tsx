@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useId, useState, type FormEvent, type ReactNode } from "react";
+
+export const GenerateLibraryAccess = createContext<{ authed: boolean | null; unlocked: boolean; onUnlocked: () => void; onLocked: () => void } | null>(null);
 
 /**
  * Gates Modal stills / prior-job galleries. Default = hidden so NSFW thumbs
@@ -20,6 +22,7 @@ export function GenerateLibraryGate({
   onLocked: () => void;
   children: ReactNode;
 }) {
+  const pinId = useId();
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,15 +89,14 @@ export function GenerateLibraryGate({
       ) : (
         <form className="gen-library-unlock" data-testid="generate-library-unlock" onSubmit={(e) => void submit(e)}>
           <p className="gen-hint gen-library-hint">
-            Prior jobs and model stills stay off this page until you enter the library
-            passcode. Motion / generate forms above keep working.
+            Enter your library passcode to view saved clips and images. Your renders are already saved; unlocking does not generate or charge for anything.
           </p>
-          <label className="gen-library-pin-label" htmlFor="generate-library-pin">
+          <label className="gen-library-pin-label" htmlFor={pinId}>
             Library passcode
           </label>
           <div className="gen-library-pin-row">
             <input
-              id="generate-library-pin"
+              id={pinId}
               className="gen-library-pin"
               data-testid="generate-library-pin"
               type="password"

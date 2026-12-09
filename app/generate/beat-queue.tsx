@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { GenerateLibraryAccess, GenerateLibraryGate } from "./library-gate";
 import {
   canStitchBeats,
   emptyBeat,
@@ -31,9 +32,11 @@ export function GatedClip({
   label?: string;
   poster?: string;
 }) {
+  const access = useContext(GenerateLibraryAccess);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => { setFailed(false); }, [src]);
+  if (access && !access.unlocked) return <GenerateLibraryGate {...access}><></></GenerateLibraryGate>;
   return (
     <div className="gen-gated-clip">
       <video
