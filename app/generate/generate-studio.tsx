@@ -64,6 +64,7 @@ import {
   writeMotionCardToBeat1,
 } from "@/lib/generate-studio-motion-sync";
 import { BeatQueuePanel, GatedClip, SlowMoChip } from "./beat-queue";
+import { parseScenePlan, type ScenePlan } from "@/lib/generate-scene-plan";
 import { SavedProjectClips } from "./saved-project-clips";
 import { GenerateLibraryAccess, GenerateLibraryGate } from "./library-gate";
 import { CinemaPanel } from "./cinema-queue";
@@ -398,6 +399,7 @@ export default function GenerateStudio() {
   const [selectedLongformBeatId, setSelectedLongformBeatId] = useState<string | null>(null);
   const [uploadingLongformStill, setUploadingLongformStill] = useState(false);
   const [motion2Notice, setMotion2Notice] = useState<string | null>(null);
+  const [manualPlanPending, setManualPlanPending] = useState(false);
   const [longformAutoAdvance, setLongformAutoAdvance] = useState(true);
   const [cinemaQueue, setCinemaQueue] = useState<CinemaQueue>(() => emptyCinemaQueue());
   const [cinemaJobId, setCinemaJobId] = useState<string | null>(null);
@@ -648,7 +650,8 @@ export default function GenerateStudio() {
   }, []);
 
   useEffect(() => {
-    if (messages.length || chatBusy) chatEnd.current?.scrollIntoView({ behavior: "smooth" });
+    const log = chatEnd.current?.parentElement;
+    if (log && (messages.length || chatBusy)) log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
   }, [messages, chatBusy]);
 
   async function reloadLibraryJobs() {
@@ -880,8 +883,9 @@ export default function GenerateStudio() {
     dryRun?: boolean;
     note?: string;
     already_running?: boolean;
+    previousProjectId?: string;
   }> {
-    if (longformDirty.current && !["save", "plan", "estimate", "pause-background"].includes(action)) await longformAction("save");
+    if (longformDirty.current && !["save", "plan", "plan-scenes", "estimate", "pause-background"].includes(action)) await longformAction("save");
     const editRevision = longformEditRevision.current;
     const r = await fetch("/api/generate/longform", {
       method: "POST",
@@ -910,6 +914,7 @@ export default function GenerateStudio() {
       note?: string;
       refused?: boolean;
       already_running?: boolean;
+      previousProjectId?: string;
       reply?: string;
     };
     if ("run" in j) { setBackgroundRun(j.run || null); backgroundRunRef.current = j.run || null; }
@@ -1001,6 +1006,7 @@ export default function GenerateStudio() {
 
   async function generateLongformClip(id: string, opts?: { retry?: boolean }) {
     setError(null);
+    if (manualPlanPending) throw new Error("Create review clips from the edited scene plan before generating.");
     const already = longformAlreadyRunningReason(longformQueueRef.current, id);
     if (already) {
       setMotion2Notice(already);
@@ -1048,10 +1054,28 @@ export default function GenerateStudio() {
     }
   }
 
+  function showReviewClips() {
+    requestAnimationFrame(() => document.getElementById("generate-review-clips")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  async function applyPlannedScenes(plan: ScenePlan, audio: boolean) {
+    setError(null);
+    setStage("Saving scene cards for review…");
+    try {
+      const result = await longformAction("plan-scenes", { scenePlan: plan, audio });
+      setManualPlanPending(false);
+      setSelectedLongformBeatId(result.queue?.beats[0]?.id || null);
+      setBackgroundRun(null);
+      backgroundRunRef.current = null;
+      setMotion2Notice(`${result.queue?.beats.length || plan.scenes.length} scenes saved in Review clips. Review them, then approve the estimate to generate.`);
+      showReviewClips();
+    } finally { setStage(null); }
+  }
+
   async function generateLongformRemaining() {
     setError(null);
     const queue = longformQueueRef.current;
-    if (!queue.beats.length) throw new Error("Plan clips first.");
+    if (manualPlanPending || !queue.beats.length) throw new Error("Create review clips from your plan before approving generation.");
     if (dryRun) {
       const next = nextGeneratableLongformBeat(queue);
       if (next) await longformAction("generate-next", { dryRun: true });
@@ -1471,31 +1495,22 @@ export default function GenerateStudio() {
           commitCinemaLocal({ ...cinemaQueueRef.current, script: data.inference });
         }
       } else if (mode === "motion2") {
+        if (isRunActive(backgroundRunRef.current?.status) || inFlightLongformBeats(longformQueueRef.current).length) throw new Error("Pause the active run before drafting new scenes.");
+        if (!isAllowedMotionStillUrl(longformQueueRef.current.source_image_url)) throw new Error("Choose a starting image before drafting scenes.");
+        const revision = longformEditRevision.current;
+        const snapshot = longformQueueRef.current;
         const res = await fetch("/api/generate/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: text,
-            history: messages.map((m) => ({ role: m.role, content: m.content })),
-            inference: longformQueueRef.current.script,
-            description: longformQueueRef.current.source_image_url
-              ? `Keep still: ${longformQueueRef.current.source_image_url}`
-              : "",
-            mode: "motion2",
-          }),
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scenePlan: true, message: text,
+            history: messages.map(m => ({ role: m.role, content: m.content })),
+            inference: snapshot.script, mode: "motion2", provider: snapshot.provider, targetSeconds: snapshot.target_seconds }),
         });
-        const data = (await readJson(res)) as {
-          reply?: string;
-          inference?: string;
-          error?: string;
-        };
-        if (!res.ok) throw new Error(data.error || "Chat failed.");
-        if (data.reply) {
-          setMessages((m) => [...m, { id: mid(), role: "assistant", content: data.reply as string }]);
-        }
-        if (typeof data.inference === "string" && data.inference.trim()) {
-          commitLongformLocal({ ...longformQueueRef.current, script: data.inference });
-        }
+        const data = await readJson(res) as { scenePlan?: unknown; error?: string; refused?: boolean; reply?: string };
+        if (!res.ok || data.refused) throw new Error(data.error || data.reply || "Planning failed.");
+        if (revision !== longformEditRevision.current || JSON.stringify(snapshot) !== JSON.stringify(longformQueueRef.current)) throw new Error("The project changed while planning. Send your request again using the current settings.");
+        const plan = parseScenePlan(data.scenePlan, snapshot.target_seconds);
+        setMessages(m => [...m, { id: mid(), role: "assistant", content: `Drafted ${plan.scenes.length} timed scenes. Saving them to Review clips; no video generation has started.` }]);
+        await applyPlannedScenes(plan, snapshot.beats[0]?.audio ?? false);
       } else if (mode === "modal" || mode === "motion") {
         const res = await fetch("/api/generate/jobs", {
           method: "POST",
@@ -1553,7 +1568,7 @@ export default function GenerateStudio() {
       setChatError(e instanceof Error ? e.message : String(e));
     } finally {
       setChatBusy(false);
-      chatBox.current?.focus();
+      chatBox.current?.focus({ preventScroll: true });
     }
   }
 
@@ -2020,6 +2035,7 @@ export default function GenerateStudio() {
     (!needImage || i2vReady);
   const nsfwState = nsfwChipState(card);
 
+  const previousLongformId = longformQueue.previous_project_id;
   const savedLongformClips = longformQueue.beats.filter(b => b.job_id && ["ready", "approved"].includes(b.status));
   const savedCinemaClips = cinemaQueue.beats.filter(b => b.job_id && ["ready", "approved"].includes(b.status));
   const libraryAccess = { authed: modalAuthed, unlocked: libraryUnlocked, onUnlocked: () => { void reloadLibraryJobs(); }, onLocked: () => { setLibraryUnlocked(false); setModalJobs([]); } };
@@ -2093,6 +2109,7 @@ export default function GenerateStudio() {
       </nav>}
       {modalAuthed && mode === "motion2" && <SavedProjectClips key={`longform-${longformJobId}`} clips={savedLongformClips} title="Motion 2" busy={busy || isRunActive(backgroundRun?.status)} onApprove={id => { longformAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
       {modalAuthed && mode === "cinema" && <SavedProjectClips key={`cinema-${cinemaJobId}`} clips={savedCinemaClips} title="Cinema" busy={busy} onApprove={id => { cinemaAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
+      {previousLongformId && <p className="gen-banner">Your previously rendered project is preserved. <a href={`/generate?mode=motion2&queue=${encodeURIComponent(previousLongformId)}`}>Open previous saved clips</a></p>}
       <div id="generate-editor" className={`gen-grid${mode === "motion2" ? " gen-grid-longform" : ""}`}>
         <section className="gen-panel gen-chat" aria-label="Director chat">
           <div className="gen-panel-head">
@@ -2804,6 +2821,8 @@ export default function GenerateStudio() {
             </>
           ) : mode === "motion2" ? (
             <LongformPanel
+              onDraftPlan={applyPlannedScenes}
+              manualPlanPending={manualPlanPending}
               onReplace={(next) => {
                 const providerChanged = next.provider !== longformQueueRef.current.provider;
                 commitLongformLocal(next);
@@ -2832,7 +2851,7 @@ export default function GenerateStudio() {
               onBeatSeconds={(seconds) =>
                 commitLongformLocal({ ...longformQueueRef.current, beat_seconds: seconds })
               }
-              onScript={(script) => commitLongformLocal({ ...longformQueueRef.current, script })}
+              onScript={(script) => { setManualPlanPending(true); commitLongformLocal({ ...longformQueueRef.current, script }); }}
               onEndStill={(url) => commitLongformLocal({ ...longformQueueRef.current, end_image_url: url })}
               onDryRun={setDryRun}
               onRipple={setLongformRipple}
@@ -2862,9 +2881,11 @@ export default function GenerateStudio() {
                 })
                   .then((j) => {
                     const n = j.queue?.beats.length || longformQueueRef.current.beats.length;
-                    const msg = `Planned ${n} beats. Review the queue below, then hit Go.`;
+                    setManualPlanPending(false);
+                    setSelectedLongformBeatId(j.queue?.beats[0]?.id || null);
+                    const msg = `${n} scenes saved in Review clips. Review them before approving the generation estimate.`;
                     setMotion2Notice(msg);
-                    setMessages((m) => [...m, { id: mid(), role: "assistant", content: msg }]);
+                    showReviewClips();
                   })
                   .catch((err) => setError(err instanceof Error ? err.message : String(err)))
                   .finally(() => setStage(null));

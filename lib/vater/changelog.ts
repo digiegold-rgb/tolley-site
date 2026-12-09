@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.96.2';
+export const APP_VERSION = '1.96.3';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.96.3', date: '2026-12-09', title: 'Fill review clips directly from scene planning', items: ['Guided plans and director chat save timed scene cards directly to Review clips before render approval.', 'New plans preserve previously rendered projects, and manual text must become review cards before generation.'] },
   { version: '1.96.2', date: '2026-12-08', title: 'Show saved clips before scene settings', items: ['Saved Motion 2 and Cinema clips appear at the top, with library unlock beside the preview.', 'Opening Generate keeps the page at the top; unlocking the library loads players without a refresh.'] },
   { version: '1.96.1', date: '2026-12-08', title: 'Clarify video renderer status', items: ['Scene planning and background progress reflect the choice of Modal or fal.'] },
   { version: '1.96', date: '2026-12-08', title: 'Modal scene rendering and saved-video previews', items: ['Choose Modal Wan on H100 for new five-second silent scenes while retaining existing clips and approvals.', 'Video thumbnails render as images, saved-project links open the video workflow, and clip previews include retry and download controls.'] },
