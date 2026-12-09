@@ -1,3 +1,4 @@
+import { LTX25_RECIPES, isLtx25Recipe } from "./generate-ltx25";
 import { hasManagedLongformRun } from "./generate-longform-run-store";
 /**
  * Motion 2 beat advance: ffmpeg last frame of the finished MP4 → persist PNG
@@ -101,7 +102,7 @@ type ChildRow = {
 };
 
 async function unlockStuckLongformChild(child: ChildRow): Promise<ChildRow> {
-  if (child.recipe === SPARK_VIDEO_RECIPE || !isStuckInFlightChild(child)) return child;
+  if (child.recipe === SPARK_VIDEO_RECIPE || isLtx25Recipe(child.recipe || "") || !isStuckInFlightChild(child)) return child;
   if (!child.modalCallId) {
     return prisma.generateJob.update({
       where: { id: child.id },
@@ -168,7 +169,7 @@ export async function reconcileLongformParent(loaded: {
     where: {
       createdBy: loaded.row.createdBy,
       status: { in: ["queued", "running", "done", "failed"] },
-      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE] },
+      recipe: { in: ["fal-wan-i2v", "fal-wan-flf2v", MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE, ...LTX25_RECIPES] },
     },
     orderBy: { updatedAt: "desc" },
     take: 40,

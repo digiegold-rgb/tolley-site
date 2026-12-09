@@ -1,3 +1,4 @@
+import { LTX25_RECIPES } from "./generate-ltx25";
 import { randomInt } from "node:crypto";
 import { prisma } from "./prisma";
 import { motionSourceBytes } from "./generate-modal-video";
@@ -89,7 +90,7 @@ export async function tickSparkVideoJobs(overrides: Partial<typeof production> =
       await deps.sync(child);
     }
     if (await deps.busy()) return;
-    if (await prisma.generateJob.count({ where: { recipe: SPARK_VIDEO_RECIPE, status: "running" } })) return;
+    if (await prisma.generateJob.count({ where: { recipe: { in: [SPARK_VIDEO_RECIPE, ...LTX25_RECIPES] }, status: "running" } })) return;
     const next = await prisma.generateJob.findFirst({ where: { recipe: SPARK_VIDEO_RECIPE, status: "queued" }, orderBy: { createdAt: "asc" } });
     if (!next) return;
     const claim = await prisma.generateJob.updateMany({ where: { id: next.id, status: "queued" }, data: { status: "running", startedAt: new Date() } });

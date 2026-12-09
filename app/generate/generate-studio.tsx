@@ -1,4 +1,6 @@
 "use client";
+import { isLtx25Recipe } from "@/lib/generate-ltx25";
+import { useLtx25Ready } from "./use-ltx25-ready";
 import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
 
 
@@ -180,14 +182,17 @@ function isCinemaQueueJob(job: ModalJob): boolean {
 }
 
 function isEngineJob(job: ModalJob): boolean {
+  if (isLtx25Recipe(job.recipe || "")) return true;
   return job.recipe === ENGINE_RECIPE_T2I || job.recipe === ENGINE_RECIPE_T2V || isMotionJob(job) || isStitchJob(job);
 }
 
 function isEngineVideoJob(job: ModalJob): boolean {
+  if (isLtx25Recipe(job.recipe || "")) return true;
   return job.recipe === ENGINE_RECIPE_T2V || isMotionJob(job) || isStitchJob(job);
 }
 
 function isFalJob(job: ModalJob): boolean {
+  if (isLtx25Recipe(job.recipe || "")) return false;
   return isEngineJob(job) || isMotionJob(job);
 }
 
@@ -346,6 +351,10 @@ function MotionGallery({ jobs }: { jobs: ModalJob[] }) {
 }
 
 export default function GenerateStudio() {
+  const ltxReady = useLtx25Ready();
+  const [ltxSelected, setLtxSelected] = useState(false);
+  const [ltxAudio, setLtxAudio] = useState(false);
+  const ltxRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const [mode, setMode] = useState<Mode>("modal");
   const [inference, setInference] = useState("");
   const [description, setDescription] = useState("");
@@ -1708,6 +1717,7 @@ export default function GenerateStudio() {
         setError(job.error || "generation failed");
       } else {
         setStage(
+          isLtx25Recipe(job.recipe || "") ? (job.status === "queued" ? "queued on Spark…" : "LTX-2.5 rendering on Spark…") :
           isFalJob(job) || mode === "motion" || mode === "motion2" || mode === "t2i" || mode === "t2v" || mode === "i2v"
             ? job.status === "queued"
               ? "queued on fal…"
@@ -1826,7 +1836,26 @@ export default function GenerateStudio() {
     await generateBeatClip(beat1.id);
   }
 
+  async function submitLtx(source = "") {
+    setError(null); setResultUrl(null); setStage(dryRun ? "checking settings…" : "queueing on Spark…");
+    const card = { prompt: composeEnginePrompt(inference, description), aspect, seconds,
+      source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo };
+    const fingerprint = JSON.stringify(card);
+    if (ltxRequest.current?.fingerprint !== fingerprint) ltxRequest.current = { fingerprint, id: crypto.randomUUID() };
+    const r = await fetch("/api/generate/ltx25", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: source ? "i2v" : "t2v", card, requestId: ltxRequest.current.id, start: !dryRun, dryRun }) });
+    const j = await readJson(r) as { job?: ModalJob; error?: string; dryRun?: boolean };
+    if (!r.ok) throw new Error(j.error || "LTX submission failed");
+    if (j.dryRun) { setStage(null); setMessages(m => [...m, { id: mid(), role: "assistant", content: "LTX settings validated. No render started." }]); return; }
+    if (!j.job) throw new Error("LTX returned no job receipt");
+    ltxRequest.current = null;
+    setModalJobs(list => [j.job!, ...list.filter(x => x.id !== j.job!.id)]);
+    setActiveJobId(j.job.id); setStage("queued on Spark…");
+    await pollModalJob(j.job.id);
+  }
+
   async function goEngine() {
+    if (mode === "t2v" && ltxSelected) return submitLtx();
     if (mode === "v2v") {
       throw new Error(
         "Video → Video is not wired on fal. Use Motion or Image → Video with a still.",
@@ -1852,6 +1881,7 @@ export default function GenerateStudio() {
         setI2vSourceUrl(source);
       }
       if (!source) throw new Error("Pick an image first, or Use as source from a still.");
+      if (ltxSelected) return submitLtx(source);
       setStage(dryRun ? "dry run…" : "submitting…");
       const r = await fetch("/api/generate/jobs", {
         method: "POST",
@@ -2077,7 +2107,7 @@ export default function GenerateStudio() {
                   ? "fal · Wan 3.0 I2V"
                   : "fal · set FAL_KEY"
                 : mode === "motion2"
-                  ? longformQueue.provider === "spark" ? "Spark · local Wan 2.2" : longformQueue.provider === "modal"
+                  ? longformQueue.provider === "spark" ? (longformQueue.video_model === "ltx-2.5-distilled" ? "Spark · LTX-2.5" : "Spark · local Wan 2.2") : longformQueue.provider === "modal"
                     ? modalStatus?.configured ? "Modal · Wan 2.2 · H100" : "Modal video unavailable"
                     : falStatus?.configured
                     ? "fal · Wan 3.0 longform"
@@ -2091,11 +2121,11 @@ export default function GenerateStudio() {
                     ? "fal · FLUX.1 [dev]"
                     : "fal · set FAL_KEY"
                   : mode === "t2v"
-                    ? falStatus?.configured
+                    ? ltxSelected ? "Spark · LTX-2.5" : falStatus?.configured
                       ? "fal · Wan T2V"
                       : "fal · set FAL_KEY"
                     : mode === "i2v"
-                      ? falStatus?.configured
+                      ? ltxSelected ? "Spark · LTX-2.5" : falStatus?.configured
                         ? "fal · Wan I2V"
                         : "fal · set FAL_KEY"
                       : "V2V · not wired"}
@@ -3126,8 +3156,8 @@ export default function GenerateStudio() {
 
               <p className="gen-hint">
                 {mode === "t2i" && "Prompt → fal FLUX.1 [dev] still. Safety checker off. Identity-locked Lady2 stills stay on Modal stills."}
-                {mode === "t2v" && "True text → video on fal Wan T2V. No Gemini keyframe. ≤5s, 9:16 default. Optional 0.5× remux after fal."}
-                {mode === "i2v" && "Your image + a motion prompt → ≤5s fal Wan I2V clip. The image IS the first frame (same as Motion). Optional 0.5× remux."}
+                {mode === "t2v" && !ltxSelected && "True text → video on fal Wan T2V. No Gemini keyframe. ≤5s, 9:16 default. Optional 0.5× remux after fal."}
+                {mode === "i2v" && !ltxSelected && "Your image + a motion prompt → ≤5s fal Wan I2V clip. The image IS the first frame (same as Motion). Optional 0.5× remux."}
                 {mode === "v2v" && "Not wired — no fal / Animate V2V path in this repo."}
               </p>
 
@@ -3149,6 +3179,14 @@ export default function GenerateStudio() {
                 </label>
               )}
 
+              {(mode === "i2v" || mode === "t2v") && <>
+                <label>Video model <select value={ltxSelected ? "ltx" : "wan"} disabled={busy} onChange={e => setLtxSelected(e.target.value === "ltx")}>
+                  <option value="wan">Wan · fal</option>
+                  <option value="ltx" disabled={!ltxReady}>LTX-2.5 · Spark{!ltxReady ? " · unavailable" : ""}</option>
+                </select></label>
+                {ltxSelected && <><p className="gen-hint">Local 5-second, 720p portrait or landscape clips. No cloud render fee. Square and slow motion are unavailable.</p>
+                  <label><input type="checkbox" checked={ltxAudio} disabled={busy} onChange={e => setLtxAudio(e.target.checked)} /> Generate audio</label></>}
+              </>}
               {(mode === "i2v" || mode === "t2v") && (
                 <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />
               )}

@@ -1,3 +1,4 @@
+import { isLtx25Recipe } from "@/lib/generate-ltx25";
 import { activeLongformRun } from "@/lib/generate-longform-run-store";
 import { cardQueueId } from "@/lib/generate-longform-store";
 import { NextRequest, NextResponse } from "next/server";
@@ -56,7 +57,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   if (!row) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Local jobs are collected only by the on-machine worker, never a cloud SDK.
-  if (row.recipe === SPARK_VIDEO_RECIPE) return NextResponse.json({ job: serializeJob(row) });
+  if (row.recipe === SPARK_VIDEO_RECIPE || isLtx25Recipe(row.recipe)) return NextResponse.json({ job: serializeJob(row) });
   const queueId = cardQueueId(row.cardJson);
   if (queueId && await activeLongformRun(queueId)) return NextResponse.json({ job: serializeJob(row) });
 

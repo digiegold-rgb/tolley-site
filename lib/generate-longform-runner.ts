@@ -1,3 +1,4 @@
+import { isLtx25Recipe } from "./generate-ltx25";
 import { collectModalMotion } from "./generate-modal-video";
 import { MODAL_VIDEO_RECIPE, SPARK_VIDEO_RECIPE } from "./generate-video-provider";
 import { prisma } from "./prisma";
@@ -48,7 +49,7 @@ export async function tickLongformRuns(overrides: Partial<typeof productionDepen
             let child = await prisma.generateJob.findUnique({ where: { id: inFlight.job_id } });
             if (!child) throw new Error("The active clip job is missing. Review before retrying.");
             if (child.status === "running" || child.status === "queued") {
-              if (child.recipe === SPARK_VIDEO_RECIPE) { await finish("queued"); return; }
+              if (child.recipe === SPARK_VIDEO_RECIPE || isLtx25Recipe(child.recipe)) { await finish("queued"); return; }
               if (!child.modalCallId) throw new Error("Submission has no provider receipt. Review before retrying.");
               const poll = child.recipe === MODAL_VIDEO_RECIPE ? await dependencies.collectModalMotion(child) : await dependencies.pollFalMotion(falModelIdFromCard(child.cardJson, child.recipe), child.modalCallId);
               if ("pending" in poll) { await finish("queued"); return; }

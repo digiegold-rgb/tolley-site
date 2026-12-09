@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.97';
+export const APP_VERSION = '1.98';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.98', date: '2026-12-09', title: 'LTX-2.5 local video generation', items: ['Choose LTX-2.5 on Spark for text-to-video, image-to-video and Motion 2 scenes once the local worker is ready.', 'Create five-second portrait or landscape clips with optional generated audio and private saved outputs.'] },
   { version: '1.97', date: '2026-12-09', title: 'Choose Spark, Modal, or fal for scene rendering', items: ['Select a renderer with visible buttons before generating clips.', 'Spark runs five-second silent Wan clips locally with no cloud render fee; saved clips and approvals stay attached.'] },
   { version: '1.96.4', date: '2026-12-09', title: 'Build manual scenes without a target mismatch', items: ['Each manual scene line becomes one review clip; the target duration follows the resulting plan.', 'Planning errors appear and receive focus beside the button instead of at the bottom of the page.'] },
   { version: '1.96.3', date: '2026-12-09', title: 'Fill review clips directly from scene planning', items: ['Guided plans and director chat save timed scene cards directly to Review clips before render approval.', 'New plans preserve previously rendered projects, and manual text must become review cards before generation.'] },

@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
   const libraryUnlocked = await isGenerateLibraryUnlocked(gate.createdBy);
   const rows = libraryUnlocked
     ? await prisma.generateJob.findMany({
-        where: { recipe: { notIn: ["generate-longform-run", "generate-longform-worker", "generate-spark-video-worker"] } },
+        where: { recipe: { notIn: ["generate-longform-run", "generate-longform-worker", "generate-spark-video-worker", "generate-ltx25-worker"] } },
         orderBy: { createdAt: "desc" },
         take: 40,
       })
