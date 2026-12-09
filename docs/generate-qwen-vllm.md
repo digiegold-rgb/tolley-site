@@ -36,6 +36,14 @@ Do **not** reuse `LLM_PUBLIC_CHAT_URL` / `LLM_PUBLIC_CHAT_MODEL` (those are the 
 
 ## Request shape
 
+Timed scene planning must use exactly one leading system message. The installed
+Qwen chat template rejects even consecutive system messages with HTTP 400
+(`System message must be at the beginning.`). Keep renderer and timing rules in
+that same message. `generate-scene-planner.ts` builds the request and JSON-schema
+response constraints; local plans specify the exact scene count and duration.
+The chat route distinguishes transport failures, truncated replies, and invalid
+plans. Planning never saves or renders scenes by itself.
+
 `POST /api/generate/chat` → Spark:
 
 ```http

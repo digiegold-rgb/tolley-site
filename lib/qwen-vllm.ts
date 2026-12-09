@@ -33,12 +33,25 @@ export interface QwenChatResult {
   model: string;
   promptTokens: number;
   completionTokens: number;
+  finishReason?: string;
 }
+
+export type QwenResponseFormat = {
+  type: "json_schema";
+  json_schema: { name: string; schema: Record<string, unknown> };
+};
 
 export class QwenVllmConfigError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "QwenVllmConfigError";
+  }
+}
+
+export class QwenVllmHttpError extends Error {
+  constructor(public status: number, detail: string) {
+    super(`Qwen vLLM ${status}: ${detail.slice(0,240)}`);
+    this.name = "QwenVllmHttpError";
   }
 }
 
@@ -103,6 +116,7 @@ export async function qwenChatCompletion(
     timeoutMs?: number;
     env?: NodeJS.ProcessEnv;
     fetchImpl?: typeof fetch;
+    responseFormat?: QwenResponseFormat;
   },
 ): Promise<QwenChatResult> {
   const cfg = readQwenVllmConfig(opts?.env);
@@ -119,18 +133,19 @@ export async function qwenChatCompletion(
       max_tokens: opts?.maxTokens ?? 2048,
       temperature: opts?.temperature ?? 0.7,
       chat_template_kwargs: { enable_thinking: false },
+      ...(opts?.responseFormat ? { response_format: opts.responseFormat } : {}),
     }),
     signal: AbortSignal.timeout(opts?.timeoutMs ?? 90_000),
   });
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`Qwen vLLM ${res.status}: ${body.slice(0, 240)}`);
+    throw new QwenVllmHttpError(res.status, body);
   }
 
   const data = (await res.json()) as {
     model?: string;
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
     usage?: { prompt_tokens?: number; completion_tokens?: number };
   };
   const text = stripThink(data.choices?.[0]?.message?.content || "");
@@ -142,5 +157,6 @@ export async function qwenChatCompletion(
     model: data.model || cfg.model,
     promptTokens: data.usage?.prompt_tokens || 0,
     completionTokens: data.usage?.completion_tokens || 0,
+    finishReason: data.choices?.[0]?.finish_reason,
   };
 }
