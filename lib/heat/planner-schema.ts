@@ -1,12 +1,27 @@
 import { z } from "zod";
 
 const jsonObject = z.record(z.string().max(100), z.unknown());
+const finiteTemp = z.number().finite();
+const isoTimestamp = z.string().max(64).refine(
+  value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) && Number.isFinite(Date.parse(value)),
+  "Invalid ISO timestamp",
+);
+const probeReading = z.object({
+  ok: z.boolean().nullable().optional(),
+  error: z.string().max(2000).nullable().optional(),
+  furnace_supply_f: finiteTemp.nullable().optional(),
+  mac: z.string().max(100).nullable().optional(),
+  observed_at: isoTimestamp.nullable().optional(),
+}).passthrough();
+const plannerInputs = z.object({
+  probes: probeReading.nullable().optional(),
+}).passthrough();
 export const plannerEventSchema = z.object({
   id: z.string().uuid(), ts: z.string().datetime({ offset: true }),
   kind: z.enum(["decision", "learned", "write_attempt", "watchdog", "daily_model", "command_ack", "review_model", "blower_sample"]),
   season: z.enum(["heat", "cool"]), mode: z.enum(["shadow", "live"]),
   period: z.string().max(30).optional(), reason_code: z.string().max(100).optional(),
-  why: z.string().max(4000).optional(), inputs: jsonObject.optional(), plan: jsonObject.optional(),
+  why: z.string().max(4000).optional(), inputs: plannerInputs.optional(), plan: jsonObject.optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), text: z.string().max(20_000).optional(),
   devices: jsonObject.optional(), counters_today: jsonObject.optional(), daily: jsonObject.optional(),
   override: jsonObject.optional(), alerts: z.array(z.string().max(100)).max(30).optional(),
@@ -20,7 +35,8 @@ export const plannerEventSchema = z.object({
   decision_id: z.string().uuid().optional(), readback_ok: z.boolean().optional(),
   result: z.enum(["ok", "failed", "rejected", "accepted_shadow", "accepted_live"]).optional(),
   error: z.string().max(200).optional(), command_id: z.string().uuid().optional(), safe_request: jsonObject.nullable().optional(),
-}).strict().superRefine((e, ctx) => {
+  furnace_supply_f: finiteTemp.nullable().optional(),
+}).passthrough().superRefine((e, ctx) => {
   if (e.kind === "learned" && (e.param == null || e.key == null || e.value == null || e.n == null)) {
     ctx.addIssue({ code: "custom", message: "Learned event is incomplete" });
   }
@@ -50,11 +66,25 @@ export const plannerEventSchema = z.object({
 
 export type PlannerEvent = z.infer<typeof plannerEventSchema>;
 
+const RETENTION_ERROR = "Event date out of retention window";
+
+export function plannerEventErrorReason(error: unknown): string {
+  const issues = error instanceof z.ZodError ? error.issues : null;
+  const issue = issues?.[0];
+  if (issue && typeof issue.message === "string") {
+    const path = issue.path.map(part => String(part)).filter(Boolean).join(".").slice(0, 80);
+    const message = issue.message.replace(/[\r\n\t]/g, " ").replace(/\s+/g, " ").replace(/,?\s*received\b.*/i, "").trim().slice(0, 140);
+    return [path, message].filter(Boolean).join(": ").slice(0, 180) || "invalid";
+  }
+  if (error instanceof Error && error.message === RETENTION_ERROR) return RETENTION_ERROR;
+  return "invalid";
+}
+
 export function parsePlannerEvents(value: unknown, now = Date.now()): PlannerEvent[] {
   const rows = z.array(plannerEventSchema).min(1).max(100).parse(value);
   for (const row of rows) {
     const t = Date.parse(row.ts);
-    if (t > now + 900_000 || t < now - 2 * 366 * 86400_000) throw new Error("Event date out of retention window");
+    if (t > now + 900_000 || t < now - 2 * 366 * 86400_000) throw new Error(RETENTION_ERROR);
   }
   return [...new Map(rows.map(row => [row.id, row])).values()];
 }
