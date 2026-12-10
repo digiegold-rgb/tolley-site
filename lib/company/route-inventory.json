@@ -385,6 +385,7 @@
   {"file":"app/api/generate/cinema/route.ts","path":"/api/generate/cinema","audience":"endpoint"},
   {"file":"app/api/generate/jobs/[id]/image/route.ts","path":"/api/generate/jobs/[id]/image","audience":"endpoint"},
   {"file":"app/api/generate/jobs/[id]/media/route.ts","path":"/api/generate/jobs/[id]/media","audience":"endpoint"},
+  {"file":"app/api/generate/jobs/[id]/outputs/[index]/route.ts","path":"/api/generate/jobs/[id]/outputs/[index]","audience":"endpoint"},
   {"file":"app/api/generate/jobs/[id]/route.ts","path":"/api/generate/jobs/[id]","audience":"endpoint"},
   {"file":"app/api/generate/ltx25/route.ts","path":"/api/generate/ltx25","audience":"private"},
   {"file":"app/api/generate/jobs/route.ts","path":"/api/generate/jobs","audience":"endpoint"},
