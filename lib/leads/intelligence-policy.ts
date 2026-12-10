@@ -36,6 +36,7 @@ export function makeBrief(input:z.infer<typeof intakeSchema>,enrichment:z.infer<
  const facts=enrichment.facts.filter(f=>f.confidence==='confirmed').slice(0,8).map(f=>({...f,value:briefText(f.value,24)}));
  const statements=context.statements||[{text:input.comments,receivedAt:input.inquiryAt,messageId:input.sourceRef,source:'inquiry' as const,sourceRef:input.sourceRef}];
  const profile=inquiryProfile(statements);
+ if(input.role==='seller')profile.buyerType='unspecified';
  return {version:context.version||1,name:input.name,role:input.role,source:input.source,inquiryAt:input.inquiryAt,profile,statements,
  identity:enrichment.identity,facts,unknowns:enrichment.unknowns.slice(0,5).map(v=>briefText(v,20)),
  questions:profile.buyerType==='investor'?investorQuestions:input.role==='seller'?['When would you ideally move?','What property are you considering selling?','What preparation would be useful?','What price expectations should we discuss?','What would make a selling plan useful to you?']:

@@ -18,6 +18,10 @@ test('campaign cannot exceed approved limits or reorder cadence',()=>{
  assert.equal(campaignSchema.safeParse(c).success,true);assert.equal(campaignSchema.safeParse({...c,messagesPerDay:16}).success,false);
  assert.equal(campaignSchema.safeParse({...c,steps:[...c.steps].reverse()}).success,false);
 });
+test('selling an investment property retains seller call questions',()=>{
+ const b=makeBrief({name:'Example',role:'seller',source:'manual',sourceRef:'test',inquiryAt:new Date().toISOString(),comments:'I want to sell my investment property.',permissionEvidence:'Requested a selling plan',email:'test@example.com'},{identity:'unconfirmed',facts:[],unknowns:[]});
+ assert.equal(b.profile.buyerType,'unspecified');assert.ok(b.questions.includes('What property are you considering selling?'));
+});
 
 test('MLS presence and current status are never seller availability',()=>{
  assert.match(researchNextStep({present:false,status:'Expired'},true),/unknown/);
