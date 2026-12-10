@@ -1,6 +1,6 @@
 "use client";
 import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
-import { LTX25_ADDON_OPTIONS, isLtx25Recipe, ltx25AddonLabel, ltxAddonMode, type Ltx25AddonMode } from "@/lib/generate-ltx25";
+import { LTX25_ADDON_OPTIONS, LTX25_SEED_DEFAULT, isLtx25Recipe, ltx25AddonLabel, ltx25SeedInput, ltx25SubmitCard, ltxAddonMode, type Ltx25AddonMode } from "@/lib/generate-ltx25";
 import { useLtx25Capabilities } from "./use-ltx25-ready";
 import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
 
@@ -372,6 +372,7 @@ export default function GenerateStudio() {
   const [ltxSelected, setLtxSelected] = useState(false);
   const [ltxAudio, setLtxAudio] = useState(false);
   const [ltxAddons, setLtxAddons] = useState<Ltx25AddonMode>("off");
+  const [ltxSeed, setLtxSeed] = useState(LTX25_SEED_DEFAULT);
   const ltxRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const [mode, setMode] = useState<Mode>("modal");
   const [inference, setInference] = useState("");
@@ -1856,9 +1857,11 @@ export default function GenerateStudio() {
   }
 
   async function submitLtx(source = "") {
+    const built = ltx25SubmitCard({ prompt: composeEnginePrompt(inference, description), aspect, seconds, resolution:ltxResolution,
+      source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo, addons: ltxAddons, seed: ltxSeed });
+    if (!built.card) throw new Error(built.error || "Invalid LTX settings");
     setError(null); setResultUrl(null); setStage(dryRun ? "checking settings…" : "queueing on Spark…");
-    const card = { prompt: composeEnginePrompt(inference, description), aspect, seconds, resolution:ltxResolution,
-      source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo, addons: ltxAddons };
+    const card = built.card;
     const fingerprint = JSON.stringify(card);
     if (ltxRequest.current?.fingerprint !== fingerprint) ltxRequest.current = { fingerprint, id: crypto.randomUUID() };
     const r = await fetch("/api/generate/ltx25", { method: "POST", headers: { "Content-Type": "application/json" },
@@ -3221,7 +3224,35 @@ export default function GenerateStudio() {
                     {LTX25_ADDON_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={option.value !== "off" && !ltxAddonReady}>{option.label}{option.value !== "off" && !ltxAddonReady ? " · needs worker update" : ""}</option>)}
                   </select></label>
                   <p className="gen-hint">Stock encoder is the default. Abliterated encoder + NSFW LoRA is the setup that tested best. Each job keeps the setup it starts with. A missing or mismatched add-on file fails that job before rendering.</p>
-                  <label><input type="checkbox" checked={ltxAudio} disabled={busy} onChange={e => setLtxAudio(e.target.checked)} /> Generate audio</label></>}
+                  <label><input type="checkbox" checked={ltxAudio} disabled={busy} onChange={e => setLtxAudio(e.target.checked)} /> Generate audio</label>
+                  <label className="gen-seed-field">
+                    Seed
+                    <div className="gen-seed-row">
+                      <input
+                        type="number"
+                        min={0}
+                        max={2147483647}
+                        step={1}
+                        inputMode="numeric"
+                        aria-label="LTX seed"
+                        value={ltxSeed}
+                        disabled={busy}
+                        onChange={(e) => {
+                          const next = ltx25SeedInput(e.target.value);
+                          if (next !== null) setLtxSeed(next);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="gen-seed-random"
+                        disabled={busy}
+                        onClick={() => setLtxSeed(randomSeed())}
+                      >
+                        Random seed
+                      </button>
+                    </div>
+                  </label>
+                  <p className="gen-hint">Default 42. A new seed changes the composition. The same seed repeats it.</p></>}
               </>}
               {(mode === "i2v" || mode === "t2v") && !ltxSelected && (
                 <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />

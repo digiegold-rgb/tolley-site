@@ -461,7 +461,8 @@
 }
 
 .gen-card-grid label,
-.gen-field {
+.gen-field,
+.gen-seed-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -482,7 +483,8 @@
 
 .gen-card-grid input,
 .gen-field input,
-.gen-field select {
+.gen-field select,
+.gen-seed-field input {
   width: 100%;
   box-sizing: border-box;
   padding: 8px 10px;

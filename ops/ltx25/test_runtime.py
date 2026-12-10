@@ -22,6 +22,13 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual((cmd[cmd.index('--width')+1],cmd[cmd.index('--height')+1]),dims)
             self.assertEqual(cmd[cmd.index('--num-frames')+1], '241')
 
+    def test_seed_reaches_the_pipeline(self):
+        default = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'))
+        self.assertEqual(default[default.index('--seed') + 1], '42')
+        for seed in (0, 2147483647):
+            cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), seed=seed)
+            self.assertEqual(cmd[cmd.index('--seed') + 1], str(seed))
+
     def test_reject_unsupported_settings(self):
         for override in ({'aspect': '1:1'}, {'seed': -1}, {'prompt': ''}, {'resolution': '8k'}, {'seconds': 11}):
             with self.assertRaises(ValueError):
@@ -71,6 +78,7 @@ class RuntimeTests(unittest.TestCase):
         folder = Path('/jobs/abc')
         card = {'prompt': 'boat', 'aspect': '16:9', 'seed': 7, 'resolution': '720p', 'seconds': 5}
         stock = job_arguments(Path('/r'), Path('/m'), folder, card, root=Path('/missing-addons'))
+        self.assertEqual(stock[stock.index('--seed') + 1], '7')
         self.assertNotIn('--lora', stock)
         self.assertTrue(stock[stock.index('--text-encoder-path') + 1].endswith('gemma4-12b-with-proj-ltx-2.5-bf16.safetensors'))
         with self.assertRaises(RuntimeError) as missing:
