@@ -58,7 +58,7 @@ There are no seller probabilities, private contact details or automated outreach
 Apply only `prisma/migrations/20261210190000_bob_research/migration.sql` after
 reviewing migration status. It adds the public-only snapshot table. Record the
 migration as applied if executing it manually. Do not run unrelated migrations.
-Deploy, invoke the authenticated refresh once, and verify `/bob`, `/Bob`, the
+Initialize with `node --env-file=/protected/production.env --conditions=react-server --import tsx ops/bob/seed.ts` (five bounded refreshes map the initial public records). Deploy, invoke the authenticated refresh once, and verify `/bob`, `/Bob`, the
 public research endpoint, source timestamps and unauthorized cron rejection.
 The initial empty-state calculator remains usable if the table or source is down.
 Rollback the app without dropping the snapshot table. No visitor financial data
