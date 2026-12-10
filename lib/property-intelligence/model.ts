@@ -67,7 +67,7 @@ export function project(observations:Observation[],now=new Date()){
  const contribution=purchase?.price!==null&&purchase?.price!==undefined&&initialById.size?purchase.price-[...initialById.values()].reduce((s,l)=>s+l.principal,0):null;
  const outOfScope=!inventory||!inventory.residential||inventory.newConstruction===true||inventory.units<1||inventory.units>4||!!latest('parcel_change');
  const disposition=outOfScope?'outside_scope':active?'marketed':recentPurchase&&!override?'recent_purchase':paidOff&&!override?'paid_off':'research';
- return {address:inventory?.address||null,inventory:inventory||null,owner:owner||null,listing:{active,checkedAt:checked},financing:paidOff?'paid_off':loans.size?'recorded_loans':'unknown',recentPurchase,override:!!override&&(recentPurchase||paidOff)&&disposition==='research',disposition,
+ return {retired:!!latest('parcel_change'),address:inventory?.address||null,inventory:inventory||null,owner:owner||null,listing:{active,checkedAt:checked},financing:paidOff?'paid_off':loans.size?'recorded_loans':'unknown',recentPurchase,override:!!override&&(recentPurchase||paidOff)&&disposition==='research',disposition,
  taxYears:verifiedUnpaid.length,taxPriority:Math.min(3,verifiedUnpaid.length),taxes:[...taxes.values()],unpaidTaxAmount:unpaid.reduce((s,t)=>s+t.amountDue,0),probate:probate||null,
  loans:loanEstimates,estimatedDebt:debt,equity,valuation:value||null,initialContribution:contribution!==null&&contribution>=0?contribution:null,
  permits:events.filter(e=>e.payload.kind==='permit').map(e=>e.payload),sources:[...new Set(events.map(e=>e.sourceId).filter((s):s is string=>!!s))],

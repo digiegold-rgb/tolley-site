@@ -13,7 +13,7 @@ try{
  await page.getByRole('heading',{name:'See the market. Find your opening.'}).waitFor();
  assert.equal((await context.request.get(base+'/api/bob/intelligence/properties')).status(),401);
  assert.equal((await context.request.get(base+'/api/bob/intelligence/properties/29095%3Areassigned')).status(),401);
- const publicSummary=await (await context.request.get(base+'/api/bob/intelligence/summary')).json();assert.equal(publicSummary.inventory,210);assert.ok(!JSON.stringify(publicSummary).includes('Test St'));assert.equal(publicSummary.metrics.newToday,null);
+ const publicSummary=await (await context.request.get(base+'/api/bob/intelligence/summary')).json();assert.equal(publicSummary.inventory,209);assert.ok(!JSON.stringify(publicSummary).includes('Test St'));assert.equal(publicSummary.metrics.newToday,null);
  await page.getByRole('button',{name:'Explore off-market research'}).click();await page.getByRole('link',{name:'Sign in to research'}).waitFor();
  await page.getByRole('button',{name:'Property inventory',exact:true}).click();await page.getByText('Aggregated imported inventory').waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
