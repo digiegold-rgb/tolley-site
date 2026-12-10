@@ -155,7 +155,10 @@ def begin_start(client, value):
     if hold_path.exists():
         hold_path.replace(STATE / ('API-PAUSED.before-start-' + str(value['revision']) + '.json'))
     verify_start(client, value)
-    subprocess.run(['systemctl', '--user', 'reset-failed', 'mls-grid-sync.service'], check=True, capture_output=True, timeout=10)
+    # Inactive oneshot units may be unloaded by systemd; reset-failed then fails
+    # even though start can load them normally. Only reset an actual failure.
+    if unit_state('mls-grid-sync.service')['active'] == 'failed':
+        subprocess.run(['systemctl', '--user', 'reset-failed', 'mls-grid-sync.service'], check=True, capture_output=True, timeout=10)
     subprocess.run(['systemctl', '--user', 'start', '--no-block', 'mls-grid-sync.service'], check=True, capture_output=True, timeout=10)
     return attempt
 
@@ -207,7 +210,8 @@ def tick(client):
                         raise RuntimeError('Controlled sync or schedules stopped unexpectedly')
                 else:
                     raise RuntimeError('Unknown start attempt state')
-        except Exception:
+        except Exception as error:
+            print(json.dumps({'state': 'start_failed', 'revision': value['revision'], 'error': type(error).__name__}), flush=True)
             hold('Controlled start failed or authorization unavailable; access locked', value['revision'])
     local_paused = (STATE / 'API-PAUSED.json').exists()
     units = stop_jobs() if local_paused else {name: unit_state(name) for name in (*SERVICES, *TIMERS)}

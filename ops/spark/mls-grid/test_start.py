@@ -1,4 +1,5 @@
 import json
+import subprocess
 import tempfile
 import time
 import unittest
@@ -46,6 +47,24 @@ class StartTests(unittest.TestCase):
         at = datetime.now(timezone.utc).isoformat()
         (self.state/'latest-run.json').write_text(json.dumps({'state': state, 'startedAt': at, 'finishedAt': at}))
         self.units['mls-grid-sync.service']['active'] = 'inactive'
+
+    def test_inactive_unloaded_service_does_not_require_reset_failed(self):
+        run = self.run.side_effect
+        def command(args, **kwargs):
+            if args[2] == 'reset-failed':
+                raise subprocess.CalledProcessError(1, args, stderr='Unit not loaded')
+            return run(args, **kwargs)
+        self.run.side_effect = command
+        control.tick(self.client)
+        self.assertEqual(len(self.started_calls()), 1)
+        self.assertFalse((self.state/'API-PAUSED.json').exists())
+
+    def test_failed_service_is_reset_before_start(self):
+        self.units['mls-grid-sync.service']['active'] = 'failed'
+        control.tick(self.client)
+        commands = [c.args[0][2] for c in self.run.call_args_list]
+        self.assertLess(commands.index('reset-failed'), commands.index('start'))
+        self.assertEqual(len(self.started_calls()), 1)
 
     def test_first_sync_precedes_schedules_and_start_is_not_replayed(self):
         control.tick(self.client)
