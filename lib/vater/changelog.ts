@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.105.4';
+export const APP_VERSION = '1.105.5';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.105.5', date: '2026-12-10', title: 'Render preview timestamps consistently', items: ['Research timestamps now use an explicit UTC display so the server and browser agree when their time zones differ.'] },
   { version: '1.105.4', date: '2026-12-10', title: 'Preview the research engine separately at Bob2', items: ['Moved the new investor research interface to the unlisted /bob2 preview. The original /bob retains its simple map, area overview, renovation research and local portfolio.'] },
   { version: '1.105.3', date: '2026-12-10', title: 'Make Bob’s free research sign-in clear', items: ['Investor research sign-in and account creation now clearly state that no subscription or payment is required, while preserving the return to Bob’s workspace.'] },
   { version: '1.105.2', date: '2026-12-10', title: 'Keep current parcel inventory accurate', items: ['Retired parcels remain in property history after splits and merges, but no longer contribute to current inventory totals, map concentration or address matching.'] },
