@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch, MagicMock
 
 from sherpa import Client, SherpaError, normalize, project
 
@@ -89,6 +90,22 @@ class SherpaTests(unittest.TestCase):
         self.client.transport=lambda *_:{'property_results':[{'status_code':404}]}
         self.lookup();self.assertTrue(self.lookup()['cached'])
         self.assertEqual(self.client.status()['reserved_attempts'],1)
+    def test_http_404_no_match_cached_but_generic_404_fails(self):
+        (self.config/'api-key').write_text('test-only')
+        response=MagicMock(status_code=404,ok=False,headers={})
+        response.json.return_value={'person_results':[{'status_code':404,'persons':[]}]}
+        session=MagicMock();session.put.return_value=response
+        self.client.transport=self.client.send
+        with patch('sherpa.requests.Session',return_value=session):
+            query={'email':'buyer@example.invalid'}
+            result=self.client.lookup('person',query,'Verify existing inquiry')
+            self.assertEqual(result['results'][0]['status_code'],404)
+            self.assertTrue(self.client.lookup('person',query,'Verify same inquiry')['cached'])
+            self.assertEqual(session.put.call_count,1)
+            response.json.return_value={'error':'not found'}
+            with self.assertRaisesRegex(SherpaError,'provider_http_404'):
+                self.client.lookup('person',{'email':'other@example.invalid'},'Verify other inquiry')
+
     def test_bad_input_never_charged(self):
         for kind,data in [('person',{'first_name':'Test','last_name':'Person'}),('property',{'property_address_lookup':{'street':'10 Test'}}),('phone',{'phone_number':'123'})]:
             with self.assertRaises(SherpaError):self.client.lookup(kind,data,'Verify contact')

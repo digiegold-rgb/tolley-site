@@ -236,6 +236,12 @@ class Client:
                 headers={'API-Key':(self.config / 'api-key').read_text().strip(), 'Accept':'application/json'},
                 json=body, timeout=(10,90), allow_redirects=False)
             self.observe_budget(response.headers.get('x-api-key-tries-left'))
+            if response.status_code == 404 and kind != 'dnc':
+                raw = response.json()
+                rows = raw.get(ENDPOINTS[kind][2]) if isinstance(raw, dict) else None
+                # Only the provider's explicit no-result envelope is a cached no-match.
+                if isinstance(rows,list) and len(rows)==1 and rows[0].get('status_code')==404 and not any(rows[0].get(k) for k in ('persons','property','properties','businesses')):
+                    return raw
             if not response.ok:
                 raise SherpaError('provider_http_' + str(response.status_code))
             return response.json()

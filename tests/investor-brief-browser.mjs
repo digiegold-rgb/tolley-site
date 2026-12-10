@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {PrismaClient} from '@prisma/client';
+import {chromium} from 'playwright';
+import {createOwnerSession,requireIsolatedServer} from './helpers/owner-session.mjs';
+import {makeBrief} from '../lib/leads/intelligence-policy.ts';
+const base='http://localhost:3087';requireIsolatedServer(base);
+const db=new PrismaClient(),browser=await chromium.launch();let owner;
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ assert.equal((await context.request.get(base+'/api/svc/buyer-profiles')).status(),401);
+ owner=await createOwnerSession(db,base);
+ const u=await db.user.findUniqueOrThrow({where:{email:'security-admin@example.invalid'}});
+ const sub=await db.leadSubscriber.create({data:{userId:u.id,farmZips:[],farmCities:[],specialties:[]}});
+ const input={name:'Fixture Investor',role:'buyer',source:'broker_referral',sourceRef:randomUUID(),inquiryAt:'2026-12-07T01:08:30Z',comments:'Help me purchase a property.',email:'fixture@example.invalid',permissionEvidence:'Synthetic inbound referral for browser validation.'};
+ const brief=makeBrief(input,{identity:'conflict',facts:[],unknowns:['Confirm the callback number.']},{version:3,statements:[{text:'Can we try a call tomorrow? I want single-family homes for long-term rental investment in Kansas City, provided the numbers work. Strong tenant demand, low vacancy and appreciation, with taxes, insurance and maintenance in check.',receivedAt:'2026-12-10T02:27:56Z',messageId:'fixture-reply',source:'inbound_email',sourceRef:'fixture-reply'}]});
+ await db.crmActivity.create({data:{subscriberId:sub.id,type:'intelligence_brief',title:'Fixture investor call brief',metadata:{brief,candidates:[]}}});
+ await context.addCookies(owner.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));
+ await page.goto(base+'/leads/seller-engine',{waitUntil:'networkidle'});
+ await page.getByRole('heading',{name:'Fixture investor call brief'}).waitFor();
+ await page.getByText(/Fixture Investor · buyer · Investor · Brief v3/).waitFor();
+ await page.getByText(/Identity: conflict/).waitFor();
+ await page.getByText(/Requested call: 2026-12-10/).waitFor();
+ await page.getByText(/What minimum cash flow, cap rate/).waitFor();
+ await page.getByText(/Customer reply ·/).click();
+ await page.getByText(/Can we try a call tomorrow/).waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.screenshot({path:'/tmp/investor-brief-mobile.png',fullPage:true});
+ await page.setViewportSize({width:1360,height:900});await page.screenshot({path:'/tmp/investor-brief-desktop.png',fullPage:true});
+ console.log('PASS: owner login/MFA, private endpoint denial, investor criteria, conflict, call date, questions, source text and mobile width.');
+}finally{await browser.close();if(owner)await owner.cleanup();await db.$disconnect();}

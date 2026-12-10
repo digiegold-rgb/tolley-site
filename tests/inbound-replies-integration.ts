@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {prisma} from '../lib/prisma';
+import {saveInbound} from '../lib/leads/intelligence-intake';
+import {makeBrief} from '../lib/leads/intelligence-policy';
+import {GET,POST} from '../app/api/housing/delivery-event/route';
+import {recordInboundReply} from '../lib/leads/inbound-replies';
+import {digest} from '../lib/leads/service-auth';
+import {repairInbound} from '../lib/leads/intelligence-repair';
+async function main(){
+ if(process.env.DATABASE_URL!=='postgresql://postgres@127.0.0.1:55476/tolley_seller_acquisition')throw Error('Dedicated isolated DB required');
+ const user=await prisma.user.create({data:{email:randomUUID()+'@example.invalid'}});
+ const sub=await prisma.leadSubscriber.create({data:{userId:user.id,farmZips:[],farmCities:[],specialties:[]}});
+ process.env.LEADS_DESK_SUBSCRIBER_ID=sub.id;process.env.LEAD_INTELLIGENCE_ENABLED='1';process.env.SELLER_CAMPAIGNS_ENABLED='0';process.env.HOUSING_DELIVERY_EVENT_SECRET='fixture-secret';
+ const input={name:'Fixture Investor',email:randomUUID()+'@example.invalid',role:'buyer' as const,source:'broker_referral' as const,sourceRef:randomUUID(),inquiryAt:new Date(Date.now()-86400000).toISOString(),comments:'Help me buy a property',permissionEvidence:'Original broker-forwarded inbound inquiry.'};
+ const {leadId}=await saveInbound(sub.id,input,input.sourceRef);
+ const initial=makeBrief(input,{identity:'conflict',facts:[],unknowns:['Phone provider returned a different name.']});
+ await prisma.crmActivity.create({data:{subscriberId:sub.id,leadId,type:'intelligence_brief',title:'Fixture original',metadata:{brief:initial,candidates:[]}}});
+ await prisma.$executeRaw`UPDATE "LeadIntelligenceJob" SET status='complete' WHERE "leadId"=${leadId} AND "subscriberId"=${sub.id}`;
+ const repair={leadId,input:{...input,phone:'+18165550123'},evidence:{identity:'conflict' as const,facts:[],unknowns:['Phone provider returned a different name.']},provenance:{source:'Private original referral fixture',checkedAt:new Date().toISOString(),note:'Validated source correction with saved provider conflict.'}};
+ const repaired=await prisma.$transaction(tx=>repairInbound(tx,sub.id,repair));assert.equal(repaired.replayed,false);
+ assert.equal((await prisma.$transaction(tx=>repairInbound(tx,sub.id,repair))).replayed,true);
+ assert.equal((await prisma.lead.findUniqueOrThrow({where:{id:leadId}})).ownerPhone,'+18165550123');
+ assert.equal((await saveInbound(sub.id,repair.input,input.sourceRef)).replayed,true,'Corrected parser replay must not create another lead');
+ const req=(method:string,data?:unknown)=>new Request('http://localhost/api/housing/delivery-event',{method,headers:{Authorization:'Bearer fixture-secret','Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
+ const recipients=await (await GET(req('GET'))).json();assert.ok(recipients.recipients.some((r:{email:string})=>r.email===input.email),'Non-campaign inbound inquiry must be monitored');
+ const reply={email:input.email,event:'reply' as const,messageId:randomUUID(),receivedAt:new Date().toISOString(),text:'Can we try a call tomorrow? I am looking at single-family homes for long-term rental investment in Kansas City, provided the numbers work.\nOn Mon, Agent wrote:\nWhat is your budget?'};
+ const results=await Promise.all([POST(req('POST',reply)),POST(req('POST',reply))]);assert.deepEqual(results.map(r=>r.status),[200,200]);
+ const activities=await prisma.crmActivity.findMany({where:{subscriberId:sub.id,leadId,type:'intelligence_brief'},orderBy:{createdAt:'desc'}});
+ assert.equal(activities.length,3);const brief=(activities[0].metadata as {brief:typeof initial}).brief;
+ assert.equal(brief.version,3);assert.equal(brief.identity,'conflict');assert.equal(brief.profile.buyerType,'investor');assert.equal(brief.profile.budget,null);assert.equal(brief.statements.length,2);assert.ok(brief.questions.some(q=>q.includes('DSCR')));assert.ok(!brief.statements[1].text.includes('Agent wrote'));
+ assert.equal(await prisma.crmTask.count({where:{subscriberId:sub.id,leadId,id:{startsWith:'inbound-reply:'}}}),1);
+ assert.equal(await prisma.$queryRaw<{count:bigint}[]>`SELECT count(*) FROM "LeadIntelligenceJob" WHERE "subscriberId"=${sub.id}`.then(rows=>Number(rows[0].count)),1,'Replies must not spend new verification credits');
+ assert.equal((await POST(req('POST',{...reply,messageId:randomUUID(),receivedAt:new Date(Date.now()+3600000).toISOString()}))).status,400);
+ // A second tenant with the same email must never receive this owner's reply.
+ const otherUser=await prisma.user.create({data:{email:randomUUID()+'@example.invalid'}});
+ const other=await prisma.leadSubscriber.create({data:{userId:otherUser.id,farmZips:[],farmCities:[],specialties:[]}});
+ await saveInbound(other.id,input,randomUUID());
+ await prisma.$transaction(tx=>recordInboundReply(tx,{...reply,messageId:randomUUID()}));
+ assert.equal(await prisma.crmActivity.count({where:{subscriberId:other.id,type:'inbound_reply'}}),0);
+ await prisma.$executeRaw`INSERT INTO "LeadResearchSuppression" (id,"subscriberId","anchorHash") VALUES (${randomUUID()},${sub.id},${digest(input.email)})`;
+ const before=await prisma.crmActivity.count({where:{subscriberId:sub.id,type:'inbound_reply'}});
+ await prisma.$transaction(tx=>recordInboundReply(tx,{...reply,messageId:randomUUID()}));
+ assert.equal(await prisma.crmActivity.count({where:{subscriberId:sub.id,type:'inbound_reply'}}),before);
+ console.log('PASS: inbound mailbox coverage, reply deduplication, versioned investor brief, identity conflict preserved, owner isolation, suppression, no research requeue.');
+}
+main().finally(()=>prisma.$disconnect());

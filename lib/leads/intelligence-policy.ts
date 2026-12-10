@@ -1,5 +1,6 @@
 import {z} from 'zod';
 import {PipelineError} from '@/lib/foreclosure/policy';
+import {inquiryProfile,investorQuestions,type InquiryStatement} from './inquiry-profile';
 export const intakeSchema=z.object({
  name:z.string().trim().min(1).max(150),phone:z.string().max(30).optional(),email:z.email().max(254).optional(),
  role:z.enum(['buyer','seller','both','unknown']),source:z.enum(['broker_referral','site_form','hq_inbound','manual']),
@@ -31,11 +32,13 @@ export function identityDecision(anchor:{name:string;phone?:string|null;email?:s
  return 'review'; // Vendor agreement is evidence, never human confirmation.
 }
 export function briefText(value:string,words:number){const parts=value.split(/\s+/);return parts.length>words?parts.slice(0,words).join(' ')+'…':value;}
-export function makeBrief(input:z.infer<typeof intakeSchema>,enrichment:z.infer<typeof enrichmentSchema>){
+export function makeBrief(input:z.infer<typeof intakeSchema>,enrichment:z.infer<typeof enrichmentSchema>,context:{version?:number;statements?:InquiryStatement[]}={}){
  const facts=enrichment.facts.filter(f=>f.confidence==='confirmed').slice(0,8).map(f=>({...f,value:briefText(f.value,24)}));
- return {version:1,name:input.name,role:input.role,source:input.source,inquiryAt:input.inquiryAt,
+ const statements=context.statements||[{text:input.comments,receivedAt:input.inquiryAt,messageId:input.sourceRef,source:'inquiry' as const,sourceRef:input.sourceRef}];
+ const profile=inquiryProfile(statements);
+ return {version:context.version||1,name:input.name,role:input.role,source:input.source,inquiryAt:input.inquiryAt,profile,statements,
  identity:enrichment.identity,facts,unknowns:enrichment.unknowns.slice(0,5).map(v=>briefText(v,20)),
- questions:input.role==='seller'?['When would you ideally move?','What property are you considering selling?','What preparation would be useful?','What price expectations should we discuss?','What would make a selling plan useful to you?']:
+ questions:profile.buyerType==='investor'?investorQuestions:input.role==='seller'?['When would you ideally move?','What property are you considering selling?','What preparation would be useful?','What price expectations should we discuss?','What would make a selling plan useful to you?']:
  ['What is your timeline?','Which areas interest you?','What price range have you chosen?','What are your must-haves?','Do you have a home to sell?'],
  nextAction:'Review identity and contact the inquirer through their requested channel.',
  notice:'No budget, motivation, ownership, or identity is inferred from a phone area code.'};
