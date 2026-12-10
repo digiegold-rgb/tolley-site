@@ -23,7 +23,7 @@ type Control = {
 };
 
 export async function readMlsControl(): Promise<Control> {
-  const rows = await prisma.$queryRaw<Control[]>`SELECT * FROM "MlsGridControl" WHERE id='mls-grid'`;
+  const rows = await prisma.$queryRaw<Control[]>`SELECT id, paused, revision, reason, "requestedAt", "requestedBy", "acknowledgedRevision", "acknowledgedAt", "lastSeenAt", runtime, "startAuthorizedRevision" FROM "MlsGridControl" WHERE id='mls-grid'`;
   if (!rows[0]) throw new PipelineError("MLS control unavailable; access remains blocked", 503);
   return rows[0];
 }
@@ -52,9 +52,9 @@ export async function stopMlsGrid(actor: string, reason = "Admin emergency stop"
     const rows = await tx.$queryRaw<Control[]>`UPDATE "MlsGridControl" SET paused=true, revision=revision+1,
       reason=${reason}, "requestedAt"=now(), "requestedBy"=${actor}, "acknowledgedRevision"=NULL,
       "acknowledgedAt"=NULL, "startAuthorizedRevision"=NULL WHERE id='mls-grid'
-      AND revision=COALESCE(${expectedRevision ?? null}::integer,revision) RETURNING *`;
+      AND revision=COALESCE(${expectedRevision ?? null}::integer,revision) RETURNING id, paused, revision, reason, "requestedAt", "requestedBy", "acknowledgedRevision", "acknowledgedAt", "lastSeenAt", runtime, "startAuthorizedRevision"`;
     if (!rows[0] && expectedRevision !== undefined) {
-      const current = (await tx.$queryRaw<Control[]>`SELECT * FROM "MlsGridControl" WHERE id='mls-grid'`)[0];
+      const current = (await tx.$queryRaw<Control[]>`SELECT id, paused, revision, reason, "requestedAt", "requestedBy", "acknowledgedRevision", "acknowledgedAt", "lastSeenAt", runtime, "startAuthorizedRevision" FROM "MlsGridControl" WHERE id='mls-grid'`)[0];
       if (current) return current; // Stale controller failure cannot cancel a newer command.
     }
     if (!rows[0]) throw new PipelineError("MLS control unavailable; stop not recorded", 503);
@@ -73,14 +73,14 @@ export function runtimeRunning(value: z.infer<typeof mlsRuntimeSchema>) {
 
 export async function startMlsGrid(actor: string, expectedRevision: number) {
   return prisma.$transaction(async tx => {
-    const current = (await tx.$queryRaw<Control[]>`SELECT * FROM "MlsGridControl" WHERE id='mls-grid' FOR UPDATE`)[0];
+    const current = (await tx.$queryRaw<Control[]>`SELECT id, paused, revision, reason, "requestedAt", "requestedBy", "acknowledgedRevision", "acknowledgedAt", "lastSeenAt", runtime, "startAuthorizedRevision" FROM "MlsGridControl" WHERE id='mls-grid' FOR UPDATE`)[0];
     if (!current || current.revision !== expectedRevision || !mlsControlView(current).canStart) {
       throw new PipelineError("A current confirmed stop and connected Spark controller are required. Refresh and try again.", 409);
     }
     const reason = "Admin confirmed MLS Grid access restored and authorized a controlled start";
     const rows = await tx.$queryRaw<Control[]>`UPDATE "MlsGridControl" SET paused=false, revision=revision+1,
       "startAuthorizedRevision"=revision+1, reason=${reason}, "requestedAt"=now(), "requestedBy"=${actor},
-      "acknowledgedRevision"=NULL, "acknowledgedAt"=NULL WHERE id='mls-grid' RETURNING *`;
+      "acknowledgedRevision"=NULL, "acknowledgedAt"=NULL WHERE id='mls-grid' RETURNING id, paused, revision, reason, "requestedAt", "requestedBy", "acknowledgedRevision", "acknowledgedAt", "lastSeenAt", runtime, "startAuthorizedRevision"`;
     await tx.$executeRaw`INSERT INTO "MlsGridControlEvent" (id,revision,actor,reason)
       VALUES (${randomUUID()},${rows[0].revision},${actor},${reason})`;
     return rows[0];
