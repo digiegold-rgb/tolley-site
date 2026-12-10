@@ -9,7 +9,8 @@ try{
  const user=await db.user.upsert({where:{email:'bob-intelligence-test@example.invalid'},create:{email:'bob-intelligence-test@example.invalid',name:'Research Test',emailVerified:new Date()},update:{}});
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage();page.setDefaultTimeout(60000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto(base+'/bob',{waitUntil:'networkidle',timeout:180000});
+ await page.goto(base+'/bob',{waitUntil:'networkidle',timeout:180000});assert.equal(await page.locator('#bob-intelligence').count(),0);assert.equal(await page.getByRole('button',{name:'Property inventory',exact:true}).count(),0);
+ await page.goto(base+'/bob2',{waitUntil:'networkidle',timeout:180000});
  await page.getByRole('heading',{name:'See the market. Find your opening.'}).waitFor();
  assert.equal((await context.request.get(base+'/api/bob/intelligence/properties')).status(),401);
  assert.equal((await context.request.get(base+'/api/bob/intelligence/properties/29095%3Areassigned')).status(),401);

@@ -44,7 +44,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   const product = productForPath(callbackUrl);
   const isStudio = product !== null;
   const isListing = product === "realestate";
-  const isBob = /^\/bob(?:[?#]|$)/i.test(callbackUrl);
+  const isBob = /^\/bob2(?:[?#]|$)/i.test(callbackUrl);
 
   const session = await auth();
   if (session?.user?.id) {
