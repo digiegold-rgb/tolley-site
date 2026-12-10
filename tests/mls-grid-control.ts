@@ -21,7 +21,7 @@ async function main() {
     assert.equal((await GET(request(wrongToken))).status, 403);
     assert.equal((await GET(request(token))).status, 200);
     const stopped = await stopMlsGrid('fixture');
-    const units = Object.fromEntries([...MLS_STOP_UNITS, ...MLS_STOP_TIMERS].map(name => [name, { active: 'inactive', enabled: name.endsWith('.timer') ? 'disabled' : 'static' }]));
+    const units = Object.fromEntries([...MLS_STOP_UNITS, ...MLS_STOP_TIMERS].map(name => [name, { active: 'inactive' as const, enabled: name.endsWith('.timer') ? 'disabled' : 'static' }]));
     const receipt = { revision: stopped.revision, localPaused: true, units, protocol: 2, phase: 'stopped' as const };
     assert.equal((await POST(request(token, receipt))).status, 200);
     assert.equal(mlsControlView(await readMlsControl()).confirmed, true);
