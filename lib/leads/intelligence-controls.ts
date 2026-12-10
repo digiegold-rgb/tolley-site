@@ -20,7 +20,9 @@ export async function controlIntelligence(subscriberId:string,ownerId:string,v:z
  await assertNotSuppressed(tx,subscriberId,currentLead.ownerPhone,currentLead.ownerEmail);
  const m=a.metadata as {brief:Prisma.InputJsonObject;candidates:z.infer<typeof factSchema>[]};
  const facts=v.decision==='confirmed'?[...new Set(v.factIndexes)].map(i=>({...factSchema.parse(m.candidates[i]),confidence:'confirmed',value:briefText(factSchema.parse(m.candidates[i]).value,24)})):[];
- const brief={...m.brief,identity:v.decision,facts};
+ const latest=await tx.crmActivity.findFirst({where:{subscriberId,leadId:a.leadId,type:'intelligence_brief'},orderBy:[{createdAt:'desc'},{id:'desc'}]});
+ const current=(latest?.metadata as {brief?:Prisma.InputJsonObject})?.brief||m.brief;
+ const brief={...current,version:Number(current.version||1)+1,identity:v.decision,facts};
  await tx.crmActivity.create({data:{subscriberId,leadId:a.leadId,clientId:a.clientId,type:'intelligence_brief',title:'Owner-reviewed pre-call brief',metadata:{brief,candidates:m.candidates,review:{ownerId,evidence:v.evidence,sourceActivityId:a.id,at:new Date().toISOString()}}}});
  return {saved:true};
  }

@@ -8,13 +8,23 @@ import type {z} from 'zod';
 import type {campaignSchema} from '@/lib/leads/intelligence-policy';
 import SellerCampaignEditor from '@/components/leads/seller-campaign-editor';
 export const dynamic='force-dynamic';
-function Brief({metadata}:{metadata:unknown}){const b=(metadata as {brief?:{identity:string;questions:string[];unknowns:string[];facts:{type:string;value:string;sourceUrl:string}[]}})?.brief;if(!b)return null;return <div className="mt-4 space-y-3 text-sm"><p>Identity: {b.identity.replaceAll('_',' ')}</p>{b.facts.map((f,i)=><p key={i}>{f.type}: {f.value} · <a className="underline" href={f.sourceUrl}>Source</a></p>)}<h4 className="font-semibold">Questions for your conversation</h4><ul className="list-disc space-y-1 pl-5">{b.questions.map(q=><li key={q}>{q}</li>)}</ul><h4 className="font-semibold">Still to confirm</h4><ul className="list-disc space-y-1 pl-5 text-white/65">{b.unknowns.map(q=><li key={q}>{q}</li>)}</ul></div>;}
+function Brief({metadata}:{metadata:unknown}){
+ const b=(metadata as {brief?:{version?:number;role?:string;name?:string;inquiryAt?:string;identity:string;questions:string[];unknowns:string[];facts:{type:string;value:string;sourceUrl:string}[];profile?:{buyerType:string;strategy:string|null;propertyType:string|null;market:string|null;priceFlexibility:string|null;statedConsiderations:string[];matchingNeeds:string[];callRequest:{date:string;timeZone:string}|null};statements?:{text:string;receivedAt:string;source:string;messageId:string}[]}})?.brief;
+ if(!b)return null;
+ return <div className="mt-4 space-y-3 text-sm">
+ <p>{b.name} · {b.role} {b.profile?.buyerType==='investor'?'· Investor':''} · Brief v{b.version||1}</p>
+ <p>Inquiry: {b.inquiryAt} · Identity: {b.identity.replaceAll('_',' ')}</p>
+ {b.profile&&<><p>{[b.profile.strategy,b.profile.propertyType,b.profile.market,b.profile.priceFlexibility].filter(Boolean).join(' · ')}</p><p>{b.profile.statedConsiderations.join(' · ')}</p>{b.profile.callRequest&&<p className="text-teal-200">Requested call: {b.profile.callRequest.date} ({b.profile.callRequest.timeZone}); time to confirm.</p>}<p className="text-amber-100">Before ranking matches: {b.profile.matchingNeeds.join('; ')}.</p></>}
+ {b.statements?.map((s,i)=><details key={s.messageId+':'+i}><summary className="cursor-pointer text-teal-300">{s.source==='inbound_email'?'Customer reply':'Original inquiry'} · {s.receivedAt}</summary><p className="mt-2 whitespace-pre-wrap">{s.text}</p></details>)}
+ {b.facts.map((f,i)=><p key={i}>{f.type}: {f.value} · <a className="underline" href={f.sourceUrl}>Source</a></p>)}
+ <h4 className="font-semibold">Questions for your conversation</h4><ul className="list-disc space-y-1 pl-5">{b.questions.map(q=><li key={q}>{q}</li>)}</ul><h4 className="font-semibold">Still to confirm</h4><ul className="list-disc space-y-1 pl-5 text-white/65">{b.unknowns.map(q=><li key={q}>{q}</li>)}</ul></div>;
+}
 export default async function SellerEngine(){
  const session=await requireOwnerTool('/leads/seller-engine');
  const sub=await prisma.leadSubscriber.findUnique({where:{userId:session.user!.id!}});
  if(!sub||sub.status!=='active')return <p><Link href="/leads">Activate your owner workspace in Today.</Link></p>;
  const [activity,jobs,campaigns,audience,keys,stuck,delivery,control,outcomes,gridRow]=await Promise.all([
- prisma.crmActivity.findMany({where:{subscriberId:sub.id,type:{in:['intelligence_inquiry','intelligence_brief','skip_sherpa_verification','daily_conversation','daily_appointment','seller_reply','seller_bounce','seller_unsubscribe']}},orderBy:{createdAt:'desc'},take:50}),
+ prisma.crmActivity.findMany({where:{subscriberId:sub.id,type:{in:['intelligence_inquiry','intelligence_brief','skip_sherpa_verification','daily_conversation','daily_appointment','seller_reply','seller_bounce','seller_unsubscribe','inbound_reply','intelligence_correction']}},orderBy:{createdAt:'desc'},take:50}),
  prisma.$queryRaw<{status:string;count:number}[]>`SELECT status,count(*)::int AS count FROM "LeadIntelligenceJob" WHERE "subscriberId"=${sub.id} GROUP BY status`,
  prisma.$queryRaw<{id:string;version:number;status:string;config:z.infer<typeof campaignSchema>}[]>`SELECT id,version,status,config FROM "SellerCampaign" WHERE "subscriberId"=${sub.id} ORDER BY "createdAt" DESC LIMIT 20`,
  sellerAudience(sub.id),

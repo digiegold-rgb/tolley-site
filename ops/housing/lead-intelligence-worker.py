@@ -40,7 +40,12 @@ def run():
                 else:unknowns.append('Same-name candidate lacks an exact phone or email match.')
         if matches>1:unknowns.append('Multiple candidates share an anchor. Do not assume a unique identity.')
         if not facts:unknowns.append('No confirmed person found. Ask the inquirer directly.')
-    except (SherpaError,ValueError):unknowns.append('Verification unavailable or budget reached; inquiry still needs a response.')
+    except (SherpaError,ValueError) as error:
+        identity='unconfirmed'
+        # Stable reason codes only; never expose a vendor response or credentials.
+        reason=str(error) if isinstance(error,SherpaError) else 'invalid_evidence'
+        if not __import__('re').fullmatch(r'[a-z0-9_]{1,90}',reason):reason='verification_failed'
+        unknowns.append('Verification incomplete: '+reason+'. Inquiry still needs a response.')
     unknowns.extend(['Social and employment search are not connected; no employer or social profile claimed.','Selling or moving timeline must be confirmed.','No financial or ownership assumptions established.'])
     result=session.post(base+'/api/svc/leads/'+job['leadId']+'/enrichment',
         headers={'Idempotency-Key':job['id']},json={'facts':facts[:40],'unknowns':unknowns[:20],'identity':identity},timeout=30)

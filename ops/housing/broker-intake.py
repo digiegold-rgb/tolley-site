@@ -10,11 +10,16 @@ def parse_forward(sender,text,message_id,received_at):
     address=sender.strip().lower()
     if address!='marta@unitedre.net':return None
     if not re.search(r'possible (buyer|seller) lead|original bullseye lead|new lead alert',text,re.I):return None
-    lines=re.sub(r'(?m)^\s*>\s*','',text)
+    # Ignore a later conversation quoting an already imported referral.
+    text=re.split(r'(?m)^On .{0,500}wrote:\s*$',text)[0]
+    lines=re.sub(r'(?m)^\s*(?:>\s*)+','',text)
+    # Gmail plain text retains bold markers and duplicates linked phone digits.
+    lines=re.sub(r'<[^>\r\n]*>', '', lines).replace('*','')
     def field(pattern):
         m=re.search(r'(?im)^\s*(?:'+pattern+r')\s*:\s*([^\r\n]+)',lines)
         return m.group(1).strip() if m else ''
-    name=field('name');phone=field(r'phone(?: number)?');mail=field('email|e-mail|eamil')
+    name=field('name') or ' '.join(filter(None,[field('first name'),field('last name')]))
+    phone=field(r'phone(?: number)?');mail=field('email|e-mail|eamil')
     if not name or not (phone or mail):return None
     digits=re.sub(r'\D','',phone)
     if len(digits)==11 and digits.startswith('1'):digits=digits[1:]
@@ -27,9 +32,11 @@ def parse_forward(sender,text,message_id,received_at):
     if inquiry:
         try:stamp=datetime.strptime(re.sub(r'\s+(CST|CDT)$','',inquiry),'%m/%d/%Y %H:%M:%S').replace(tzinfo=ZoneInfo('America/Chicago')).astimezone(timezone.utc).isoformat().replace('+00:00','Z')
         except ValueError:pass
+    comment=re.search(r'(?im)^\s*comments\s*:[ \t]*([^\r\n]*(?:\r?\n(?!\s*$|\s*[\w -]+:)[^\r\n]+)*)',lines)
+    comments=' '.join(comment.group(1).split()) if comment else ''
     return {'name':name[:150],**({'phone':phone} if phone else {}),**({'email':mail.lower()} if mail else {}),
         'role':role,'source':'broker_referral','sourceRef':'broker-message:'+hashlib.sha256(message_id.encode()).hexdigest(),
-        'inquiryAt':stamp,'comments':field('comments')[:3500],
+        'inquiryAt':stamp,'comments':comments[:3500],
         'permissionEvidence':'Original real estate inquiry forwarded by Marta Grace, United Real Estate KC. Referral fee not stated; verify terms with broker.'}
 
 def main():
