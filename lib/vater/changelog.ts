@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.105';
+export const APP_VERSION = '1.105.1';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.105.1', date: '2026-12-10', title: 'Register Bob’s research access boundaries', items: ['Classified the public aggregate and private property research endpoints for the deployment route checks.'] },
   { version: '1.105', date:'2026-12-10',title:'Bob’s metro property intelligence foundation',items:['Added a dedicated property history database, resumable bulk imports, controlled source adapters and evidence-based acquisition screening across 14 counties.','Added public market coverage and inventory summaries, with free sign-in for source-permitted property timelines and separate flip/rental scenarios.','Unconnected feeds and incomplete history remain explicitly unavailable; existing renovation research and local portfolios are preserved.']},
   { version: '1.104.1', date: '2026-12-10', title: 'Scroll straight into Bob’s area and home research', items: ['Area context and renovation research now appear together below the map summary, without switching tabs.', 'My properties remains a separate, unnumbered workspace for saved investment numbers.'] },
   { version: '1.104', date: '2026-12-10', title: 'A simple investor workspace for Bob', items: ['Track rental and flip projects without an account, with device-local saving and backup export.', 'Explore public KC metro Census evidence and dated Kansas City renovation permits, with coverage gaps clearly labeled.'] },

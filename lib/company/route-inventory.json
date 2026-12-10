@@ -1,4 +1,8 @@
 [
+  {"file":"app/api/bob/intelligence/map/route.ts","path":"/api/bob/intelligence/map","audience":"endpoint","discovery":"unlisted"},
+  {"file":"app/api/bob/intelligence/summary/route.ts","path":"/api/bob/intelligence/summary","audience":"endpoint","discovery":"unlisted"},
+  {"file":"app/api/bob/intelligence/properties/route.ts","path":"/api/bob/intelligence/properties","audience":"private","discovery":"unlisted"},
+  {"file":"app/api/bob/intelligence/properties/[id]/route.ts","path":"/api/bob/intelligence/properties/[id]","audience":"private","discovery":"unlisted"},
   {"file":"app/api/bob/locate/route.ts","path":"/api/bob/locate","audience":"endpoint","discovery":"unlisted"},
   {"file":"app/bob/page.tsx","path":"/bob","audience":"supporting","discovery":"unlisted"},
   {"file":"app/api/bob/research/route.ts","path":"/api/bob/research","audience":"endpoint","discovery":"unlisted"},
