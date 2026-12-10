@@ -2,7 +2,7 @@ import sys,unittest,tempfile
 from pathlib import Path
 from datetime import datetime,timezone
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'ops/housing/investor'))
-from research import underwriting,rent_evidence,make_report,allowed
+from research import underwriting,rent_evidence,make_report,allowed,select_diverse
 from sources import number,acs_context,read_acs
 class InvestmentTests(unittest.TestCase):
  def test_math(self):
@@ -24,4 +24,11 @@ class InvestmentTests(unittest.TestCase):
   self.assertFalse(allowed({'MlgCanView':True,'MlgCanUse':['IDX']}))
   report=make_report({'leadId':'fixture','briefId':'brief','researchMandate':{'criteriaHash':'a'*64}},[],{'state':'complete','finishedAt':'2020-01-01T00:00:00Z'},{})
   self.assertEqual(report['status'],'stale');self.assertEqual(report['candidates'],[])
+ def test_reassessment_and_state_comparison(self):
+  at=datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
+  p={'ListingId':'HMSFIX','ModificationTimestamp':at,'MlgCanView':True,'MlgCanUse':['IDX'],'InternetEntireListingDisplayYN':True,'InternetAddressDisplayYN':True,'StateOrProvince':'KS','CountyOrParish':'Johnson','PostalCode':'66061','City':'Olathe','PropertyType':'Residential','PropertySubType':'Single Family Residence','StandardStatus':'Active','ListPrice':400000,'StreetNumber':'1','StreetName':'Fixture','ListOfficeName':'Fixture','YearBuilt':datetime.now().year,'TaxAnnualAmount':500}
+  r=make_report({'leadId':'fixture','briefId':'brief','researchMandate':{'criteriaHash':'a'*64}},[p],{'state':'complete','finishedAt':at},{})
+  c=r['candidates'][0];self.assertIsNone(c['annualTax']);self.assertEqual(c['underwriting']['annualTaxUsed'],6000);self.assertTrue(any('reassessment' in s for s in c['selectionReasons']))
+  rows=[{'mlsId':str(i),'price':200000+i,'zip':str(66000+i),'state':'KS' if i<8 else 'MO','priceBand':'lower','rentEvidence':{'qualifiedCount':0},'underwriting':{'cashFlowMonthly':None}} for i in range(12)]
+  selected=select_diverse(rows);self.assertEqual(len(selected),6);self.assertLessEqual(sum(c['state']=='KS' for c in selected),4)
 if __name__=='__main__':unittest.main()

@@ -33,6 +33,8 @@ as this one.
 * Active, display-permitted SFH listings in 14 KC metro counties. Exclude prices
   below $10,000 (auction/unusual-price review), then client-supplied hard filters.
   Three current price bands, six properties each, at most two per ZIP per band.
+  When both states are available, at most four per state in each band preserves
+  a Missouri/Kansas comparison.
   Selection prioritizes supported rent coverage, housing/economic signals, then
   modeled cash flow. Without supported rent it samples near the band's median,
   rather than rewarding the cheapest property. No projected appreciation is scored.
@@ -45,7 +47,10 @@ as this one.
   leases, exact OriginatingSystemName + ListingId requests. Retain only permitted
   cost/size/lease fields, refresh within 20 minutes and on source modification.
   Heartland HMS_TaxTotalAmount maps to listing-reported annual tax when standard
-  TaxAnnualAmount is absent. Never call these assessed/current-owner verified taxes.
+  TaxAnnualAmount is absent. Never call these assessed/current-owner verified taxes. Recent construction
+  (current/prior year) or reported tax below 0.5% of ask uses the labeled tax-rate
+  fallback and flags post-sale/completion reassessment; preserve reported tax in
+  the explanation, not as a supported ongoing expense.
 * Operating model: collected rent after vacancy; management against collected rent;
   maintenance and capital reserves against scheduled rent. NOI excludes debt and
   capital reserves; cash flow includes both. Cash required includes down payment,
