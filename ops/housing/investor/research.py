@@ -71,10 +71,11 @@ def select_diverse(candidates,per_band=6):
         # With no supported rent, sample around the band median instead of rewarding cheap distressed homes.
         midpoint=statistics.median(c['price'] for c in rows) if rows else 1
         rows.sort(key=lambda c:(c['rentEvidence']['qualifiedCount']<3,-c.get('_areaSignals',0),-c['underwriting']['cashFlowMonthly'] if c['underwriting']['cashFlowMonthly'] is not None else abs(c['price']/midpoint-1),c['mlsId']))
-        zip_counts={}
+        zip_counts={};state_counts={};mixed_states=len({c['state'] for c in rows})>1
         for row in rows:
+            if mixed_states and state_counts.get(row['state'],0)>=4:continue
             if zip_counts.get(row['zip'],0)>=2:continue
-            result.append(row);zip_counts[row['zip']]=zip_counts.get(row['zip'],0)+1
+            result.append(row);state_counts[row['state']]=state_counts.get(row['state'],0)+1;zip_counts[row['zip']]=zip_counts.get(row['zip'],0)+1
             if sum(c['priceBand']==band for c in result)>=per_band:break
     return result
 
@@ -82,7 +83,7 @@ def make_report(profile,rows,run,evidence,assumptions=None,now=None):
     now=now or datetime.now(timezone.utc);a={**DEFAULTS,**(assumptions or {})};mandate=profile['researchMandate']
     report={'schemaVersion':1,'leadId':profile['leadId'],'briefId':profile['briefId'],'criteriaHash':mandate['criteriaHash'],'generatedAt':now.isoformat().replace('+00:00','Z'),'replicaAt':run.get('finishedAt') or run.get('startedAt'),
         'status':'ready','mandate':mandate,'assumptions':a,'scope':{'description':'Kansas City metropolitan counties in MO and KS; exploratory scope, not client-selected neighborhoods','saleCount':0,'leaseCount':0,'priceBands':[]},'sources':evidence.get('sources',[]),'areas':[],'candidates':[],
-        'limitations':['A preliminary investment screen, not a recommendation to purchase. Listings priced below $10,000 are excluded as unpriced/auction or unusual-price records; investigate them separately.','Loan, vacancy, tax fallback, insurance, reserves and closing costs are editable scenarios, not client instructions or lender/insurer quotes.','Initial repair cost defaults to zero because inspections are missing; cash required excludes unpriced repairs.','HOA defaults to zero only for the scenario when unknown; verify restrictions and fees.','No protected-class demographics are collected or used to select homes.','Selection: within each price band, rent-comparable coverage first; then evidence of lower surveyed vacancy, county household growth beyond margin of error, and positive county job growth; then modeled cash flow when rent is supported, otherwise proximity to the price-band median. Maximum two homes per ZIP per band. These are research priorities, not predicted returns.','Stress scenario uses low comparable ask, vacancy +4 points, insurance +25%, maintenance +3 points, interest +1 point. Historical appreciation is excluded from returns.']+evidence.get('errors',[])}
+        'limitations':['A preliminary investment screen, not a recommendation to purchase. Listings priced below $10,000 are excluded as unpriced/auction or unusual-price records; investigate them separately.','Loan, vacancy, tax fallback, insurance, reserves and closing costs are editable scenarios, not client instructions or lender/insurer quotes.','Initial repair cost defaults to zero because inspections are missing; cash required excludes unpriced repairs.','HOA defaults to zero only for the scenario when unknown; verify restrictions and fees.','No protected-class demographics are collected or used to select homes.','Selection: within each price band, rent-comparable coverage first; then evidence of lower surveyed vacancy, county household growth beyond margin of error, and positive county job growth; then modeled cash flow when rent is supported, otherwise proximity to the price-band median. Maximum two homes per ZIP per band and four per state when both states are available. These are research priorities, not predicted returns.','Stress scenario uses low comparable ask, vacancy +4 points, insurance +25%, maintenance +3 points, interest +1 point. Historical appreciation is excluded from returns.']+evidence.get('errors',[])}
     if run.get('state')!='complete' or not fresh(report['replicaAt'],now):report['status']='stale';return report
     base=[p for p in rows if allowed(p) and county(p) and p.get('PropertySubType')=='Single Family Residence']
     leases=[p for p in base if p.get('PropertyType')=='Residential Lease' and p.get('StandardStatus')=='Active']
@@ -99,6 +100,10 @@ def make_report(profile,rows,run,evidence,assumptions=None,now=None):
     candidates=[]
     for p in sales:
         price=p['ListPrice'];rent=rent_evidence(p,leases);tax=number(p.get('TaxAnnualAmount'));hoa=None
+        tax_note=None;year_built=number(p.get('YearBuilt'))
+        if tax is not None and (tax/price<.005 or (year_built is not None and year_built>=now.year-1)):
+            tax_note=f'Listing reports annual tax ${tax:,.0f}; low tax or recent construction needs post-sale/completion reassessment. Model uses the tax-rate assumption.'
+            tax=None
         if p.get('AssociationFee')==0:hoa=0
         elif number(p.get('AssociationFee')) is not None:
             frequency=str(p.get('AssociationFeeFrequency','')).lower();multipliers={'monthly':12,'annually':1,'annual':1,'quarterly':4,'semi-annually':2}
@@ -108,7 +113,7 @@ def make_report(profile,rows,run,evidence,assumptions=None,now=None):
         area=evidence.get('acs',{}).get('zip:'+zipcode,{})
         regional=evidence.get('acs',{}).get('county:'+fips,{})
         jobs=evidence.get('jobs',{}).get(COUNTIES[fips],{})
-        reasons=[];signals=0
+        reasons=[tax_note] if tax_note else [];signals=0
         if area.get('vacancyReliability')=='usable_with_moe' and area.get('rentalVacancyPct') is not None:
             reasons.append(f"Area rental vacancy estimate {area['rentalVacancyPct']:.1f}% (ACS 2020–24; survey uncertainty applies)")
             if area['rentalVacancyPct']<a['vacancyPct']:signals+=1
