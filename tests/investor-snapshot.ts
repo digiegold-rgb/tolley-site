@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {researchDisplay} from '../lib/leads/investor-snapshot';
+import type {InvestorReport} from '../lib/leads/investor-research';
+const now=Date.now(),at=new Date(now).toISOString();
+const report={status:'partial',generatedAt:at,replicaAt:at,areas:[{zip:'64131'}],candidates:[{mlsId:'HMS1',price:200000,modifiedAt:at}]} as InvestorReport;
+const row={mlsId:'HMS1',price:200000,status:'Active',sourceModifiedAt:new Date(at)};
+const feed={checkedAt:new Date(at),available:true};
+assert.equal(researchDisplay(report,feed,[row],now).report.candidates.length,1);
+const old=researchDisplay(report,feed,[row],now+3600000);assert.equal(old.report.candidates.length,1);assert.equal(old.report.areas.length,1);assert.equal(old.report.status,'stale');assert.match(old.notice!,/saved study/);
+assert.equal(researchDisplay(report,{...feed,available:false},[row],now).report.candidates.length,1);
+for(const rows of [[],[{...row,status:'Closed'}],[{...row,price:220000}],[{...row,sourceModifiedAt:new Date(now+1000)}]])assert.equal(researchDisplay(report,feed,rows,now+3600000).report.candidates.length,0);
+console.log('PASS: private snapshots survive age/outage; known removals, changes and withdrawals remain excluded.');

@@ -3,7 +3,7 @@ import {prisma} from '@/lib/prisma';
 import {investorMandate} from './investor-mandate';
 import {assertNotSuppressed} from './intelligence-suppression';
 import {PipelineError} from '@/lib/foreclosure/policy';
-import {isFreshPropertyFeed} from '@/lib/property-public';
+import {researchDisplay} from './investor-snapshot';
 const text=z.string().max(1200),num=z.number().finite(),nullable=num.nullable();
 const cost=z.object({monthlyDebtService:num,annualTaxUsed:num,annualHoaUsed:num,cashRequiredBeforeUnpricedRepairs:num,breakEvenMonthlyRent:nullable,noiAnnual:nullable,capRatePct:nullable,cashFlowMonthly:nullable,cashOnCashPct:nullable,allCashMonthlyAfterReserves:nullable});
 export const assumptionsSchema=z.object({vacancyPct:num.min(0).max(40),managementPct:num.min(0).max(30),maintenancePct:num.min(0).max(30),capexPct:num.min(0).max(30),taxRatePct:num.min(0).max(10),insuranceAnnual:num.min(0).max(100000),downPaymentPct:num.min(0).max(100),interestRatePct:num.min(0).max(30),loanYears:num.int().min(1).max(40),closingCostPct:num.min(0).max(15),initialRepairs:num.min(0).max(1000000)}).strict();
@@ -39,10 +39,6 @@ export async function readInvestorReport(subscriberId:string,leadId:string){
  const report=parsed.data;
  if(!current.mandate.eligible||current.briefId!==report.briefId||current.mandate.criteriaHash!==report.criteriaHash)return {...current,report:null,notice:'Correspondence changed. Research needs a fresh scan or review of the stated constraints.'};
  const feed=await prisma.publicPropertyFeed.findUnique({where:{id:'heartland'}});
- const fresh=Date.now()-Date.parse(report.replicaAt)<1800000&&Date.now()-Date.parse(report.generatedAt)<1800000&&!!feed?.available&&isFreshPropertyFeed(feed.checkedAt);
- if(!fresh)return {...current,report:{...report,status:'stale' as const,candidates:[],areas:[]},notice:'MLS evidence needs a fresh sync. Property results are hidden until refreshed.'};
  const rows=await prisma.publicProperty.findMany({where:{mlsId:{in:report.candidates.map(c=>c.mlsId)}},select:{mlsId:true,status:true,price:true,sourceModifiedAt:true}});
- const valid=new Map(rows.map(r=>[r.mlsId,r]));
- const candidates=report.candidates.filter(c=>{const p=valid.get(c.mlsId);return p?.status==='Active'&&p.price===c.price&&new Date(p.sourceModifiedAt).getTime()<=Date.parse(c.modifiedAt);});
- return {...current,report:{...report,candidates},notice:candidates.length<report.candidates.length?'Changed or unavailable listings were removed pending a new screen.':null};
+ return {...current,...researchDisplay(report,feed,rows)};
 }
