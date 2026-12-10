@@ -22,7 +22,7 @@ async function main(){
  assert.equal((await POST(req('POST',report))).status,200);assert.equal((await POST(req('POST',report))).status,200);
  assert.equal(await prisma.crmActivity.count({where:{subscriberId:sub.id,type:'investor_research'}}),1);
  const failed=await POST(req('POST',{...report,status:'stale',areas:[],generatedAt:new Date().toISOString()}));assert.equal(failed.status,200);assert.equal((await failed.json()).preservedPrevious,true);
- const retained=await (await GET(req('GET'))).json();assert.equal(retained.report.areas.length,1);assert.equal(retained.report.status,'stale');
+ const retained=await (await GET(req('GET'))).json();assert.equal(retained.report.areas.length,1);assert.equal(retained.report.status,'stale');assert.equal(retained.report.generatedAt,at,'A failed refresh must not relabel old research as newly generated');
  assert.equal((await POST(req('POST',{...report,generatedAt:'2020-01-01T00:00:00Z'}))).status,409);
  assert.equal((await POST(req('POST',{...report,leadId:'other-owner'}))).status,404);
  assert.equal((await POST(req('POST',{...report,generatedAt:new Date(Date.now()+3600000).toISOString()}))).status,400);

@@ -26,7 +26,10 @@ export async function POST(req:Request){try{
  const at=(old?.metadata as {generatedAt?:string}|null)?.generatedAt;
  if(at&&Date.parse(at)>Date.parse(input.generatedAt))throw new PipelineError('Newer report already saved',409);
  const previous=investorReportSchema.safeParse(old?.metadata);
- if(['stale','unavailable'].includes(input.status)&&previous.success&&(previous.data.candidates.length||previous.data.areas.length))return false;
+ if(['stale','unavailable'].includes(input.status)&&previous.success&&(previous.data.candidates.length||previous.data.areas.length)){
+  await tx.crmActivity.update({where:{id},data:{metadata:{...previous.data,status:'stale'}}});
+  return false;
+ }
  await tx.crmActivity.upsert({where:{id},create:{id,subscriberId:key.subscriberId,leadId:input.leadId,type:'investor_research',title:'Rental investment research',metadata:input},update:{metadata:input}});
  return true;
  });return response({saved,preservedPrevious:!saved,candidates:saved?input.candidates.length:undefined});
