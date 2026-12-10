@@ -1,0 +1,12 @@
+[Unit]
+Description=Metro property intelligence incremental research
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/home/jelly/property-intelligence/app
+EnvironmentFile=/home/jelly/.config/property-intelligence/worker.env
+ExecStart=/usr/bin/flock -n /home/jelly/property-intelligence/worker.lock /usr/bin/node --import tsx ops/property-intelligence/cli.ts work
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=3600
+MemoryMax=2G

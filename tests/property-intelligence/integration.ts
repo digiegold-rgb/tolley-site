@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {researchDB} from '../../lib/property-intelligence/db';
+import {registerSource,importFile} from '../../ops/property-intelligence/import';
+import {rebuild} from '../../ops/property-intelligence/project';
+import {summarize} from '../../ops/property-intelligence/summary';
+import {searchProperties,propertyDetail,mapCells,readSummary} from '../../lib/property-intelligence/queries';
+async function main(){
+ const url=new URL(process.env.PROPERTY_RESEARCH_DATABASE_URL!);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'55492');assert.equal(url.pathname,'/intelligence');
+ const db=researchDB(),dir=await mkdtemp(join(tmpdir(),'bob-intelligence-'));process.env.PROPERTY_RESEARCH_ARCHIVE=dir;process.env.PROPERTY_INTELLIGENCE_ENABLED='1';
+ await db.$executeRawUnsafe('TRUNCATE intelligence.source CASCADE');await db.$executeRawUnsafe('TRUNCATE intelligence.property,intelligence.dirty,intelligence.summary,intelligence.map_cell');
+ const source={id:'fixture',label:'Synthetic test records',kind:'bundle',counties:['29095'],enabled:true,aggregateAllowed:true,detailsAllowed:true,approvedAt:new Date().toISOString(),licenseNote:'Synthetic fixture, isolated database only'};
+ await registerSource(source);
+ const base={county:'29095',effectiveAt:'2026-01-01T00:00:00Z',recordedAt:'2026-01-01T00:00:00Z',sourceUrl:'https://example.org/fixture',match:'exact_parcel',deleted:false};
+ const records=Array.from({length:210},(_,i)=>({...base,recordId:'parcel-'+i,parcel:String(i),payload:{kind:'inventory',address:i+' Test St',units:1,residential:true,newConstruction:false,lat:39,lng:-94.55,aliases:[],buildingCount:1}}));
+ const file=join(dir,'initial.jsonl');await writeFile(file,records.map(r=>JSON.stringify(r)).join('\n')+'\n');
+ assert.equal((await importFile('fixture',file,1)).state,'interrupted');assert.equal((await importFile('fixture',file)).state,'complete');assert.equal((await importFile('fixture',file)).duplicate,true);
+ assert.equal(await rebuild(1000),210);
+ const first=await searchProperties({county:'29095',limit:25});assert.equal(first.items.length,25);assert.ok(first.nextCursor);const second=await searchProperties({county:'29095',cursor:first.nextCursor,limit:25});assert.equal(new Set([...first.items,...second.items].map(p=>p.id)).size,50);
+ assert.equal(first.items[0].listingVerification,'Listing status unverified');assert.equal(first.items[0].estimatedDebt,null);
+ await assert.rejects(searchProperties({cursor:'not-a-cursor'}));
+ const correction={...records[0],parcel:'reassigned',recordedAt:'2026-12-09T00:00:00Z'};
+ const tax={...base,parcel:'reassigned',recordId:'tax-1',payload:{kind:'tax',taxYear:2025,amountDue:2000,status:'unpaid',dueOn:'2025-01-01',checkedOn:'2026-12-10'}};
+ const fix=join(dir,'correction.jsonl');await writeFile(fix,[correction,tax].map(r=>JSON.stringify(r)).join('\n'));
+ await importFile('fixture',fix);await rebuild(1000);
+ assert.equal(await propertyDetail('29095:0'),null);assert.equal((await propertyDetail('29095:reassigned'))?.projection.taxPriority,1);
+ await summarize();const summary=await readSummary();assert.equal(summary.inventory,210);assert.equal(Object.values(summary.funnel).reduce((s,n)=>s+n,0),210);assert.equal(summary.metrics.newToday,null);
+ assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,210);
+ const invalid=join(dir,'invalid.jsonl');await writeFile(invalid,JSON.stringify({...records[1],payload:{...records[1].payload,address:'conflict'}})+'\n'+JSON.stringify({...records[2],county:'00000'}));
+ await importFile('fixture',invalid);const [run]=await db.$queryRaw<{rejected:bigint}[]>`SELECT rejected FROM intelligence.import_run WHERE archive_path IS NOT NULL ORDER BY started_at DESC LIMIT 1`;assert.equal(Number(run.rejected),2);
+ await registerSource({...source,detailsAllowed:false});assert.equal((await searchProperties({})).items.length,0);assert.equal(await propertyDetail('29095:reassigned'),null);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40})).length,0);
+ await registerSource(source);await rebuild(1000);await summarize();
+ console.log('PASS: resumable/idempotent import, correction reassignment, unknowns, paging, funnel, immutable conflicts, source permissions, and public aggregation.');
+}
+main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>researchDB().$disconnect());
