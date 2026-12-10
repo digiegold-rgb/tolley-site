@@ -3,6 +3,9 @@ import { requireLeadSubscriber } from "@/lib/lead-subscriber";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { isAdminEmail } from "@/lib/admin-auth";
+import { currentMandate, readInvestorReport } from "@/lib/leads/investor-research";
+import LeadIntelligence from "@/components/leads/lead-intelligence";
 import LeadDetail from "@/components/leads/LeadDetail";
 
 export const revalidate = 0;
@@ -19,7 +22,8 @@ export default async function LeadDetailPage({
     redirect("/login?callbackUrl=/leads");
   }
 
-  const lead = await (customerLeads((await requireLeadSubscriber()).id)).findUnique({
+  const subscriber = await requireLeadSubscriber();
+  const lead = await customerLeads(subscriber.id).findUnique({
     where: { id },
     include: {
       listing: {
@@ -31,6 +35,24 @@ export default async function LeadDetailPage({
   });
 
   if (!lead) redirect("/leads");
+
+  // Research remains owner/MFA-only even when mounted inside the subscriber lead page.
+  let intelligence = null;
+  let hasInvestmentResearch = false;
+  if (lead.ownerSubscriberId === subscriber.id && !session.mfaRequired && !session.impersonatedBy && isAdminEmail(session.user.email)) {
+    try {
+      const current = await currentMandate(subscriber.id, id);
+      if (current.briefId) {
+        const activity = await prisma.crmActivity.findUnique({ where: { id: current.briefId }, select: { metadata: true } });
+        const profile = (activity?.metadata as {brief?:{profile?:{buyerType?:string}}}|null)?.brief?.profile;
+        hasInvestmentResearch = profile?.buyerType === 'investor' || current.mandate.eligible;
+        const research = hasInvestmentResearch ? await readInvestorReport(subscriber.id, id) : null;
+        intelligence = <LeadIntelligence metadata={activity?.metadata} research={research} leadId={id} />;
+      }
+    } catch {
+      intelligence = <p role="status" className="rounded-xl border border-amber-400/30 p-4 text-amber-100">Lead research is unavailable or suppressed. Contact details and follow-ups remain available.</p>;
+    }
+  }
 
   // Fetch dossier data for this lead's listing (if any)
   const dossierJob = lead.listingId
@@ -69,6 +91,6 @@ export default async function LeadDetailPage({
 
   return (
     /* eslint-disable @typescript-eslint/no-explicit-any */
-    <LeadDetail lead={serialized as any} />
+    <LeadDetail lead={serialized as any} intelligence={intelligence} hasInvestmentResearch={hasInvestmentResearch} />
   );
 }

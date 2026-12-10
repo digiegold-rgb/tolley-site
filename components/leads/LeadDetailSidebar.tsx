@@ -20,6 +20,7 @@ interface LeadDetailSidebarProps {
   onResearch: () => void;
   researching: boolean;
   hasDossier: boolean;
+  canResearch?: boolean;
 }
 
 const STAGE_COLORS: Record<string, string> = {
@@ -61,6 +62,7 @@ export default function LeadDetailSidebar({
   onResearch,
   researching,
   hasDossier,
+  canResearch = true,
 }: LeadDetailSidebarProps) {
   const { toast } = useToast();
 
@@ -313,7 +315,7 @@ export default function LeadDetailSidebar({
               Log SMS
             </button>
           )}
-          {!hasDossier && (
+          {!hasDossier && canResearch && (
             <button
               onClick={onResearch}
               disabled={researching}
