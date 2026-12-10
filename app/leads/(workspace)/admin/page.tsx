@@ -1,6 +1,8 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import AdminTabs from "@/components/leads/admin/AdminTabs";
+import MlsGridStop from "@/components/leads/admin/MlsGridStop";
+import { ownerToolSession } from "@/lib/leads/owner-tool-auth";
 
 export const revalidate = 0;
 
@@ -26,6 +28,7 @@ export default async function AdminPage() {
           Billing, integrations, MLS auth, farm settings, analytics, workflow automation, and market intel.
         </p>
       </div>
+      {await ownerToolSession() ? <MlsGridStop /> : null}
       <AdminTabs />
     </div>
   );

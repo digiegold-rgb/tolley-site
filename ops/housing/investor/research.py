@@ -100,6 +100,7 @@ def make_report(profile,rows,run,evidence,assumptions=None,now=None):
     candidates=[]
     for p in sales:
         price=p['ListPrice'];rent=rent_evidence(p,leases);tax=number(p.get('TaxAnnualAmount'));hoa=None
+        if tax is None:tax=number(str(p.get('HMS_TaxTotalAmount','')).replace(',',''))
         tax_note=None;year_built=number(p.get('YearBuilt'))
         if tax is not None and (tax/price<.005 or (year_built is not None and year_built>=now.year-1)):
             tax_note=f'Listing reports annual tax ${tax:,.0f}; low tax or recent construction needs post-sale/completion reassessment. Model uses the tax-rate assumption.'

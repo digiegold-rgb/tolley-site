@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { randomUUID, randomBytes, createHash, scryptSync } from 'node:crypto';
+import { PrismaClient } from '@prisma/client';
+import { chromium } from 'playwright';
+import { createOwnerSession, requireIsolatedServer } from './helpers/owner-session.mjs';
+
+const base='http://localhost:3087'; requireIsolatedServer(base);
+const db=new PrismaClient(), browser=await chromium.launch(); let owner, regular;
+try {
+  const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
+  await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  assert.equal((await context.request.get(base+'/api/admin/mls-grid')).status(),401);
+  assert.equal((await context.request.post(base+'/api/admin/mls-grid',{data:{action:'stop'}})).status(),401);
+  const password=randomBytes(20).toString('hex'),salt=randomBytes(16).toString('hex');
+  regular=await db.user.create({data:{email:randomUUID()+'@example.invalid',credentialAuth:{create:{passwordHash:`${salt}:${scryptSync(password,salt,64).toString('hex')}`}}}});
+  const csrf=await (await context.request.get(base+'/api/auth/csrf')).json();
+  await context.request.post(base+'/api/auth/callback/credentials',{form:{csrfToken:csrf.csrfToken,email:regular.email,password,callbackUrl:base+'/leads/admin'}});
+  assert.equal((await context.request.get(base+'/api/admin/mls-grid')).status(),401,'non-admin denied');
+  await context.clearCookies();
+  owner=await createOwnerSession(db,base);
+  await context.addCookies(owner.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));
+  const current=await db.user.findUniqueOrThrow({where:{email:'security-admin@example.invalid'}});
+  const sub=await db.leadSubscriber.create({data:{userId:current.id,farmZips:[],farmCities:[],specialties:[]}});
+  const token=randomBytes(32).toString('base64url');
+  await db.$executeRaw`INSERT INTO "LeadServiceKey" (id,"subscriberId",label,"keyHash",scopes,"expiresAt") VALUES (${randomUUID()},${sub.id},'browser control fixture',${createHash('sha256').update(token).digest('hex')},ARRAY['mls:control'],now()+interval '1 hour')`;
+  assert.equal((await context.request.post(base+'/api/admin/mls-grid',{headers:{origin:'https://wrong.invalid'},data:{action:'stop'}})).status(),403);
+  assert.equal((await context.request.post(base+'/api/admin/mls-grid',{headers:{origin:base},data:{action:'resume'}})).status(),400);
+  await db.$executeRaw`UPDATE "MlsGridControl" SET paused=false,"lastSeenAt"=NULL,"acknowledgedRevision"=NULL WHERE id='mls-grid'`;
+  await page.goto(base+'/leads/admin',{waitUntil:'networkidle'});
+  await page.getByText('MLS access enabled',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Stop MLS Grid',exact:true}).click();
+  await page.getByText('Locked on website · waiting for Spark',{exact:true}).waitFor();
+  const state=await (await context.request.get(base+'/api/admin/mls-grid')).json();
+  assert.equal(state.paused,true);assert.equal(state.confirmed,false);
+  const services=['mls-grid-sync','investor-research','listings-video','listings-drain'];
+  const units=Object.fromEntries(services.flatMap(name=>[[name+'.service',{active:'inactive',enabled:'static'}],[name+'.timer',{active:'inactive',enabled:'disabled'}]]));
+  assert.equal((await context.request.post(base+'/api/svc/mls-grid-control',{headers:{Authorization:'Bearer '+token},data:{revision:state.revision,localPaused:true,units}})).status(),200);
+  await page.getByText('Locked · Spark confirmed stopped',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await page.screenshot({path:'/tmp/mls-grid-stop-mobile.png',fullPage:true});
+  await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:'/tmp/mls-grid-stop-desktop.png',fullPage:true});
+  await db.$executeRaw`UPDATE "MlsGridControl" SET "lastSeenAt"=now()-interval '1 minute' WHERE id='mls-grid'`;
+  await page.getByText('Locked on website · waiting for Spark',{exact:true}).waitFor();
+  console.log('PASS: anonymous/non-admin rejection, owner MFA session, origin enforcement, no resume action, one-click durable stop, measured acknowledgement, offline warning and mobile width.');
+} finally {
+  await browser.close();
+  if(owner)await owner.cleanup();
+  if(regular)await db.user.delete({where:{id:regular.id}});
+  await db.$disconnect();
+}

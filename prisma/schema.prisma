@@ -7392,6 +7392,27 @@ model SellerReply {
  @@unique([enrollmentId,messageId])
 }
 
+model MlsGridControl {
+ id String @id
+ paused Boolean @default(true)
+ revision Int @default(1)
+ reason String @default("MLS Grid incident hold")
+ requestedAt DateTime @default(now()) @db.Timestamptz
+ requestedBy String?
+ acknowledgedRevision Int?
+ acknowledgedAt DateTime? @db.Timestamptz
+ lastSeenAt DateTime? @db.Timestamptz
+ runtime Json?
+}
+
+model MlsGridControlEvent {
+ id String @id
+ revision Int
+ actor String
+ reason String
+ createdAt DateTime @default(now()) @db.Timestamptz
+}
+
 model LeadServiceAudit {
  id String @id
  keyId String

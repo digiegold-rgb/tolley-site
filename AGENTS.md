@@ -8,6 +8,20 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## MLS Grid API access — December 10 suspension
+
+The account-specific ceiling is **2 requests/second**, even though the provider's
+generic warning/suspension tables list higher RPS. Read `~/mls-grid/OPERATIONS.md`
+and check `~/mls-grid/state/API-PAUSED.json` before any MLS Grid network work.
+The investor research worker must use the local replica only: do not supply its
+service an MLS token or add direct listing-detail calls. A bounded listing count
+is not rate limiting. All access using the dedicated replica credential must go
+through `~/mls-grid/worker.py`, its shared lock, persistent usage ledger and pause.
+Never probe a suspended token, bypass the pause, or clear it during automated
+restarts. Preserve the incident hold until recovery is explicitly authorized.
+Run `python3 tests/investor-no-grid.py` and the offline tests under
+`ops/spark/mls-grid/` when changing these paths.
+
 ## Live-stream work
 
 Before stream changes, read `ops/stream/STREAM-AGENTS.md` and `ops/stream/OPERATIONS.md`. The latter is the shared operator handoff rendered at the owner-only `/stream/guide` and linked in HQ Docs. Check current state through `stream status`; dated documentation is not proof that a camera or platform is live.

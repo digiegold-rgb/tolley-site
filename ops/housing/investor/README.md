@@ -43,9 +43,11 @@ as this one.
   size-matched, explicitly unfurnished monthly long-term leases. Otherwise show
   reference asks and break-even rent, with no cap-rate/cash-flow claim. The owner can
   enter a hypothetical rent in the calculator. No MLS coverage = no claim of no demand.
-* Bounded live MLS detail refresh: shortlisted sales and at most 100 active metro
-  leases, exact OriginatingSystemName + ListingId requests. Retain only permitted
-  cost/size/lease fields, refresh within 20 minutes and on source modification.
+* MLS facts come exclusively from the controlled local replica. The December 10
+  incident removed direct shortlisted-sale/lease requests: those requests bypassed
+  rate limiting despite having a bounded listing count. Cost/size/lease fields are
+  retained by the replica as records are refreshed. Until then, unavailable fields
+  use the existing labeled estimates; the old detail cache is not reused.
   Heartland HMS_TaxTotalAmount maps to listing-reported annual tax when standard
   TaxAnnualAmount is absent. Never call these assessed/current-owner verified taxes. Recent construction
   (current/prior year) or reported tax below 0.5% of ask uses the labeled tax-rate
@@ -71,8 +73,9 @@ periods differ from refresh timestamps. No public or unauthenticated report endp
 Install the unit/timer from this directory in `~/.config/systemd/user/` and copy
 these Python files to the runtime directory named in the service. Use the existing
 estates read token and put the existing grid research-write token under
-`INVESTOR_RESEARCH_TOKEN` in protected `investor.env` (0600). The MLS credential is
-read from its existing protected env. Dependencies: requests, openpyxl.
+`INVESTOR_RESEARCH_TOKEN` in protected `investor.env` (0600). This service must not
+receive the MLS credential; the unit explicitly unsets it. Dependencies: requests,
+openpyxl. `~/mls-grid/state/API-PAUSED.json` blocks execution before network calls.
 
 `prepare-local.ts LEAD_ID /private/profiles.json` reads an existing lead for a dry
 run; supply the protected production environment using Node `--env-file`.
@@ -81,5 +84,5 @@ report only. Normal execution discovers current eligible profiles and publishes 
 T-Agent. Do not commit local profiles, reports, raw data or credentials. Reports and
 receipts live under `~/mls-grid/investor` with private permissions.
 
-Checks: `python3 tests/investor-research.py`, `tsx tests/investor-mandate.ts`, isolated
+Checks: `python3 tests/investor-no-grid.py`, `python3 tests/investor-research.py`, `tsx tests/investor-mandate.ts`, isolated
 DB `tests/investor-research-integration.ts`, owner/MFA browser test, production build.
