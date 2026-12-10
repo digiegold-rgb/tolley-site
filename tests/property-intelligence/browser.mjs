@@ -7,7 +7,7 @@ assert.equal(new URL(process.env.DATABASE_URL).port,'55491');
 const db=new PrismaClient();const browser=await chromium.launch();
 try{
  const user=await db.user.upsert({where:{email:'bob-intelligence-test@example.invalid'},create:{email:'bob-intelligence-test@example.invalid',name:'Research Test',emailVerified:new Date()},update:{}});
- const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+ const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',timezoneId:'America/Chicago'});await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage();page.setDefaultTimeout(60000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(base+'/bob',{waitUntil:'networkidle',timeout:180000});assert.equal(await page.locator('#bob-intelligence').count(),0);assert.equal(await page.getByRole('button',{name:'Property inventory',exact:true}).count(),0);
  await page.goto(base+'/bob2',{waitUntil:'networkidle',timeout:180000});
