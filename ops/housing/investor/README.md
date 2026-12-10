@@ -1,5 +1,9 @@
 # Inbound investment research
 
+December 10 incident: MLS imports and the investor timer are held. Follow the
+current `~/mls-grid/OPERATIONS.md` recovery instructions before any worker execution.
+The saved-study display fix does not authorize resuming imports or clearing the hold.
+
 Private pipeline: existing mailbox scanner → versioned brief/source statements →
 `GET /api/svc/buyer-profiles` research mandate → this worker →
 `POST /api/svc/investor-research` → owner/MFA `/leads/investor-research`.
@@ -65,7 +69,11 @@ as this one.
 Strict bounded schemas, owner scope, lead suppression, current brief ID and criteria
 hash, future/out-of-order rejection, idempotent report IDs. Reads revalidate the
 current mandate and fresh public MLS cache; changed/withdrawn listings disappear.
-At 30 minutes without a complete snapshot the property results are hidden. Source
+At 30 minutes without a complete snapshot, the owner can still read the dated
+private study with an unverified-availability notice. Known removals or changed
+records in the retained cache stay excluded. Area evidence is retained with its
+source periods. Public listing pages still require a fresh feed. Empty failed
+publications preserve the last populated study. Source
 periods differ from refresh timestamps. No public or unauthenticated report endpoint.
 
 Install the unit/timer from this directory in `~/.config/systemd/user/` and copy
