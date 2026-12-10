@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {investorMandate} from '../lib/leads/investor-mandate';
+import {investorCosts} from '../lib/leads/investor-math';
+const base='I am looking for single-family homes for long-term rental investment in Kansas City, provided the numbers work.';
+const b=(text:string)=>({role:'buyer',statements:[{text,receivedAt:'2026-12-10T02:27:00Z',messageId:'fixture',source:'inbound_email' as const,sourceRef:'fixture'}]});
+assert.equal(investorMandate(b(base)).eligible,true);assert.equal(investorMandate(b(base)).priceMax,null);
+assert.equal(investorMandate(b(base+' My budget is $200k to $400k.')).priceMax,400000);
+assert.equal(investorMandate(b(base+' My budget is $200k to $400k.')).priceMin,200000);
+assert.equal(investorMandate(b(base+' Expected rent $2,000.')).priceMax,null);
+assert.equal(investorMandate(b(base+' Only in Missouri.')).eligible,false);
+assert.equal(investorMandate(b(base+'\nOn Mon, Agent wrote:\nMy budget is $300k')).priceMax,null);
+assert.equal(investorMandate({...b(base),role:'seller'}).eligible,false);
+assert.notEqual(investorMandate(b(base)).criteriaHash,investorMandate(b(base+' Budget $350k.')).criteriaHash);
+const c=investorCosts(200000,2000,2400,0,{vacancyPct:0,managementPct:0,maintenancePct:0,capexPct:0,taxRatePct:1.5,insuranceAnnual:1200,downPaymentPct:100,interestRatePct:7,loanYears:30,closingCostPct:0,initialRepairs:0});
+assert.equal(c.noiAnnual,20400);assert.equal(c.cashFlowMonthly,1700);assert.equal(c.breakEvenMonthlyRent,300);
+console.log('PASS: email mandate extraction, quoted text, explicit budget, changed constraints, math.');

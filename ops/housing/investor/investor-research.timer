@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh inbound investor MLS research every fifteen minutes
+
+[Timer]
+OnCalendar=*:00,15,30,45
+RandomizedDelaySec=30
+Persistent=true
+
+[Install]
+WantedBy=timers.target
