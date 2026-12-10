@@ -177,7 +177,7 @@ export async function fetchListings(opts?: {
   modifiedAfter?: Date;
   maxRecords?: number;
 }): Promise<ParsedListing[]> {
-  await assertMlsGridRunning();
+  await assertMlsGridRunning("legacy");
   const { token, endpoint } = getConfig();
   const status = opts?.status;
   const modifiedAfter = opts?.modifiedAfter;

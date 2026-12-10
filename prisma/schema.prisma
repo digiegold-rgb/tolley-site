@@ -7399,6 +7399,7 @@ model MlsGridControl {
  reason String @default("MLS Grid incident hold")
  requestedAt DateTime @default(now()) @db.Timestamptz
  requestedBy String?
+ startAuthorizedRevision Int?
  acknowledgedRevision Int?
  acknowledgedAt DateTime? @db.Timestamptz
  lastSeenAt DateTime? @db.Timestamptz

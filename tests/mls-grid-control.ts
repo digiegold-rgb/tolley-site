@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { prisma } from '../lib/prisma';
-import { acknowledgeMlsStop, assertMlsGridRunning, mlsControlView, MLS_STOP_TIMERS, MLS_STOP_UNITS, readMlsControl, stopMlsGrid } from '../lib/mls-grid-control';
+import { acknowledgeMlsStop, assertMlsGridRunning, mlsControlView, MLS_STOP_TIMERS, MLS_STOP_UNITS, readMlsControl, stopMlsGrid, startMlsGrid } from '../lib/mls-grid-control';
 import { fetchListings } from '../lib/mls-grid';
 import { GET, POST } from '../app/api/svc/mls-grid-control/route';
 import { digest } from '../lib/leads/service-auth';
@@ -22,7 +22,7 @@ async function main() {
     assert.equal((await GET(request(token))).status, 200);
     const stopped = await stopMlsGrid('fixture');
     const units = Object.fromEntries([...MLS_STOP_UNITS, ...MLS_STOP_TIMERS].map(name => [name, { active: 'inactive', enabled: name.endsWith('.timer') ? 'disabled' : 'static' }]));
-    const receipt = { revision: stopped.revision, localPaused: true, units };
+    const receipt = { revision: stopped.revision, localPaused: true, units, protocol: 2, phase: 'stopped' as const };
     assert.equal((await POST(request(token, receipt))).status, 200);
     assert.equal(mlsControlView(await readMlsControl()).confirmed, true);
     assert.equal(mlsControlView(await readMlsControl(), Date.now()+21_000).confirmed, false);
@@ -39,22 +39,32 @@ async function main() {
     try { await assert.rejects(fetchListings, /locked/); } finally { globalThis.fetch = original; }
     assert.equal(networkCalls, 0);
 
-    // Exercise cancellation of an already-started request against a fake provider.
-    await prisma.$executeRaw`UPDATE "MlsGridControl" SET paused=false WHERE id='mls-grid'`;
-    process.env.MLS_GRID_TOKEN = 'fixture-only';
-    let started = false;
-    globalThis.fetch = async (_url, options) => {
-      started = true;
-      return new Promise((_resolve, reject) => options?.signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+    // Start requires fresh stopped acknowledgement, correct revision and a new command.
+    let current = await readMlsControl();
+    await assert.rejects(() => startMlsGrid('fixture', current.revision), /confirmed stop/);
+    await acknowledgeMlsStop({ ...receipt, revision: current.revision });
+    await assert.rejects(() => startMlsGrid('fixture', current.revision - 1), /confirmed stop/);
+    const starting = await startMlsGrid('fixture', current.revision);
+    assert.equal(starting.paused, false);
+    assert.equal(starting.startAuthorizedRevision, starting.revision);
+    await stopMlsGrid('delayed-controller', 'Spark safety hold', current.revision);
+    assert.equal((await readMlsControl()).paused, false, 'delayed failure cannot cancel a newer authorized start');
+    assert.equal(mlsControlView(starting).status, 'starting');
+    await assert.rejects(() => startMlsGrid('fixture', current.revision), /confirmed stop/);
+    // An old stopped heartbeat must not cancel the newer start.
+    await POST(request(token, { ...receipt, revision: current.revision }));
+    assert.equal((await readMlsControl()).paused, false);
+    await assert.rejects(fetchListings, /Legacy MLS sync remains disabled/);
+    const runningUnits = { ...units,
+      'mls-grid-sync.timer': { active: 'active' as const, enabled: 'enabled' },
+      'investor-research.timer': { active: 'active' as const, enabled: 'enabled' },
     };
-    try {
-      const pending = fetchListings();
-      const rejection = assert.rejects(pending, /aborted/);
-      while (!started) await new Promise(resolve => setTimeout(resolve, 10));
-      await stopMlsGrid('cancel-active');
-      await rejection;
-    } finally { globalThis.fetch = original; delete process.env.MLS_GRID_TOKEN; }
-    console.log('PASS: scoped control auth, persistent stop, fresh acknowledgement, stale/offline/running-worker rejection, no unlock route, blocked provider calls and in-flight cancellation.');
+    await acknowledgeMlsStop({ revision: starting.revision, localPaused: false, units: runningUnits, protocol: 2, phase: 'running' });
+    assert.equal(mlsControlView(await readMlsControl()).status, 'running');
+    // A current start failure re-latches the website stop.
+    await POST(request(token, { ...receipt, revision: starting.revision }));
+    assert.equal((await readMlsControl()).paused, true);
+    console.log('PASS: scoped control auth, persistent stop, fresh acknowledgement, stale/offline/running-worker rejection, confirmed starts, stale command rejection, legacy requests blocked and failed starts re-locked.');
   } finally {
     await stopMlsGrid('fixture-cleanup');
     await prisma.user.delete({ where: { id: user.id } });

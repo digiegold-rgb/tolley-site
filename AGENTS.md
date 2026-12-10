@@ -18,7 +18,10 @@ service an MLS token or add direct listing-detail calls. A bounded listing count
 is not rate limiting. All access using the dedicated replica credential must go
 through `~/mls-grid/worker.py`, its shared lock, persistent usage ledger and pause.
 Never probe a suspended token, bypass the pause, or clear it during automated
-restarts. Preserve the incident hold until recovery is explicitly authorized.
+restarts. Preserve the incident hold until recovery is explicitly authorized. The Admin
+Start confirmation is an explicit recovery authorization; deploying or testing
+the Start control is not. Only the controlled replica/research schedules resume,
+and only after the first sync succeeds. Legacy MLS writers remain disabled.
 Run `python3 tests/investor-no-grid.py` and the offline tests under
 `ops/spark/mls-grid/` when changing these paths.
 

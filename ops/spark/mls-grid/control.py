@@ -1,4 +1,4 @@
-"""Durable admin stop for all managed MLS Grid callers. Never unlocks anything."""
+"""Durable stop and one-shot, explicitly authorized recovery of the controlled feed."""
 import json
 import os
 import subprocess
@@ -13,6 +13,7 @@ STATE = Path.home() / 'mls-grid/state'
 CONTROL_URL = 'https://www.tolley.io/api/svc/mls-grid-control'
 SERVICES = ('mls-grid-sync.service', 'investor-research.service', 'listings-video.service', 'listings-drain.service')
 TIMERS = tuple(name.replace('.service', '.timer') for name in SERVICES)
+START_TIMERS = ('mls-grid-sync.timer', 'investor-research.timer')
 
 
 def hold(reason, revision=None):
@@ -74,9 +75,10 @@ def before_request():
     try:
         client = Client()
         value = client.read()
-        if value['paused']:
+        if value['paused'] or value.get('startAuthorized') is not True:
             hold('Admin emergency stop', value['revision'])
             raise RuntimeError('MLS Grid is locked by the admin emergency stop')
+        return value
     except Exception:
         hold('Admin control unavailable or paused; requests blocked')
         raise RuntimeError('MLS Grid authorization unavailable or paused; request blocked') from None
@@ -87,7 +89,9 @@ def before_request():
 
 def guarded_get(url, **kwargs):
     """Gate the older housing caller too, without exposing its token to the control."""
-    before_request()
+    value = before_request()
+    if value.get('legacyEnabled') is not True:
+        raise RuntimeError('Legacy MLS listing requests remain disabled; use the controlled replica')
     kwargs['allow_redirects'] = False
     return requests.get(url, **kwargs)
 
@@ -117,6 +121,67 @@ def stop_jobs():
     return {name: unit_state(name) for name in (*SERVICES, *TIMERS)}
 
 
+def epoch(value):
+    return datetime.fromisoformat(value.replace('Z', '+00:00')).timestamp()
+
+
+def read_attempt():
+    path = STATE / 'start-attempt.json'
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def save_attempt(value):
+    target = STATE / 'start-attempt.json'
+    temporary = STATE / 'start-attempt.tmp'
+    temporary.write_text(json.dumps(value) + '\n')
+    temporary.chmod(0o600)
+    temporary.replace(target)
+
+
+def verify_start(client, value):
+    current = client.read()
+    if current['paused'] or current['revision'] != value['revision'] or current.get('startAuthorized') is not True:
+        raise RuntimeError('Start was superseded or revoked')
+
+
+def begin_start(client, value):
+    if value.get('startAuthorized') is not True or epoch(value.get('startExpiresAt', '')) <= time.time():
+        raise RuntimeError('Fresh admin start authorization required')
+    verify_start(client, value)
+    # Consume before changing the hold. A crash cannot silently replay this start.
+    attempt = {'revision': value['revision'], 'phase': 'starting', 'beganAt': time.time()}
+    save_attempt(attempt)
+    hold_path = STATE / 'API-PAUSED.json'
+    if hold_path.exists():
+        hold_path.replace(STATE / ('API-PAUSED.before-start-' + str(value['revision']) + '.json'))
+    verify_start(client, value)
+    subprocess.run(['systemctl', '--user', 'reset-failed', 'mls-grid-sync.service'], check=True, capture_output=True, timeout=10)
+    subprocess.run(['systemctl', '--user', 'start', '--no-block', 'mls-grid-sync.service'], check=True, capture_output=True, timeout=10)
+    return attempt
+
+
+def advance_start(client, value, attempt):
+    if time.time() - attempt['beganAt'] < 5:
+        return attempt
+    if time.time() - attempt['beganAt'] > 900:
+        raise RuntimeError('First controlled sync did not finish in time')
+    state = unit_state('mls-grid-sync.service')['active']
+    if state in ['active', 'activating', 'deactivating']:
+        return attempt
+    if state != 'inactive':
+        raise RuntimeError('First controlled sync failed')
+    receipt = json.loads((STATE / 'latest-run.json').read_text())
+    if (receipt.get('state') != 'complete' or epoch(receipt.get('startedAt', '')) < attempt['beganAt']
+            or epoch(receipt.get('finishedAt', '')) < attempt['beganAt']):
+        raise RuntimeError('A successful fresh MLS sync is required before restoring schedules')
+    verify_start(client, value)
+    for timer in START_TIMERS:
+        subprocess.run(['systemctl', '--user', 'enable', '--now', timer], check=True, capture_output=True, timeout=10)
+    attempt = {**attempt, 'phase': 'running'}
+    save_attempt(attempt)
+    return attempt
+
+
 def tick(client):
     try:
         value = client.read()
@@ -126,9 +191,28 @@ def tick(client):
         raise RuntimeError('MLS control unreachable; local stop applied') from None
     if value['paused']:
         hold('Admin emergency stop', value['revision'])
+    else:
+        try:
+            attempt = read_attempt()
+            if value.get('startAuthorized') is not True:
+                raise RuntimeError('Admin start authorization missing')
+            if attempt.get('revision') != value['revision']:
+                attempt = begin_start(client, value)
+            if not (STATE / 'API-PAUSED.json').exists():
+                if attempt.get('phase') == 'starting':
+                    attempt = advance_start(client, value, attempt)
+                elif attempt.get('phase') == 'running':
+                    if (unit_state('mls-grid-sync.service')['active'] == 'failed'
+                            or any(unit_state(name) != {'active': 'active', 'enabled': 'enabled'} for name in START_TIMERS)):
+                        raise RuntimeError('Controlled sync or schedules stopped unexpectedly')
+                else:
+                    raise RuntimeError('Unknown start attempt state')
+        except Exception:
+            hold('Controlled start failed or authorization unavailable; access locked', value['revision'])
     local_paused = (STATE / 'API-PAUSED.json').exists()
     units = stop_jobs() if local_paused else {name: unit_state(name) for name in (*SERVICES, *TIMERS)}
-    client.acknowledge({'revision': value['revision'], 'localPaused': local_paused, 'units': units})
+    phase = 'stopped' if local_paused else read_attempt().get('phase', 'starting')
+    client.acknowledge({'revision': value['revision'], 'localPaused': local_paused, 'units': units, 'protocol': 2, 'phase': phase})
     return {'paused': local_paused, 'revision': value['revision']}
 
 

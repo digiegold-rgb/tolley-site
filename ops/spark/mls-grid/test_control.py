@@ -40,7 +40,7 @@ class ControlTests(unittest.TestCase):
 
     def test_current_allow_is_checked_each_time(self):
         client = Mock()
-        client.read.side_effect = [dict(paused=False, revision=1), dict(paused=True, revision=2)]
+        client.read.side_effect = [dict(paused=False, revision=1, startAuthorized=True), dict(paused=True, revision=2)]
         with patch.object(control, 'Client', return_value=client):
             control.before_request()
             with self.assertRaises(RuntimeError): control.before_request()
@@ -55,7 +55,7 @@ class ControlTests(unittest.TestCase):
             return units
         with patch.object(control, 'stop_jobs', side_effect=stopped):
             control.tick(client)
-        client.acknowledge.assert_called_once_with(dict(revision=3, localPaused=True, units=units))
+        client.acknowledge.assert_called_once_with(dict(revision=3, localPaused=True, units=units, protocol=2, phase='stopped'))
 
     def test_watchdog_failure_stops_without_acknowledging(self):
         client = Mock()
