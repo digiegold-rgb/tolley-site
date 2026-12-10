@@ -1,4 +1,6 @@
 [
+  {"file":"app/api/admin/mls-grid/route.ts","path":"/api/admin/mls-grid","audience":"private"},
+  {"file":"app/api/svc/mls-grid-control/route.ts","path":"/api/svc/mls-grid-control","audience":"private"},
   {"file":"app/api/svc/investor-research/route.ts","path":"/api/svc/investor-research","audience":"private"},
   {"file":"app/leads/(workspace)/investor-research/page.tsx","path":"/leads/investor-research","audience":"private"},
   {"file":"app/api/leads/spark-live/route.ts","path":"/api/leads/spark-live","audience":"private"},

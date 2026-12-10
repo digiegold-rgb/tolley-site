@@ -1,13 +1,14 @@
 [Unit]
 Description=T-Agent inbound investor market research (no outreach)
 After=network-online.target
+ConditionPathExists=!/home/jelly/mls-grid/state/API-PAUSED.json
 
 [Service]
 Type=oneshot
 WorkingDirectory=/home/jelly/tolley-lead-intelligence/ops/housing/investor
 EnvironmentFile=/home/jelly/.config/tolley-lead-intelligence/estates.env
 EnvironmentFile=/home/jelly/.config/tolley-lead-intelligence/investor.env
-EnvironmentFile=/home/jelly/.config/tolley-mls/grid.env
+UnsetEnvironment=MLS_GRID_TOKEN MLS_GRID_ENDPOINT
 ExecStart=/usr/bin/python3 /home/jelly/tolley-lead-intelligence/ops/housing/investor/worker.py
 TimeoutStartSec=600
 UMask=0077

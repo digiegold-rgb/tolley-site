@@ -89,7 +89,7 @@ and calculator, and verifies cross-subscriber denial and stale/withdrawn results
 
 ### Saved study visibility during the December 10 MLS hold
 
-Release 1.100.2 separates a private saved study from current listing availability.
+Release 1.101.1 separates a private saved study from current listing availability.
 The owner requested that the existing research remain readable. The private read
 path preserves dated area evidence and historical property analysis when the
 30-minute freshness window expires, and labels the report as a saved snapshot.
