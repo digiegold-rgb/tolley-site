@@ -1234,3 +1234,234 @@
 .gen-renderer-options button:disabled { cursor: wait; opacity: .65; }
 .gen-renderer-options button:focus-visible { outline: 3px solid #75ddff; outline-offset: 3px; }
 @media (max-width: 640px) { .gen-renderer-options { grid-template-columns: 1fr; } }
+
+/* Generate control visibility — secondary actions, options and disclosures.
+   Keep the existing primary, tab, renderer, thumbnail and library designs.
+   :where() keeps exclusions from increasing specificity; state rules below
+   have equal specificity, so selected beats hover and disabled beats both. */
+.gen-root {
+  --gen-ctl-bg: #16142a;
+  --gen-ctl-bg-hover: #211d3d;
+  --gen-ctl-border: rgba(179, 166, 255, 0.55);
+  --gen-ctl-border-hover: var(--gen-violet-soft);
+  --gen-ctl-selected-bg: #3a3268;
+  --gen-ctl-selected-border: #c9c0ff;
+  --gen-focus: #75ddff;
+}
+
+/* Bare buttons and named secondary controls only. Saved choices/tabs already
+   have their own layout and selected styles, including thumbnail images. */
+.gen-root button:is(
+  :where(:not([class], .gen-renderer-options button, .gen-saved-choices button, .gen-saved-project-tabs button)),
+  .gen-seed-random,
+  .gen-json-apply,
+  .gen-nsfw-chip
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  align-self: flex-start;
+  width: auto;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 10px 16px;
+  border: 1px solid var(--gen-ctl-border);
+  border-radius: 12px;
+  background: var(--gen-ctl-bg);
+  color: var(--gen-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, transform .05s ease;
+
+  /* Only options are pills; fieldset actions keep the secondary shape. */
+  &:where([aria-pressed], [aria-checked], .gen-nsfw-chip) {
+    border-radius: 999px;
+    padding: 10px 18px;
+  }
+
+  &:hover:where(:not(:disabled)) {
+    background: var(--gen-ctl-bg-hover);
+    border-color: var(--gen-ctl-border-hover);
+  }
+
+  &:active:where(:not(:disabled)) {
+    transform: translateY(1px);
+  }
+
+  /* No generated checkmark: preserve labels and image/flex layouts. */
+  &:is([aria-pressed="true"], [aria-checked="true"], .gen-nsfw-chip-on) {
+    background: var(--gen-ctl-selected-bg);
+    border-color: var(--gen-ctl-selected-border);
+    box-shadow: inset 0 0 0 1px var(--gen-ctl-selected-border);
+    color: #fff;
+  }
+
+  /* :disabled also covers buttons inside a disabled fieldset. */
+  &:disabled {
+    opacity: 1;
+    color: var(--gen-muted);
+    background: #100e1c;
+    border: 1px dashed rgba(179, 166, 255, 0.35);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+}
+
+.gen-root :where(button, summary, select, a, input, textarea):focus-visible {
+  outline: 3px solid var(--gen-focus);
+  outline-offset: 3px;
+}
+
+/* Leave .gen-select and selects already styled by .gen-field intact. */
+.gen-root label:where(:not(.gen-field)) > select:where(:not([class])) {
+  min-height: 44px;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--gen-ctl-border);
+  border-radius: 10px;
+  background-color: #08070f;
+  color: var(--gen-text);
+  font: inherit;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+
+  &:disabled {
+    color: var(--gen-muted);
+    border-style: dashed;
+    opacity: .6;
+    cursor: not-allowed;
+  }
+}
+
+/* Native list-item markers preserve the closed/open disclosure indicator.
+   Existing Advanced JSON and beat disclosures retain their own styles. */
+.gen-root details:where(:not(.gen-advanced-json, .gen-beat-more)) > summary {
+  display: list-item;
+  list-style-position: inside;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--gen-ctl-border);
+  border-radius: 10px;
+  background: var(--gen-ctl-bg);
+  color: var(--gen-text);
+  cursor: pointer;
+}
+
+/* These containers hold clip actions; navigation/gallery links are untouched.
+   Classed links such as the primary Download MP4 keep their existing look. */
+.gen-root :is(.gen-beat-actions, .gen-result) > a:where(:not([class])) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--gen-ctl-border);
+  border-radius: 10px;
+  background: var(--gen-ctl-bg);
+  color: var(--gen-text);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--gen-ctl-bg-hover);
+    border-color: var(--gen-ctl-border-hover);
+  }
+}
+
+/* Library gallery: per-item Delete (destructive outline pill, still readable). */
+.gen-root .gen-delete-item {
+  align-self: flex-start;
+  margin: 6px 6px 8px;
+  min-height: 30px;
+  padding: 4px 14px;
+  border: 1px solid rgba(255, 130, 140, 0.75);
+  border-radius: 999px;
+  background: rgba(255, 90, 105, 0.08);
+  color: #ffc2c7;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.gen-root .gen-delete-item:hover:not(:disabled) {
+  background: rgba(255, 90, 105, 0.2);
+  border-color: #ff8f99;
+  color: #fff;
+}
+
+.gen-root .gen-delete-item:focus-visible {
+  outline: 2px solid var(--gen-focus, #75ddff);
+  outline-offset: 2px;
+}
+
+.gen-root .gen-delete-item:disabled {
+  border-style: dashed;
+  color: rgba(255, 194, 199, 0.6);
+  cursor: not-allowed;
+}
+
+.gen-delete-error {
+  margin: 0 0 10px;
+}
+
+.gen-delete-confirm {
+  margin: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 130, 140, 0.75);
+  border-radius: 10px;
+  background: #1d0f16;
+  color: #ffd9dc;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.gen-delete-confirm p {
+  margin: 0 0 8px;
+}
+
+.gen-delete-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gen-root .gen-delete-confirm .gen-delete-item {
+  margin: 0;
+}
+
+.gen-root .gen-delete-yes {
+  background: #8f1f2c;
+  border-color: #ff8f99;
+  color: #fff;
+}
+
+.gen-root .gen-delete-cancel {
+  min-height: 30px;
+  padding: 4px 14px;
+  border: 1px solid var(--gen-ctl-border);
+  border-radius: 999px;
+  background: var(--gen-ctl-bg);
+  color: var(--gen-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gen-root .gen-delete-cancel:hover:not(:disabled) {
+  background: var(--gen-ctl-bg-hover);
+}
+
+.gen-root .gen-delete-cancel:focus-visible {
+  outline: 2px solid var(--gen-focus, #75ddff);
+  outline-offset: 2px;
+}

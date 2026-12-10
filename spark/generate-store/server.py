@@ -23,11 +23,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+JOB_ONLY_RE = re.compile(r"^/generate-jobs/([A-Za-z0-9_-]{1,80})$")
 ROUTE_RE = re.compile(r"^/generate-jobs/([A-Za-z0-9_-]{1,80})/(\d+)$")
 REF_RE = re.compile(r"^/refs/([A-Za-z0-9][A-Za-z0-9._/-]{0,180})$")
 REF_TYPES = {
@@ -192,6 +194,47 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         self.do_PUT()
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        if not _authorized(self):
+            self._deny()
+            return
+        path = self.path.split("?", 1)[0]
+        whole = JOB_ONLY_RE.match(path)
+        if whole:
+            job_id = whole.group(1)
+            folder = _root() / job_id
+            if job_id in ("refs",) or folder.is_symlink():
+                self._json(400, {"error": "invalid job id"})
+                return
+            files = 0
+            existed = folder.is_dir() and folder.resolve().parent == _root()
+            if existed:
+                files = sum(len(names) for _d, _s, names in os.walk(folder, followlinks=False))
+                shutil.rmtree(folder)
+            self._json(200, {"ok": True, "store_folder": existed, "files": files})
+            return
+        m = ROUTE_RE.match(path)
+        if not m:
+            self._json(404, {"error": "not found"})
+            return
+        removed = 0
+        try:
+            for ext in ("mp4", "png"):
+                dest = _safe_file(m.group(1), int(m.group(2)), ext)
+                if dest.is_file():
+                    dest.unlink()
+                    removed += 1
+        except ValueError as exc:
+            self._json(400, {"error": str(exc)})
+            return
+        folder = _safe_file(m.group(1), 0).parent
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+        if not removed:
+            self._json(404, {"error": "not found"})
+            return
+        self._json(200, {"ok": True, "removed": removed})
 
 
 def main() -> None:

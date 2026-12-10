@@ -37,7 +37,17 @@ terminates on Spark.
 - `PUT /generate-jobs/{job_id}/{index}` — raw `image/png` or `video/mp4` body (max 80MB)
 - `GET /generate-jobs/{job_id}/{index}` — PNG or MP4 (content-type from the stored file)
 - `GET /refs/{relative}` — read-only stills placed on disk at `{root}/refs/…` (no PUT). Lady 2 cinema refs use this. Bearer auth.
+- `DELETE /generate-jobs/{job_id}/{index}` — erase one output (`{index}.mp4` / `{index}.png`); 404 when nothing was there; other outputs untouched
+- `DELETE /generate-jobs/{job_id}` — erase the whole job ("in full"). Always 200 with a report. Removes the store folder (outputs, posters, `.upload-*` temp files, strays), `~/ltx25-jobs/{job_id}/` (LTX working files + logs) and `~/comfyui/{input,output}/generate-{job_id}*` (exact names only). Other jobs are never touched; symlinks are never followed; job ids must match `[A-Za-z0-9_-]{1,80}` and `refs` is reserved.
 - `GET /health` — liveness (no auth)
+
+## Installing the delete routes on the live QuickGen service
+
+`quickgen_routes.py` is the live module (`/home/jelly/quickgen/generate_store_routes.py`).
+`quickgen_api.py` needs no change: the extra Spark locations are only enabled when the store
+root is the live `/home/jelly/growth-engine/shorts/generate-jobs`.
+Run `spark/generate-store/install-live.sh` on the Spark (backs up, compiles, installs, restarts
+`quickgen-api.service`, smoke-tests), or follow the steps in the script by hand.
 
 HQ never hits this host from the browser. `/generate` loads
 `GET /api/generate/jobs/:id/image?i=0` after the Jared/admin gate **and** the
