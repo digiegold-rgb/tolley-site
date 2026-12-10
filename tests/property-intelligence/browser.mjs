@@ -1,0 +1,33 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {PrismaClient} from '@prisma/client';
+import {encode} from 'next-auth/jwt';
+const base='http://127.0.0.1:3094';
+assert.equal(new URL(process.env.DATABASE_URL).port,'55491');
+const db=new PrismaClient();const browser=await chromium.launch();
+try{
+ const user=await db.user.upsert({where:{email:'bob-intelligence-test@example.invalid'},create:{email:'bob-intelligence-test@example.invalid',name:'Research Test',emailVerified:new Date()},update:{}});
+ const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+ const page=await context.newPage();page.setDefaultTimeout(60000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/bob',{waitUntil:'networkidle',timeout:180000});
+ await page.getByRole('heading',{name:'See the market. Find your opening.'}).waitFor();
+ assert.equal((await context.request.get(base+'/api/bob/intelligence/properties')).status(),401);
+ assert.equal((await context.request.get(base+'/api/bob/intelligence/properties/29095%3Areassigned')).status(),401);
+ const publicSummary=await (await context.request.get(base+'/api/bob/intelligence/summary')).json();assert.equal(publicSummary.inventory,210);assert.ok(!JSON.stringify(publicSummary).includes('Test St'));assert.equal(publicSummary.metrics.newToday,null);
+ await page.getByRole('button',{name:'Explore off-market research'}).click();await page.getByRole('link',{name:'Sign in to research'}).waitFor();
+ await page.getByRole('button',{name:'Property inventory',exact:true}).click();await page.getByText('Aggregated imported inventory').waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.locator('#bob-intelligence').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/bob-intelligence-mobile.png'});
+ const token=await encode({token:{sub:user.id,email:user.email,name:user.name,sv:0,svAt:Math.floor(Date.now()/1000),authSessionId:'bob-intelligence-test-session'},secret:'bob-test-only',salt:'authjs.session-token'});
+ await context.addCookies([{name:'authjs.session-token',value:token,domain:'127.0.0.1',path:'/',httpOnly:true,sameSite:'Lax'}]);
+ await page.getByRole('button',{name:'Explore off-market research'}).click();await page.locator('.bob-intel-property').first().waitFor();
+ const response=await context.request.get(base+'/api/bob/intelligence/properties');assert.equal(response.status(),200);assert.match(response.headers()['cache-control'],/private, no-store/);
+ await page.locator('.bob-intel-property').first().getByRole('button',{name:'Review evidence & numbers'}).click();await page.getByRole('heading',{name:'Source timeline'}).waitFor();
+ const values={'Offer / acquisition price':'100000','Acquisition closing costs':'3000','Repair budget':'25000','Total holding costs, including interest':'6000','Expected resale value':'180000','Selling costs':'12000','Expected monthly rent':'1800','Monthly expenses + reserves':'650','Monthly debt payment':'500','Total cash invested':'40000'};
+ for(const [name,value] of Object.entries(values))await page.getByLabel(name,{exact:true}).fill(value);
+ await page.locator('.bob-intel-calculator').getByText('$34,000',{exact:true}).waitFor();await page.locator('.bob-intel-calculator').getByText('$650',{exact:true}).waitFor();
+ await page.setViewportSize({width:1440,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:'/tmp/bob-intelligence-private.png'});
+ assert.equal((await context.request.get(base+'/api/bob/intelligence/map?west=1&south=1&east=2&north=2')).status(),400);
+ assert.equal((await context.request.get(base+'/api/bob/intelligence/properties?cursor=bad')).status(),400);
+ assert.deepEqual(errors,[]);console.log('PASS: public aggregates, anonymous denial, signed-in research, evidence, flip/rental scenarios, mobile/desktop, map and validation.');
+}finally{await browser.close();await db.$disconnect();}
