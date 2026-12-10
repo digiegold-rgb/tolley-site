@@ -29,6 +29,8 @@ try{
  await page.getByRole('button',{name:'Add 5 scenes',exact:true}).click();
  await page.waitForFunction(()=>document.querySelectorAll('.gen-longform-prompt').length===7);
  await page.getByLabel('New LTX scene resolution').selectOption('1080p');
+ await page.getByLabel('Clip 2 seed').fill('11');
+ await page.waitForFunction(() => document.querySelector('[aria-label="Clip 2 seed"]')?.value === '11');
  await page.getByRole('button',{name:'Apply LTX settings to unrendered scenes',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[aria-label="Clip 2 LTX resolution"]')?.value==='1080p');
  // Save through the same API used by autosave; inspect preserved approval and new settings.
@@ -36,7 +38,18 @@ try{
  const expanded=await db.generateJob.findUniqueOrThrow({where:{id}});
  assert.equal(expanded.cardJson.beats.length,7);
  assert.equal(expanded.cardJson.beats[0].job_id,'old-saved-clip');
+ assert.equal(expanded.cardJson.beats[0].seed,0);
  assert.equal(expanded.cardJson.beats[1].ltx_resolution,'1080p');
+ assert.equal(expanded.cardJson.beats[1].seed,11);
+ const beforeRandom = await page.getByLabel('Clip 2 seed').inputValue();
+ await page.getByRole('button', { name: 'Random seed for clip 2' }).click();
+ await page.waitForFunction(prev => document.querySelector('[aria-label="Clip 2 seed"]')?.value !== prev, beforeRandom);
+ const randomized = await page.getByLabel('Clip 2 seed').inputValue();
+ await page.getByRole('button',{name:'Apply LTX settings to unrendered scenes',exact:true}).click();
+ await page.waitForTimeout(2200);
+ const afterRandom=await db.generateJob.findUniqueOrThrow({where:{id}});
+ assert.equal(String(afterRandom.cardJson.beats[1].seed), randomized);
+ assert.equal(afterRandom.cardJson.beats[0].job_id,'old-saved-clip');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await page.getByTestId('renderer-spark').scrollIntoViewIfNeeded();await page.screenshot({path:'/tmp/tolley-spark-renderer-buttons.png'});
  await db.generateJob.update({where:{id},data:{cardJson:modelQueue.cardJson}});
@@ -46,7 +59,7 @@ try{
  let response=await post({action:'generate',beatId:'beat1'});assert.equal(response.status(),503);assert.match((await response.json()).error,/Spark renderer is offline/);
  await db.generateJob.create({data:{id:'generate-ltx25-worker',recipe:'generate-ltx25-worker',status:'done',createdBy:'system',cardJson:{}}});
  response=await post({action:'generate',beatId:'beat1'});assert.equal(response.status(),200);const j=await response.json();ids.push(j.child.id);assert.equal(j.child.backend,'spark');assert.equal(j.child.recipe,'spark-ltx25-i2v');assert.equal(j.child.status,'queued');
- const child=await db.generateJob.findUniqueOrThrow({where:{id:j.child.id}});assert.equal(child.modalCallId,null);
+ const child=await db.generateJob.findUniqueOrThrow({where:{id:j.child.id}});assert.equal(child.modalCallId,null);assert.equal(child.cardJson.seed,0);
  response=await post({action:'generate',beatId:'beat1'});const duplicate=await response.json();assert.equal(duplicate.child.id,j.child.id,'Double clicking must return the existing local job');
  const polled=await page.request.get(base+`/api/generate/jobs/${j.child.id}`);assert.equal((await polled.json()).job.status,'queued');
  const final=await db.generateJob.findUniqueOrThrow({where:{id}});assert.deepEqual(final.cardJson.beats[0],queue.beats[0]);assert.deepEqual(errors,[]);

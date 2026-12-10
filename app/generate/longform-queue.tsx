@@ -2,7 +2,8 @@
 
 import { useLtx25Capabilities } from "./use-ltx25-ready";
 import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxSceneCard, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
-import { LTX25_ADDON_OPTIONS, LTX25_MODEL, ltx25AddonLabel, ltx25Validation, ltxAddonMode } from "@/lib/generate-ltx25";
+import { LTX25_ADDON_OPTIONS, LTX25_MODEL, ltx25AddonLabel, ltx25SeedInput, ltx25Validation, ltxAddonMode } from "@/lib/generate-ltx25";
+import { randomSeed } from "@/lib/generate-job-card";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
 import { emptyLongformBeat, LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX } from "@/lib/generate-longform";
@@ -236,6 +237,7 @@ export function LongformPanel({
         {isLtx && <><label>Resolution for new LTX scenes <select aria-label="New LTX scene resolution" value={queue.ltx_resolution || "720p"} onChange={e=>void saveScenes({...queue,ltx_resolution:e.target.value as Ltx25Resolution,beat_seconds:5})}>
           {LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}{!ltxProfiles.some(p=>p.startsWith(res+":"))?" · unavailable":""}</option>)}
         </select></label><button type="button" onClick={()=>void saveScenes({...queue,beats:queue.beats.map(b=>b.status==="draft"&&!b.job_id?{...b,ltx_resolution:queue.ltx_resolution,seconds:queue.beat_seconds}:b)})}>Apply LTX settings to unrendered scenes</button>
+        <p className="gen-hint">Each scene has its own seed. New scenes start at 0. Change a scene seed to render a different composition.</p>
         <p className="gen-hint">4K upscaled renders at 1080p then resizes; it does not add native 4K detail. Mixed-resolution exports use the largest clip size, resizing smaller clips to fit.</p></>}
       </fieldset>
       <button
@@ -455,6 +457,34 @@ export function LongformPanel({
                   {(isLtx ? LTX25_DURATION_OPTIONS : [2,3,5,10,15,30]).map(n=><button type="button" key={n} disabled={primaryBusy || (isLtx && !ltxProfiles.includes(ltxProfile(ltxSceneCard(beat).resolution,n)))} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
                   <label>Audio <select aria-label={`Clip ${i+1} audio`} disabled={primaryBusy} value={beat.audio?'on':'off'} onChange={e=>onPatch(beat.id,{audio:e.target.value==='on'})}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
                   {isLtx ? <label>Resolution <select aria-label={`Clip ${i+1} LTX resolution`} disabled={primaryBusy} value={ltxSceneCard(beat).resolution} onChange={e=>onPatch(beat.id,{ltx_resolution:e.target.value as Ltx25Resolution,seconds:5})}>{LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}</option>)}</select></label> : <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>}
+                  {isLtx && <label className="gen-seed-field">
+                    Seed
+                    <div className="gen-seed-row">
+                      <input
+                        type="number"
+                        min={0}
+                        max={2147483647}
+                        step={1}
+                        inputMode="numeric"
+                        aria-label={`Clip ${i + 1} seed`}
+                        value={beat.seed}
+                        disabled={primaryBusy || beat.status === "generating"}
+                        onChange={(e) => {
+                          const next = ltx25SeedInput(e.target.value);
+                          if (next !== null) onPatch(beat.id, { seed: next });
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="gen-seed-random"
+                        aria-label={`Random seed for clip ${i + 1}`}
+                        disabled={primaryBusy || beat.status === "generating"}
+                        onClick={() => onPatch(beat.id, { seed: randomSeed() })}
+                      >
+                        Random seed
+                      </button>
+                    </div>
+                  </label>}
                   {!beat.audio && /\b(says?|speaks?|dialogue|whispers?)\b/i.test(beat.prompt) && <p>Dialogue is requested, but this scene is silent. Enable audio if you want speech.</p>}
                   <button type="button" disabled={primaryBusy||i===0} onClick={()=>{const beats=queue.beats.slice();[beats[i-1],beats[i]]=[beats[i],beats[i-1]];saveScenes({...queue,beats});}}>Move earlier</button>
                   <button type="button" disabled={primaryBusy||i===queue.beats.length-1} onClick={()=>{const beats=queue.beats.slice();[beats[i+1],beats[i]]=[beats[i],beats[i+1]];saveScenes({...queue,beats});}}>Move later</button>

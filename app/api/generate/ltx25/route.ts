@@ -3,7 +3,7 @@ import { requireGenerateAdmin } from "@/lib/generate-auth";
 import { prisma } from "@/lib/prisma";
 import { serializeJob } from "@/lib/generate-job-store";
 import { isBlockedStudioRequest } from "@/lib/generate-director";
-import { LTX25_ADDON_WORKER_ERROR, LTX25_MODEL, LTX25_MODEL_REVISION, ltx25CardSchema } from "@/lib/generate-ltx25";
+import { LTX25_ADDON_WORKER_ERROR, LTX25_MODEL, LTX25_MODEL_REVISION, LTX25_SEED_ERROR, ltx25CardSchema } from "@/lib/generate-ltx25";
 import { ltx25Ready, ltx25Capabilities } from "@/lib/generate-ltx25-ready";
 
 export const runtime = "nodejs";
@@ -20,7 +20,10 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Expected a request object" }, { status: 400 });
   const parsed = ltx25CardSchema.safeParse(body.card);
-  if (!parsed.success || !["t2v", "i2v"].includes(body.kind)) return Response.json({ error: "Invalid LTX settings" }, { status: 400 });
+  if (!parsed.success || !["t2v", "i2v"].includes(body.kind)) {
+    const seedIssue = !parsed.success && parsed.error.issues.some((issue) => issue.path[0] === "seed");
+    return Response.json({ error: seedIssue ? LTX25_SEED_ERROR : "Invalid LTX settings" }, { status: 400 });
+  }
   const card = parsed.data;
   if (body.kind === "i2v" && !card.source_image_url) return Response.json({ error: "A starting image is required" }, { status: 400 });
   if (body.kind === "t2v" && card.source_image_url) return Response.json({ error: "Use Image → Video for an image source" }, { status: 400 });
