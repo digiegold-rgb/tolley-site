@@ -23,11 +23,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 JOB_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
+JOB_ONLY_RE = re.compile(r"^/generate-jobs/([A-Za-z0-9_-]{1,80})$")
 ROUTE_RE = re.compile(r"^/generate-jobs/([A-Za-z0-9_-]{1,80})/(\d+)$")
 REF_RE = re.compile(r"^/refs/([A-Za-z0-9][A-Za-z0-9._/-]{0,180})$")
 REF_TYPES = {
@@ -197,7 +199,22 @@ class Handler(BaseHTTPRequestHandler):
         if not _authorized(self):
             self._deny()
             return
-        m = ROUTE_RE.match(self.path.split("?", 1)[0])
+        path = self.path.split("?", 1)[0]
+        whole = JOB_ONLY_RE.match(path)
+        if whole:
+            job_id = whole.group(1)
+            folder = _root() / job_id
+            if job_id in ("refs",) or folder.is_symlink():
+                self._json(400, {"error": "invalid job id"})
+                return
+            files = 0
+            existed = folder.is_dir() and folder.resolve().parent == _root()
+            if existed:
+                files = sum(len(names) for _d, _s, names in os.walk(folder, followlinks=False))
+                shutil.rmtree(folder)
+            self._json(200, {"ok": True, "store_folder": existed, "files": files})
+            return
+        m = ROUTE_RE.match(path)
         if not m:
             self._json(404, {"error": "not found"})
             return

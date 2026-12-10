@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  eraseJobStorage,
+  eraseSparkJob,
   eraseStoredOutput,
   likeContains,
   planOutputDelete,
@@ -78,19 +80,55 @@ test("run: deletes one output, then the job when its last item goes; repeats are
   const { db, map } = memoryDb([{ id: "j", status: "done", recipe: "qwen-image-edit-2511", outputUrls: ["spark:generate-jobs/j/0.png", "spark:generate-jobs/j/1.png"] }]);
   const erased: string[] = [];
   const erase = async (_: string, stored: string) => (erased.push(stored), "spark");
-  let r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "2" }, { db, erase });
+  const wholeJobs: string[][] = [];
+  const eraseJob = async (_: string, stored: string[]) => (wholeJobs.push(stored), ["spark-job"]);
+  let r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "2" }, { db, erase, eraseJob });
   assert.equal(r.status, 200);
   assert.equal(r.body.deleted, "output");
   assert.deepEqual(map.get("j")?.outputUrls, ["spark:generate-jobs/j/1.png"]);
   // Stale tab still thinks there are 2 outputs -> refuse, don't delete the wrong one.
-  r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "2" }, { db, erase });
+  r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "2" }, { db, erase, eraseJob });
   assert.equal(r.status, 409);
-  r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "1" }, { db, erase });
+  r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "1" }, { db, erase, eraseJob });
   assert.equal(r.body.deleted, "job");
   assert.equal(map.has("j"), false);
-  r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "1" }, { db, erase });
+  r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "1" }, { db, erase, eraseJob });
   assert.equal(r.status, 404);
-  assert.deepEqual(erased, ["spark:generate-jobs/j/0.png", "spark:generate-jobs/j/1.png"]);
+  // One output erases only that file; the last one erases the whole Spark job.
+  assert.deepEqual(erased, ["spark:generate-jobs/j/0.png"]);
+  assert.deepEqual(wholeJobs, [["spark:generate-jobs/j/1.png"]]);
+});
+
+test("full erase: one DELETE of the whole Spark job, then Blob objects; foreign refs refuse before anything is erased", async () => {
+  const urls: string[] = [];
+  const dels: unknown[] = [];
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
+    urls.push(`${init?.method} ${url}`);
+    return Response.json({ ok: true, files: 7, bytes: 1234 });
+  }) as unknown as typeof fetch;
+  const delImpl = (async (target: string) => void dels.push(target)) as never;
+  const done = await eraseJobStorage("job9", ["spark:generate-jobs/job9/0.mp4", "spark:generate-jobs/job9/1.png", "blob:generate-jobs/job9/2.png"], { env: ENV, fetchImpl, delImpl });
+  assert.deepEqual(done, ["spark-job", "private-blob"]);
+  assert.deepEqual(urls, ["DELETE https://store.example/generate-jobs/job9"]);
+  assert.deepEqual(dels, ["generate-jobs/job9/2.png"]);
+
+  urls.length = 0; dels.length = 0;
+  await assert.rejects(
+    eraseJobStorage("job9", ["spark:generate-jobs/job9/0.mp4", "https://v3.fal.media/x.png"], { env: ENV, fetchImpl, delImpl }),
+    /outside Tolley storage/,
+  );
+  await assert.rejects(eraseJobStorage("job9", ["spark:generate-jobs/other/0.mp4"], { env: ENV, fetchImpl, delImpl }), /does not belong/);
+  assert.deepEqual([urls, dels], [[], []]);
+});
+
+test("full erase: store without the route (404/405) or an error refuses; success needs ok:true", async () => {
+  const respond = (res: () => Response) => ({ env: ENV, fetchImpl: (async () => res()) as unknown as typeof fetch });
+  await assert.rejects(eraseSparkJob("j", respond(() => new Response("{}", { status: 404 }))), /full-delete route isn't installed/);
+  await assert.rejects(eraseSparkJob("j", respond(() => new Response(null, { status: 405 }))), /full-delete route isn't installed/);
+  await assert.rejects(eraseSparkJob("j", respond(() => new Response(null, { status: 500 }))), /HTTP 500/);
+  await assert.rejects(eraseSparkJob("j", respond(() => Response.json({ nope: true }))), /unexpected answer/);
+  await assert.rejects(eraseSparkJob("j", { env: {} as NodeJS.ProcessEnv }), /not configured/);
+  assert.deepEqual(await eraseSparkJob("j", respond(() => Response.json({ ok: true, files: 0, bytes: 0 }))), { files: 0, bytes: 0 });
 });
 
 test("run: index past the end is 404 even with stale total", async () => {
@@ -116,7 +154,7 @@ test("run: failed erase leaves the record untouched", async () => {
   const { db, map } = memoryDb([{ id: "j", status: "done", recipe: "x", outputUrls: ["spark:generate-jobs/j/0.png"] }]);
   const r = await runGalleryOutputDelete({ id: "j", rawIndex: "0", total: "1" }, {
     db,
-    erase: (jobId, stored) => eraseStoredOutput(jobId, stored, { env: ENV, fetchImpl: async () => new Response(null, { status: 500 }) }),
+    eraseJob: (jobId, stored) => eraseJobStorage(jobId, stored, { env: ENV, fetchImpl: async () => new Response(null, { status: 500 }) }),
   });
   assert.equal(r.status, 502);
   assert.equal(map.get("j")?.outputUrls.length, 1);
