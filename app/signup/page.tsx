@@ -44,6 +44,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   const product = productForPath(callbackUrl);
   const isStudio = product !== null;
   const isListing = product === "realestate";
+  const isBob = /^\/bob(?:[?#]|$)/i.test(callbackUrl);
 
   const session = await auth();
   if (session?.user?.id) {
@@ -51,7 +52,9 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
     redirect(claimSlug ? `/sales/portal?claim=${encodeURIComponent(claimSlug)}` : callbackUrl);
   }
 
-  const title = claimSlug
+  const title = isBob
+    ? "Create your free research account"
+    : claimSlug
     ? "Claim your storefront"
     : isFoodPlan
       ? "Create your Ruthann's Kitchen account"
@@ -60,7 +63,9 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
         : isStudio
           ? "Create your Jelly Studio account"
           : "Create Account";
-  const subtitle = claimSlug
+  const subtitle = isBob
+    ? "Free property research. No subscription or payment required. Your saved portfolio stays on this device."
+    : claimSlug
     ? "Set up your login to take ownership of your Launchpad site and track your sales."
     : isFoodPlan
       ? "30-day free trial, then $39/year. Cancel anytime."

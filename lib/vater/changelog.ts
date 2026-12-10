@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.105.2';
+export const APP_VERSION = '1.105.3';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.105.3', date: '2026-12-10', title: 'Make Bob’s free research sign-in clear', items: ['Investor research sign-in and account creation now clearly state that no subscription or payment is required, while preserving the return to Bob’s workspace.'] },
   { version: '1.105.2', date: '2026-12-10', title: 'Keep current parcel inventory accurate', items: ['Retired parcels remain in property history after splits and merges, but no longer contribute to current inventory totals, map concentration or address matching.'] },
   { version: '1.105.1', date: '2026-12-10', title: 'Register Bob’s research access boundaries', items: ['Classified the public aggregate and private property research endpoints for the deployment route checks.'] },
   { version: '1.105', date:'2026-12-10',title:'Bob’s metro property intelligence foundation',items:['Added a dedicated property history database, resumable bulk imports, controlled source adapters and evidence-based acquisition screening across 14 counties.','Added public market coverage and inventory summaries, with free sign-in for source-permitted property timelines and separate flip/rental scenarios.','Unconnected feeds and incomplete history remain explicitly unavailable; existing renovation research and local portfolios are preserved.']},
