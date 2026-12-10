@@ -7433,3 +7433,10 @@ model LeadResearchSuppression {
  createdAt DateTime @default(now()) @db.Timestamptz(6)
  @@unique([subscriberId, anchorHash])
 }
+
+// Public government evidence only. Never stores visitor portfolios or contacts.
+model BobResearchSnapshot {
+  id String @id
+  payload Json
+  updatedAt DateTime @default(now())
+}

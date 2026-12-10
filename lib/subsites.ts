@@ -63,7 +63,10 @@ import { manifest as water } from "@/app/water/agent";
 import { manifest as wd } from "@/app/wd/agent";
 import { manifest as live } from "@/app/live/agent";
 
+import { manifest as bob } from "@/app/bob/agent";
+
 const registered: SubsiteManifest[] = [
+  bob,
   business,
   job,
   pc,

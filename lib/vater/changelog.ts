@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.103';
+export const APP_VERSION = '1.104';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.104', date: '2026-12-10', title: 'A simple investor workspace for Bob', items: ['Track rental and flip projects without an account, with device-local saving and backup export.', 'Explore public KC metro Census evidence and dated Kansas City renovation permits, with coverage gaps clearly labeled.'] },
   { version: '1.103', date: '2026-12-10', title: 'Share an investor study with your client', items: ['Client study pages bring together area evidence, property research and editable rental scenarios without a workspace login.', 'Public studies exclude private correspondence and contact details, and check listing display permissions before showing property cards.', 'A standalone rental calculator remains available while listing updates are pending.'] },
   { version: '1.102.2', date: '2026-12-10', title: 'Restart MLS Grid from a stopped service', items: ['Start MLS Grid now launches correctly when the sync service has been fully stopped.'] },
   { version: '1.102.1', date: '2026-12-10', title: 'Keep MLS controls connected after updates', items: ['MLS Grid controls keep reporting their current status after the Start control upgrade.'] },

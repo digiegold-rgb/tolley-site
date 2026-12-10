@@ -1,4 +1,8 @@
 [
+  {"file":"app/api/bob/locate/route.ts","path":"/api/bob/locate","audience":"endpoint","discovery":"unlisted"},
+  {"file":"app/bob/page.tsx","path":"/bob","audience":"supporting","discovery":"unlisted"},
+  {"file":"app/api/bob/research/route.ts","path":"/api/bob/research","audience":"endpoint","discovery":"unlisted"},
+  {"file":"app/api/cron/bob-research/route.ts","path":"/api/cron/bob-research","audience":"endpoint","discovery":"unlisted"},
   {"file":"app/agent/billma/page.tsx","path":"/agent/billma","audience":"supporting","discovery":"unlisted"},
   {"file":"app/api/admin/mls-grid/route.ts","path":"/api/admin/mls-grid","audience":"private"},
   {"file":"app/api/svc/mls-grid-control/route.ts","path":"/api/svc/mls-grid-control","audience":"private"},

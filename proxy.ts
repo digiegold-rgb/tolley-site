@@ -82,6 +82,10 @@ const authSecret =
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  if (pathname === "/Bob") {
+    const url = request.nextUrl.clone(); url.pathname = "/bob";
+    return NextResponse.redirect(url, 308);
+  }
 
   // Accept the printed /PC address without a case-insensitive redirect loop.
   if (pathname === '/PC') {
