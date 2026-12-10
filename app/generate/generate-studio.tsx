@@ -156,6 +156,8 @@ type ModalJob = {
   error?: string | null;
   modal_call_id?: string | null;
   createdAt?: string;
+  /** Client-only: bumps after a gallery delete so shifted cells refetch. */
+  rev?: number;
 };
 
 function isMotionJob(job: ModalJob): boolean {
@@ -258,17 +260,73 @@ function mid() {
 }
 
 /** HQ-gated still. Never use a raw public Blob CDN URL as img/src. */
-function stillSrc(jobId: string, index: number): string {
-  return `/api/generate/jobs/${encodeURIComponent(jobId)}/image?i=${index}`;
+function stillSrc(jobId: string, index: number, rev?: number): string {
+  return `/api/generate/jobs/${encodeURIComponent(jobId)}/image?i=${index}${rev ? `&v=${rev}` : ""}`;
+}
+
+type GalleryDelete = {
+  onDelete?: (job: ModalJob, index: number) => void;
+  deleting?: string | null;
+};
+
+function galleryKey(job: ModalJob, index: number): string {
+  return `${job.id}-${job.rev ?? 0}-${index}`;
+}
+
+function DeleteItemButton({ job, index, onDelete, deleting }: GalleryDelete & { job: ModalJob; index: number }) {
+  const [confirming, setConfirming] = useState(false);
+  if (!onDelete) return null;
+  const busy = deleting === `${job.id}:${index}`;
+  const total = job.output_urls?.length ?? 0;
+  const withExtras = index === 0 && total > 1 && isVideoOutput(job, 0);
+  if (confirming || busy) {
+    return (
+      <div className="gen-delete-confirm" role="alertdialog" aria-label="Confirm delete">
+        <p>
+          Delete this item? This also erases the stored file and can&apos;t be undone.
+          {withExtras ? " Its poster/extra outputs go with it." : ""}
+        </p>
+        <div className="gen-delete-confirm-actions">
+          <button
+            type="button"
+            className="gen-delete-item gen-delete-yes"
+            disabled={Boolean(deleting)}
+            onClick={() => {
+              onDelete(job, index);
+              setConfirming(false);
+            }}
+          >
+            {busy ? "Deleting…" : "Yes, delete"}
+          </button>
+          <button type="button" className="gen-delete-cancel" disabled={busy} onClick={() => setConfirming(false)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="gen-delete-item"
+      disabled={Boolean(deleting)}
+      aria-label="Delete this item and its stored file"
+      onClick={() => setConfirming(true)}
+    >
+      Delete
+    </button>
+  );
 }
 
 function EngineGallery({
   jobs,
   onUseStill,
+  onDelete,
+  deleting,
 }: {
   jobs: ModalJob[];
   onUseStill?: (url: string) => void;
-}) {
+} & GalleryDelete) {
   const items = jobs.filter((j) => isEngineJob(j) && j.status === "done" && (j.output_urls?.length ?? 0) > 0);
   if (!items.length) return null;
   return (
@@ -277,13 +335,13 @@ function EngineGallery({
       <div className="gen-gallery-grid">
         {items.map((j) =>
           (j.output_urls ?? []).map((_, i) => (
-            <div key={`${j.id}-${i}`} className="gen-gallery-cell">
+            <div key={galleryKey(j, i)} className="gen-gallery-cell">
               {isVideoOutput(j, i) ? (
-                <GatedClip src={stillSrc(j.id, i)} poster={i === 0 && j.output_types?.[1] === "image" ? stillSrc(j.id, 1) : undefined} />
+                <GatedClip src={stillSrc(j.id, i, j.rev)} poster={i === 0 && j.output_types?.[1] === "image" ? stillSrc(j.id, 1, j.rev) : undefined} />
               ) : (
-                <a href={stillSrc(j.id, i)} target="_blank" rel="noreferrer">
+                <a href={stillSrc(j.id, i, j.rev)} target="_blank" rel="noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={stillSrc(j.id, i)} alt="Generate result" loading="lazy" />
+                  <img src={stillSrc(j.id, i, j.rev)} alt="Generate result" loading="lazy" />
                 </a>
               )}
               {onUseStill && !isVideoOutput(j, i) && (
@@ -292,6 +350,7 @@ function EngineGallery({
                 </button>
               )}
               {isLtx25Recipe(j.recipe || "") && <p className="gen-hint">{ltxSetupSentence(j)}</p>}
+              <DeleteItemButton job={j} index={i} onDelete={onDelete} deleting={deleting} />
             </div>
           )),
         )}
@@ -303,10 +362,12 @@ function EngineGallery({
 function ModalGallery({
   jobs,
   onUseStill,
+  onDelete,
+  deleting,
 }: {
   jobs: ModalJob[];
   onUseStill?: (url: string) => void;
-}) {
+} & GalleryDelete) {
   const stills = jobs.filter(
     (j) =>
       !isEngineVideoJob(j) &&
@@ -323,16 +384,17 @@ function ModalGallery({
       <div className="gen-gallery-grid">
         {stills.map((j) =>
           (j.output_urls ?? []).map((_, i) => (
-            <div key={`${j.id}-${i}`} className="gen-gallery-cell">
-              {isVideoOutput(j, i) ? <GatedClip src={stillSrc(j.id, i)} /> : <a href={stillSrc(j.id, i)} target="_blank" rel="noreferrer">
+            <div key={galleryKey(j, i)} className="gen-gallery-cell">
+              {isVideoOutput(j, i) ? <GatedClip src={stillSrc(j.id, i, j.rev)} /> : <a href={stillSrc(j.id, i, j.rev)} target="_blank" rel="noreferrer">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={stillSrc(j.id, i)} alt="Modal still" loading="lazy" />
+                <img src={stillSrc(j.id, i, j.rev)} alt="Modal still" loading="lazy" />
               </a>}
               {onUseStill && !isVideoOutput(j, i) && (
                 <button type="button" className="gen-use-still" onClick={() => onUseStill(stillSrc(j.id, i))}>
                   Use as source
                 </button>
               )}
+              <DeleteItemButton job={j} index={i} onDelete={onDelete} deleting={deleting} />
             </div>
           )),
         )}
@@ -341,7 +403,7 @@ function ModalGallery({
   );
 }
 
-function MotionGallery({ jobs }: { jobs: ModalJob[] }) {
+function MotionGallery({ jobs, onDelete, deleting }: { jobs: ModalJob[] } & GalleryDelete) {
   const clips = jobs.filter(
     (j) => (isMotionJob(j) || isStitchJob(j)) && j.status === "done" && (j.output_urls?.length ?? 0) > 0,
   );
@@ -352,12 +414,13 @@ function MotionGallery({ jobs }: { jobs: ModalJob[] }) {
       <div className="gen-gallery-grid">
         {clips.map((j) =>
           (j.output_urls ?? []).map((_, i) => isVideoOutput(j, i) ? (
-            <div key={`${j.id}-${i}`} className="gen-gallery-cell">
+            <div key={galleryKey(j, i)} className="gen-gallery-cell">
               <GatedClip
-                src={stillSrc(j.id, i)}
-                poster={j.output_types?.[1] === "image" ? stillSrc(j.id, 1) : undefined}
+                src={stillSrc(j.id, i, j.rev)}
+                poster={j.output_types?.[1] === "image" ? stillSrc(j.id, 1, j.rev) : undefined}
                 label={isStitchJob(j) ? "Stitched" : undefined}
               />
+              <DeleteItemButton job={j} index={i} onDelete={onDelete} deleting={deleting} />
             </div>
           ) : null),
         )}
@@ -403,6 +466,8 @@ export default function GenerateStudio() {
   const [modalStatus, setModalStatus] = useState<{ configured: boolean } | null>(null);
   const [falStatus, setFalStatus] = useState<{ configured: boolean } | null>(null);
   const [modalJobs, setModalJobs] = useState<ModalJob[]>([]);
+  const [galleryDeleting, setGalleryDeleting] = useState<string | null>(null);
+  const [galleryDeleteError, setGalleryDeleteError] = useState<string | null>(null);
   const [modalAuthed, setModalAuthed] = useState<boolean | null>(null);
   const [libraryUnlocked, setLibraryUnlocked] = useState(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -681,6 +746,48 @@ export default function GenerateStudio() {
     const log = chatEnd.current?.parentElement;
     if (log && (messages.length || chatBusy)) log.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
   }, [messages, chatBusy]);
+
+  /** Delete ONE gallery item (job output) after the inline confirm; erases its stored file server-side. */
+  async function deleteGalleryItem(job: ModalJob, index: number) {
+    if (galleryDeleting) return;
+    const total = job.output_urls?.length ?? 0;
+    setGalleryDeleting(`${job.id}:${index}`);
+    setGalleryDeleteError(null);
+    try {
+      const res = await fetch(
+        `/api/generate/jobs/${encodeURIComponent(job.id)}/outputs/${index}?total=${total}`,
+        { method: "DELETE", credentials: "include", cache: "no-store" },
+      );
+      const body = (await res.json().catch(() => ({}))) as { deleted?: "job" | "output"; error?: string };
+      if (res.status === 404) {
+        // Already gone (another tab?) — drop it locally too.
+        await reloadLibraryJobs();
+        return;
+      }
+      if (!res.ok) {
+        if (body.error === "LIBRARY_LOCKED") setLibraryUnlocked(false);
+        setGalleryDeleteError(body.error || `Delete failed (HTTP ${res.status}).`);
+        return;
+      }
+      setModalJobs((prev) =>
+        prev.flatMap((j) => {
+          if (j.id !== job.id) return [j];
+          if (body.deleted === "job") return [];
+          const urls = (j.output_urls ?? []).filter((_, i) => i !== index);
+          return [{
+            ...j,
+            output_urls: urls.map((_, i) => stillSrc(j.id, i)),
+            output_types: j.output_types?.filter((_, i) => i !== index),
+            rev: (j.rev ?? 0) + 1,
+          }];
+        }),
+      );
+    } catch (err) {
+      setGalleryDeleteError(err instanceof Error ? err.message : "Delete failed.");
+    } finally {
+      setGalleryDeleting(null);
+    }
+  }
 
   async function reloadLibraryJobs() {
     const boundLongform = readBoundQueueId({
@@ -3310,6 +3417,11 @@ export default function GenerateStudio() {
                 setModalJobs([]);
               }}
             >
+              {galleryDeleteError && (
+                <p className="gen-err gen-delete-error" role="alert">
+                  {galleryDeleteError}
+                </p>
+              )}
               <ModalGallery
                 jobs={modalJobs}
                 onUseStill={
@@ -3325,8 +3437,10 @@ export default function GenerateStudio() {
                             })
                       : undefined
                 }
+                onDelete={deleteGalleryItem}
+                deleting={galleryDeleting}
               />
-              <MotionGallery jobs={modalJobs} />
+              <MotionGallery jobs={modalJobs} onDelete={deleteGalleryItem} deleting={galleryDeleting} />
             </GenerateLibraryGate>
           )}
           {(mode === "t2i" || mode === "t2v" || mode === "i2v") && (
@@ -3339,12 +3453,19 @@ export default function GenerateStudio() {
                 setModalJobs([]);
               }}
             >
+              {galleryDeleteError && (
+                <p className="gen-err gen-delete-error" role="alert">
+                  {galleryDeleteError}
+                </p>
+              )}
               {mode === "i2v" && (
-                <ModalGallery jobs={modalJobs} onUseStill={(url) => setI2vSourceUrl(url)} />
+                <ModalGallery jobs={modalJobs} onUseStill={(url) => setI2vSourceUrl(url)} onDelete={deleteGalleryItem} deleting={galleryDeleting} />
               )}
               <EngineGallery
                 jobs={modalJobs}
                 onUseStill={mode === "i2v" ? (url) => setI2vSourceUrl(url) : undefined}
+                onDelete={deleteGalleryItem}
+                deleting={galleryDeleting}
               />
             </GenerateLibraryGate>
           )}

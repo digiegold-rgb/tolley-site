@@ -193,6 +193,32 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         self.do_PUT()
 
+    def do_DELETE(self) -> None:  # noqa: N802
+        if not _authorized(self):
+            self._deny()
+            return
+        m = ROUTE_RE.match(self.path.split("?", 1)[0])
+        if not m:
+            self._json(404, {"error": "not found"})
+            return
+        removed = 0
+        try:
+            for ext in ("mp4", "png"):
+                dest = _safe_file(m.group(1), int(m.group(2)), ext)
+                if dest.is_file():
+                    dest.unlink()
+                    removed += 1
+        except ValueError as exc:
+            self._json(400, {"error": str(exc)})
+            return
+        folder = _safe_file(m.group(1), 0).parent
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+        if not removed:
+            self._json(404, {"error": "not found"})
+            return
+        self._json(200, {"ok": True, "removed": removed})
+
 
 def main() -> None:
     if not _key():

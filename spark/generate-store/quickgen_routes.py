@@ -78,3 +78,20 @@ def register_generate_store(app, authenticate, root):
                 mime = "video/mp4" if signature[4:8] == b"ftyp" else "image/png"
                 return FileResponse(dest, media_type=mime, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
         raise HTTPException(404, "Output not found")
+
+    @app.delete("/generate-jobs/{job_id}/{index}")
+    async def delete_output(job_id: str, index: int, request: Request):
+        """Erase one stored output (both extensions). 404 when already gone."""
+        authenticate(request)
+        folder = directory(job_id, index)
+        removed = 0
+        for ext in ("mp4", "png"):
+            dest = folder / f"{index}.{ext}"
+            if dest.is_file():
+                dest.unlink()
+                removed += 1
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+        if not removed:
+            raise HTTPException(404, "Output not found")
+        return {"ok": True, "removed": removed}

@@ -57,5 +57,19 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(self.client.get("/generate-jobs/legacy/0", headers=self.headers).headers["content-type"], "video/mp4")
         self.assertEqual(self.client.put("/generate-jobs/test/1", content=PNG, headers={**self.headers, "content-type": "image/png"}).status_code, 200)
 
+    def test_delete_erases_one_output_and_is_idempotent(self):
+        png = {**self.headers, "content-type": "image/png"}
+        self.assertEqual(self.client.put("/generate-jobs/del/0", content=PNG, headers=png).status_code, 200)
+        self.assertEqual(self.client.put("/generate-jobs/del/1", content=PNG, headers=png).status_code, 200)
+        self.assertEqual(self.client.delete("/generate-jobs/del/0").status_code, 401)
+        self.assertEqual(self.client.delete("/generate-jobs/del/0", headers=self.headers).status_code, 200)
+        self.assertFalse((self.root / "del" / "0.png").exists())
+        self.assertTrue((self.root / "del" / "1.png").exists())
+        self.assertEqual(self.client.delete("/generate-jobs/del/0", headers=self.headers).status_code, 404)
+        self.assertEqual(self.client.delete("/generate-jobs/del/1", headers=self.headers).status_code, 200)
+        self.assertFalse((self.root / "del").exists())
+        self.assertEqual(self.client.delete("/generate-jobs/bad.id/0", headers=self.headers).status_code, 400)
+        self.assertEqual(self.client.delete("/generate-jobs/del/9", headers=self.headers).status_code, 400)
+
 if __name__ == "__main__":
     unittest.main()
