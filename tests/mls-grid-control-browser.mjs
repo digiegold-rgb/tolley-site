@@ -39,6 +39,11 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.getByRole('button',{name:'Start MLS Grid',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Confirm start',exact:true}).isDisabled(),true);
+  await page.getByLabel('MLS Grid has restored API access, and I authorize restarting the feed.').check();
+  const changedStop=await (await context.request.post(base+'/api/admin/mls-grid',{headers:{origin:base},data:{action:'stop'}})).json();
+  await context.request.post(base+'/api/svc/mls-grid-control',{headers:{Authorization:'Bearer '+token},data:{revision:changedStop.revision,localPaused:true,units,protocol:2,phase:'stopped'}});
+  await page.getByText('The lock changed. Cancel and review the current status before starting.',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Confirm start',exact:true}).isDisabled(),true,'changed lock invalidates open confirmation');
   await page.getByRole('button',{name:'Cancel',exact:true}).click();
   assert.equal((await (await context.request.get(base+'/api/admin/mls-grid')).json()).paused,true,'cancel stays locked');
   assert.equal((await context.request.post(base+'/api/admin/mls-grid',{headers:{origin:base},data:{action:'start',expectedRevision:state.revision,providerRestored:false}})).status(),400);
