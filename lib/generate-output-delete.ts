@@ -123,6 +123,68 @@ export async function eraseStoredOutput(jobId: string, stored: string, deps: Era
   );
 }
 
+/**
+ * Erase a Spark job IN FULL: store folder (outputs, posters, temp/stray files),
+ * the LTX working folder and ComfyUI files for that id. One call; the store
+ * answers 200 with a report even when nothing was left, so repeats converge.
+ * 404/405 mean the store doesn't have the route yet -> refuse, delete nothing.
+ */
+export async function eraseSparkJob(jobId: string, deps: EraseDeps = {}): Promise<{ files: number; bytes: number }> {
+  const env = deps.env ?? process.env;
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const cfg = sparkStoreConfig(env);
+  if (!cfg) throw new GenerateOutputDeleteError("Spark storage is not configured; nothing was deleted.", 503);
+  const res = await fetchImpl(`${cfg.baseUrl}/generate-jobs/${encodeURIComponent(jobId)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${cfg.key}`, "x-api-key": cfg.key },
+    cache: "no-store",
+  });
+  if (res.status === 404 || res.status === 405 || res.status === 501) {
+    throw new GenerateOutputDeleteError(
+      "The Spark file store can't erase whole jobs yet (its full-delete route isn't installed). Nothing was deleted.",
+      502,
+    );
+  }
+  if (!res.ok) {
+    throw new GenerateOutputDeleteError(`Spark file store refused the erase (HTTP ${res.status}). Nothing was deleted.`, 502);
+  }
+  const body = (await res.json().catch(() => null)) as { ok?: boolean; files?: number; bytes?: number } | null;
+  if (!body || body.ok !== true) {
+    throw new GenerateOutputDeleteError("Spark file store gave an unexpected answer. Nothing was deleted.", 502);
+  }
+  return { files: Number(body.files) || 0, bytes: Number(body.bytes) || 0 };
+}
+
+/**
+ * Whole job goes: validate every stored ref first (so an unsupported/foreign
+ * one refuses before anything is erased), then erase the Spark job once and each
+ * Blob object. Returns one label per erase action.
+ */
+export async function eraseJobStorage(jobId: string, stored: string[], deps: EraseDeps = {}): Promise<string[]> {
+  let sparkRefs = 0;
+  for (const ref of stored) {
+    const spark = parseSparkOutputRef(ref);
+    if (spark) {
+      if (spark.jobId !== jobId) throw new GenerateOutputDeleteError("Stored file does not belong to this job.", 409);
+      sparkRefs++;
+    } else if (!parsePrivateBlobOutputRef(ref) && !isPublicVercelBlobUrl(ref)) {
+      throw new GenerateOutputDeleteError(
+        "This item's file is hosted outside Tolley storage, so it can't be erased here. Nothing was deleted.",
+        409,
+      );
+    }
+  }
+  const done: string[] = [];
+  if (sparkRefs) {
+    await eraseSparkJob(jobId, deps);
+    done.push("spark-job");
+  }
+  for (const ref of stored) {
+    if (!parseSparkOutputRef(ref)) done.push(await eraseStoredOutput(jobId, ref, deps));
+  }
+  return done;
+}
+
 export type ReferencingRow = { id: string; recipe: string; cardJson: unknown };
 
 function projectName(row: ReferencingRow): string {
@@ -178,14 +240,23 @@ const err = (status: number, error: string): GalleryDeleteResult => ({ status, b
 /**
  * Core of DELETE /api/generate/jobs/:id/outputs/:index (after auth).
  * Order: validate -> reference check -> erase files -> update/delete the row.
+ * One output leaves the rest of the job (and its Spark files) alone; the whole
+ * job takes its Spark folder, working files and Blob objects with it.
  * A failed erase leaves the row untouched; a retry treats already-missing
  * files as erased, so partial failures converge.
  */
 export async function runGalleryOutputDelete(
   input: { id: string; rawIndex: string; total: string | null },
-  deps: { db: GalleryDeleteDb; erase?: (jobId: string, stored: string) => Promise<string> },
+  deps: {
+    db: GalleryDeleteDb;
+    /** Erase ONE output's file (item stays in the job). */
+    erase?: (jobId: string, stored: string) => Promise<string>;
+    /** Erase the whole job's storage (job record goes too). */
+    eraseJob?: (jobId: string, stored: string[]) => Promise<string[]>;
+  },
 ): Promise<GalleryDeleteResult> {
   const erase = deps.erase ?? ((jobId: string, stored: string) => eraseStoredOutput(jobId, stored));
+  const eraseJob = deps.eraseJob ?? ((jobId: string, stored: string[]) => eraseJobStorage(jobId, stored));
   const index = parseOutputIndex(input.rawIndex);
   if (!input.id || index == null) return err(400, "Invalid job id or output index.");
 
@@ -211,7 +282,8 @@ export async function runGalleryOutputDelete(
 
   const erased: string[] = [];
   try {
-    for (const stored of plan.erase) erased.push(await erase(row.id, stored));
+    if (plan.kind === "job") erased.push(...(await eraseJob(row.id, plan.erase)));
+    else for (const stored of plan.erase) erased.push(await erase(row.id, stored));
   } catch (e) {
     if (e instanceof GenerateOutputDeleteError) return err(e.status, e.message);
     throw e;

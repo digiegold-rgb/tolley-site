@@ -278,13 +278,14 @@ function DeleteItemButton({ job, index, onDelete, deleting }: GalleryDelete & { 
   if (!onDelete) return null;
   const busy = deleting === `${job.id}:${index}`;
   const total = job.output_urls?.length ?? 0;
-  const withExtras = index === 0 && total > 1 && isVideoOutput(job, 0);
+  // Matches the server plan: last output or a clip's main video removes the whole job.
+  const wholeJob = total <= 1 || (index === 0 && isVideoOutput(job, 0));
   if (confirming || busy) {
     return (
       <div className="gen-delete-confirm" role="alertdialog" aria-label="Confirm delete">
         <p>
-          Delete this item? This also erases the stored file and can&apos;t be undone.
-          {withExtras ? " Its poster/extra outputs go with it." : ""}
+          Delete this item? This also erases its stored files on the Spark and can&apos;t be undone.
+          {wholeJob ? " Everything kept for this job goes: poster, working files and logs." : ""}
         </p>
         <div className="gen-delete-confirm-actions">
           <button
