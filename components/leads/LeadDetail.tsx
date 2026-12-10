@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/ui/Toast";
@@ -24,6 +24,8 @@ import LeadDetailSidebar from "./LeadDetailSidebar";
 import type { Section } from "./dossier/types";
 
 interface LeadDetailProps {
+  intelligence?: ReactNode;
+  hasInvestmentResearch?: boolean;
   lead: {
     id: string;
     score: number;
@@ -128,7 +130,7 @@ function formatCurrency(val: number | null | undefined): string {
   }).format(val);
 }
 
-export default function LeadDetail({ lead }: LeadDetailProps) {
+export default function LeadDetail({ lead, intelligence, hasInvestmentResearch = false }: LeadDetailProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [status, setStatus] = useState(lead.status);
@@ -259,7 +261,7 @@ export default function LeadDetail({ lead }: LeadDetailProps) {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h1 className="text-xl font-bold text-white truncate">
-                    {l?.address || "Unknown Address"}
+                    {l?.address || lead.ownerName || "Real estate inquiry"}
                   </h1>
                   <p className="text-sm text-white/40 mt-0.5">
                     {[l?.city, l?.zip].filter(Boolean).join(", ")}
@@ -325,7 +327,7 @@ export default function LeadDetail({ lead }: LeadDetailProps) {
                     Text
                   </a>
                 )}
-                {!d && (
+                {!d && l && (
                   <button
                     onClick={handleResearch}
                     disabled={researching}
@@ -334,6 +336,7 @@ export default function LeadDetail({ lead }: LeadDetailProps) {
                     {researching ? "Researching..." : "Run Research"}
                   </button>
                 )}
+                {hasInvestmentResearch && <a href="#investment-research" className="rounded-lg bg-teal-600/20 text-teal-300 px-3 py-1.5 text-xs hover:bg-teal-600/30">Investment study</a>}
                 {l?.listingUrl && (
                   <a
                     href={l.listingUrl}
@@ -353,7 +356,7 @@ export default function LeadDetail({ lead }: LeadDetailProps) {
         {!d && (lead.ownerName || lead.ownerPhone || lead.ownerEmail) && (
           <div className="rounded-xl bg-white/5 border border-white/10 p-4">
             <h3 className="text-sm font-medium text-white/60 mb-2">
-              Owner Contact
+              {l ? "Owner Contact" : "Contact"}
             </h3>
             <div className="space-y-1 text-sm">
               {lead.ownerName && (
@@ -382,6 +385,8 @@ export default function LeadDetail({ lead }: LeadDetailProps) {
             </div>
           </div>
         )}
+
+        {intelligence}
 
         {/* Motivation score banner */}
         {d?.motivationScore != null && (
@@ -708,6 +713,7 @@ export default function LeadDetail({ lead }: LeadDetailProps) {
         onResearch={handleResearch}
         researching={researching}
         hasDossier={!!d}
+        canResearch={!!l}
       />
     </div>
   );

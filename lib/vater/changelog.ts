@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.100.0';
+export const APP_VERSION = '1.100.1';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.100.1', date: '2026-12-10', title: 'Keep investor research on the lead record', items: ['Lead records show the latest inquiry brief, email criteria and full investment study with area evidence, MLS candidates and the calculator.', 'Inquiries without a linked property display the contact name and working research navigation.'] },
   { version: '1.100.0', date: '2026-12-10', title: 'Turn investor replies into market research', items: ['Investor email criteria start a private Kansas City single-family rental study across price bands.', 'Compare Census housing evidence, county employment and historical prices beside current MLS candidates.', 'Test financing, operating costs and rent assumptions with visible data gaps and freshness checks.'] },
   { version: '1.99.2', date: '2026-12-09', title: 'Keep inbound investor briefs current', items: ['Broker referrals preserve linked phone numbers, buyer flags and original inquiry times.', 'Customer replies refresh private call prep with stated rental criteria, source messages and questions for qualification.', 'Identity conflicts stay visible, and incomplete buyer profiles wait for confirmed search criteria.'] },
   { version: '1.99.1', date: '2026-12-09', title: 'Repair timed scene planning', items: ['Spark and Modal planning now sends the single system instruction required by Qwen.', 'Structured scene cards enforce the selected local clip length and scene count.', 'Planner connection, response-limit and formatting failures are reported separately while preserving existing scenes.'] },
