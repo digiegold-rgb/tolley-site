@@ -1,4 +1,5 @@
 [
+  {"file":"app/bob2/page.tsx","path":"/bob2","audience":"supporting","discovery":"unlisted"},
   {"file":"app/api/bob/intelligence/map/route.ts","path":"/api/bob/intelligence/map","audience":"endpoint","discovery":"unlisted"},
   {"file":"app/api/bob/intelligence/summary/route.ts","path":"/api/bob/intelligence/summary","audience":"endpoint","discovery":"unlisted"},
   {"file":"app/api/bob/intelligence/properties/route.ts","path":"/api/bob/intelligence/properties","audience":"private","discovery":"unlisted"},

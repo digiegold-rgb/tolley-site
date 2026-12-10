@@ -64,9 +64,10 @@ import { manifest as wd } from "@/app/wd/agent";
 import { manifest as live } from "@/app/live/agent";
 
 import { manifest as bob } from "@/app/bob/agent";
+import { manifest as bob2 } from "@/app/bob2/agent";
 
 const registered: SubsiteManifest[] = [
-  bob,
+  bob, bob2,
   business,
   job,
   pc,

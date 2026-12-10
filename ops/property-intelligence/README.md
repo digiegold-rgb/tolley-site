@@ -1,6 +1,7 @@
 # Metro property intelligence
 
-Bob's public view remains `/bob`. The new market section is controlled by
+Bob's original public view remains `/bob` with no new research interface.
+The new unlisted preview is `/bob2`; its market section is controlled by
 `PROPERTY_INTELLIGENCE_ENABLED=1`; detailed APIs use the existing free NextAuth
 session. Source permissions must explicitly allow registered-user details before
 any property can be returned. An account does not confer MLS licensing rights.
