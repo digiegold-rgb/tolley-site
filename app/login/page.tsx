@@ -43,13 +43,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const product = productForPath(callbackUrl);
   const isStudio = product !== null;
   const isListing = product === "realestate";
+  const isBob = /^\/bob(?:[?#]|$)/i.test(callbackUrl);
 
   return (
     <AuthShell
       brand={isListing ? "listing studio" : isStudio ? "jelly studio" : "t-agent"}
-      title={isListing ? "Sign in to Listing Studio" : isStudio ? "Sign in to Jelly Studio" : "Sign In"}
+      title={isBob ? "Sign in to investor research" : isListing ? "Sign in to Listing Studio" : isStudio ? "Sign in to Jelly Studio" : "Sign In"}
       subtitle={
-        isListing
+        isBob
+          ? "Free property research. No subscription or payment required. Your saved portfolio stays on this device."
+          : isListing
           ? "Pick up where you left off — your listings, videos and billing are waiting."
           : isStudio
             ? "Pick up where you left off — your projects, library and billing are waiting."
