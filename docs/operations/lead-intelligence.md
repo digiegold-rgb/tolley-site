@@ -76,3 +76,13 @@ qualification draft. Review current Census housing evidence, county employment,
 FHFA history, available lease references and editable underwriting at
 `/leads/investor-research`. No report is sent to the client. Unsupported rent and
 condition assumptions remain visible; a short list is not a purchase recommendation.
+
+### Lead record integration
+
+Release 1.100.1 mounts the same current inquiry brief and investment study directly
+on `/leads/[id]`, below the contact card. The standalone study remains available as
+a full-width view. The embedded research keeps the owner/MFA gate, subscriber scope,
+suppression and live listing freshness checks. Leads without a linked property use
+the contact name as the heading and do not offer the listing-only research action.
+The browser regression opens the actual lead-detail route, checks its study anchor
+and calculator, and verifies cross-subscriber denial and stale/withdrawn results.
