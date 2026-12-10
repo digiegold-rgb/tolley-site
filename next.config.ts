@@ -170,6 +170,7 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      { source: "/agent/billma", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive, nosnippet" }, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/housing/search", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
       { source: "/housing/property/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }, { key: "X-Robots-Tag", value: "noindex, noarchive, nosnippet" }] },
       { source: "/heat", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },

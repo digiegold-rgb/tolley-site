@@ -1,0 +1,14 @@
+'use client';
+import {useEffect,useState} from 'react';
+import type {InvestorReport} from '@/lib/leads/investor-research';
+import {investorCosts} from '@/lib/leads/investor-math';
+const money=(n:number|null)=>n===null?'Unavailable':new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
+export default function InvestorSandbox({assumptions:a,storageKey}:{assumptions:InvestorReport['assumptions'];storageKey:string}){
+ const [price,setPrice]=useState(200000),[rent,setRent]=useState(2000),[loaded,setLoaded]=useState(false);
+ // Restore browser-only state after hydration; server rendering uses deterministic defaults.
+ // eslint-disable-next-line react-hooks/set-state-in-effect
+ useEffect(()=>{try{const s=JSON.parse(sessionStorage.getItem(storageKey+':sandbox')||'null');if(Number.isFinite(s?.price)&&s.price>0&&s.price<=100000000)setPrice(s.price);if(Number.isFinite(s?.rent)&&s.rent>=0&&s.rent<=100000)setRent(s.rent);}catch{}setLoaded(true);},[storageKey]);
+ useEffect(()=>{if(loaded)try{sessionStorage.setItem(storageKey+':sandbox',JSON.stringify({price,rent}));}catch{}},[price,rent,loaded,storageKey]);
+ const c=investorCosts(price,rent,null,null,a);
+ return <div className="mt-6 rounded-xl bg-teal-300/5 p-4 sm:p-6"><h3 className="text-lg font-semibold">Try any purchase scenario</h3><p className="mt-2 text-sm text-white/65">These sample inputs are hypothetical. Change the price and rent, then adjust the costs above. Taxes use the fallback rate; HOA is assumed $0. No appreciation is included.</p><div className="mt-4 grid gap-4 sm:grid-cols-2"><label>Scenario purchase price $<input className="mt-1 block w-full rounded border border-white/20 bg-slate-900 p-2" type="number" min="1" max="100000000" value={price} onChange={e=>{const v=Number(e.target.value);if(v>0&&v<=100000000)setPrice(v);}}/></label><label>Scenario monthly rent $<input className="mt-1 block w-full rounded border border-white/20 bg-slate-900 p-2" type="number" min="0" max="100000" value={rent} onChange={e=>{const v=Number(e.target.value);if(Number.isFinite(v)&&v>=0&&v<=100000)setRent(v);}}/></label></div><dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">{[['Cash required',money(c.cashRequiredBeforeUnpricedRepairs)],['Monthly cash flow',money(c.cashFlowMonthly)],['Break-even rent',money(c.breakEvenMonthlyRent)],['Cap rate',c.capRatePct===null?'Unavailable':c.capRatePct.toFixed(1)+'%']].map(([k,v])=><div key={k}><dt className="text-sm text-white/60">{k}</dt><dd className="mt-1 text-lg font-semibold">{v}</dd></div>)}</dl><p className="mt-4 text-sm text-white/65">Cash required: {money(price*a.downPaymentPct/100)} down payment + {money(price*a.closingCostPct/100)} closing costs + {money(a.initialRepairs)} entered repairs. Additional reserves and unpriced repairs are not included.</p></div>;
+}

@@ -8,4 +8,4 @@ export function routeClassification(path: string) {
     return new RegExp(`^${regex}$`).test(clean);
   }) || null;
 }
-export const publicRouteInventory = () => inventory.filter(r => ["public", "supporting", "machine"].includes(r.audience)).map(({ path, audience }) => ({ path, audience }));
+export const publicRouteInventory = () => inventory.filter(r => r.discovery !== "unlisted" && ["public", "supporting", "machine"].includes(r.audience)).map(({ path, audience }) => ({ path, audience }));
