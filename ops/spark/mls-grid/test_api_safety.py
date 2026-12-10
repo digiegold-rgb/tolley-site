@@ -51,11 +51,14 @@ class ApiSafetyTests(unittest.TestCase):
         self.state = Path(self.tmp.name)
         self.patch = patch.object(worker, 'STATE', self.state)
         self.patch.start()
+        self.authorization = patch.object(worker, 'before_request', return_value=None)
+        self.authorization.start()
         self.db = worker.connect(self.state / 'test.sqlite')
 
     def tearDown(self):
         self.db.close()
         self.patch.stop()
+        self.authorization.stop()
         self.tmp.cleanup()
 
     def test_pause_blocks_network_and_usage(self):

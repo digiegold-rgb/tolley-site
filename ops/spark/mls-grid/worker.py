@@ -12,6 +12,7 @@ from urllib.parse import urlencode, urlparse
 
 import requests
 from dotenv import dotenv_values
+from control import before_request
 
 BASE = Path(__file__).resolve().parent
 STATE = BASE / "state"
@@ -160,6 +161,7 @@ def _fetch(db, session, url):
         while time.time() - last < MIN_REQUEST_INTERVAL:
             time.sleep(MIN_REQUEST_INTERVAL - (time.time() - last))
         ensure_api_enabled()
+        before_request()
         started = time.time()
         with db:
             # Reserve bytes before transmission. An interrupted/failed response
@@ -174,6 +176,7 @@ def _fetch(db, session, url):
                 chunks = []
                 received = 0
                 for chunk in r.iter_content(chunk_size=65536):
+                    ensure_api_enabled()
                     received += len(chunk)
                     if received > MAX_RESPONSE_BYTES:
                         pause_api("MLS response exceeded bounded download size")

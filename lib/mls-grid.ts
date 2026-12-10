@@ -7,6 +7,8 @@
  * ZIP, city, price, beds/baths must be filtered locally after fetch.
  */
 
+import { assertMlsGridRunning } from "@/lib/mls-grid-control";
+
 export interface MLSProperty {
   ListingId: string;
   StandardStatus: string;
@@ -175,6 +177,7 @@ export async function fetchListings(opts?: {
   modifiedAfter?: Date;
   maxRecords?: number;
 }): Promise<ParsedListing[]> {
+  await assertMlsGridRunning();
   const { token, endpoint } = getConfig();
   const status = opts?.status;
   const modifiedAfter = opts?.modifiedAfter;
@@ -194,28 +197,39 @@ export async function fetchListings(opts?: {
     `${endpoint}/Property?$filter=${encodeURIComponent(filter)}&$top=5000`;
 
   while (url && results.length < maxRecords) {
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Accept-Encoding": "gzip",
-        "User-Agent": "TolleyIO-MLSGrid/1.0",
-      },
-      signal: AbortSignal.timeout(60_000),
-    });
+    await assertMlsGridRunning();
+    const stop = new AbortController();
+    let checking = false;
+    const monitor = setInterval(async () => {
+      if (checking) return;
+      checking = true;
+      try { await assertMlsGridRunning(); } catch { stop.abort(); }
+      finally { checking = false; }
+    }, 1000);
+    try {
+      const res = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Accept-Encoding": "gzip",
+          "User-Agent": "TolleyIO-MLSGrid/1.0",
+        },
+        signal: AbortSignal.any([stop.signal, AbortSignal.timeout(60_000)]),
+      });
 
-    if (!res.ok) {
-      const body = await res.text().catch(() => "");
-      throw new Error(`MLS Grid API ${res.status}: ${body.slice(0, 200)}`);
-    }
+      if (!res.ok) {
+        const body = await res.text().catch(() => "");
+        throw new Error(`MLS Grid API ${res.status}: ${body.slice(0, 200)}`);
+      }
 
-    const data: MLSGridResponse = await res.json();
+      const data: MLSGridResponse = await res.json();
 
-    for (const prop of data.value) {
-      if (results.length >= maxRecords) break;
-      results.push(parseProperty(prop));
-    }
+      for (const prop of data.value) {
+        if (results.length >= maxRecords) break;
+        results.push(parseProperty(prop));
+      }
 
-    url = data["@odata.nextLink"] || null;
+      url = data["@odata.nextLink"] || null;
+    } finally { clearInterval(monitor); }
   }
 
   return results;

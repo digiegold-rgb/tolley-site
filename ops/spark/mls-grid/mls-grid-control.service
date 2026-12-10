@@ -1,0 +1,15 @@
+[Unit]
+Description=Apply and acknowledge the Tolley admin MLS Grid emergency stop
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/jelly/mls-grid
+ExecStart=/usr/bin/python3 /home/jelly/mls-grid/control.py
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
