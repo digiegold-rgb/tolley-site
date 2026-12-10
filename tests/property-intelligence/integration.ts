@@ -30,6 +30,8 @@ async function main(){
  assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,210);
  const invalid=join(dir,'invalid.jsonl');await writeFile(invalid,JSON.stringify({...records[1],payload:{...records[1].payload,address:'conflict'}})+'\n'+JSON.stringify({...records[2],county:'00000'}));
  await importFile('fixture',invalid);const [run]=await db.$queryRaw<{rejected:bigint}[]>`SELECT rejected FROM intelligence.import_run WHERE archive_path IS NOT NULL ORDER BY started_at DESC LIMIT 1`;assert.equal(Number(run.rejected),2);
+ const split=join(dir,'split.jsonl');await writeFile(split,JSON.stringify({...base,parcel:'1',recordId:'split-1',payload:{kind:'parcel_change',reason:'split',successors:['new-a','new-b']}}));
+ await importFile('fixture',split);await rebuild(1000);await summarize();assert.equal((await readSummary()).inventory,209);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,209);assert.equal((await propertyDetail('29095:1'))?.projection.retired,true);
  await registerSource({...source,detailsAllowed:false});assert.equal((await searchProperties({})).items.length,0);assert.equal(await propertyDetail('29095:reassigned'),null);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40})).length,0);
  await registerSource(source);await rebuild(1000);await summarize();
  console.log('PASS: resumable/idempotent import, correction reassignment, unknowns, paging, funnel, immutable conflicts, source permissions, and public aggregation.');
