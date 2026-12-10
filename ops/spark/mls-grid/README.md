@@ -13,39 +13,53 @@ times are supporting evidence, not the provider's request log.
 
 ## Admin emergency stop
 
-T-Agent's `/leads/admin` page shows the admin/MFA-only emergency stop. The stop
-route accepts only `action: stop`, checks same-origin requests, and records a
-durable control revision and audit event. There is deliberately no unlock action.
-`MlsGridControl` is seeded paused. Missing/unreachable control blocks MLS access.
+T-Agent's `/leads/admin` page shows admin/MFA-only **Start MLS Grid** and
+**Stop MLS Grid** controls. Stop is immediate and needs no confirmation. Start
+requires the owner to confirm that the provider restored access, a current
+confirmed stop, a connected protocol-2 controller, and the expected control
+revision. Both commands check request origin and record an audit event. The
+controller's service credential cannot create start authorization.
+
+`MlsGridControl` is seeded paused. The additive `20261210180000_mls_grid_start`
+migration adds a nullable `startAuthorizedRevision`; it never changes the pause.
+Start records a new authorized revision. Spark can consume it once, within five
+minutes. A plain database flag change is insufficient to clear the local hold.
+The archived pre-start hold and `state/start-attempt.json` preserve the attempt.
+Old commands, a crash, a new local failure or a controller restart cannot replay
+a previously consumed start.
+
+Start launches only `mls-grid-sync.service`, through its existing rate/byte budgets.
+After a complete successful fresh sync and successful service exit, it enables
+`mls-grid-sync.timer` and `investor-research.timer`. First-sync failure, partial
+coverage, authorization failure or a 15-minute startup timeout re-locks the feed.
+The service checks the current command again before launching and enabling timers;
+a newer Stop wins. The UI shows Starting until Spark confirms Running.
+
+Legacy website/housing detail calls and the `listings-video`/`listings-drain`
+timers remain disabled after Start. They do not share the replica's rate ledger.
+Do not re-enable them without migrating them to the controlled feed. Start does
+not clear request usage or reset cursors, and investor research has no MLS token.
 
 `control.py` runs continuously in `mls-grid-control.service`, checking the website
-every five seconds. A remote stop or control failure creates the local hold before
-stopping services and disabling timers. It controls `mls-grid-sync`,
-`investor-research`, `listings-video` and `listings-drain`; unrelated housing jobs
-remain outside the stop. The separate `mls:control` credential in private
-`~/.config/tolley-mls/control.env` can read/acknowledge the hold, but cannot unlock it.
-Its one-year expiration also fails closed; rotate it before expiration.
+every five seconds. A Stop or control failure writes the local hold before
+stopping the four managed services and disabling their timers. The separate
+`mls:control` credential in `~/.config/tolley-mls/control.env` can read commands and
+acknowledge measured state; it cannot authorize a start. Its one-year expiration
+fails closed. Every replica request checks current authorization and the local hold.
 
-Every replica request checks current website authorization in addition to the local
-hold. The older housing client uses the same gate; install
-`legacy_housing_listings.py` as `~/housing-hub/listings_mlsgrid.py`. The website's
-legacy MLS client checks the durable flag before every page and aborts an active
-fetch when the stop is observed. The controller never automatically restarts jobs
-or removes a local hold, even if a remote flag is manually changed later.
+A confirmed status requires the current command revision and a heartbeat less
+than 20 seconds old. Stopped requires the local hold, stopped services and disabled
+timers. Running requires a completed first sync and the two controlled timers
+active/enabled, with the legacy timers still disabled. Missing/stale receipts do
+not show success. The switch does not revoke provider token permissions or recall
+requests already received by MLS Grid.
 
-Status distinguishes saved website stop from Spark confirmation. Confirmation
-requires the current revision, the local hold, stopped services, disabled timers,
-and a heartbeat less than 20 seconds old. An offline controller or old receipt
-cannot be presented as a confirmed stop. This controls managed Tolley callers;
-it does not revoke the provider token or recall requests already received by MLS
-Grid. Normal acknowledgement takes a few seconds; slow job shutdown remains pending.
-
-Migration/setup: `scripts/setup-mls-grid-control.ts` reviews by default and uses
-`--apply` for the two additive tables and scoped credential; supply existing private
-publication/grid service env files, never the MLS provider token. Record the
-migration with Prisma after applying. Install the controller service and the
-guarded Python clients while the incident hold remains in place. No feed recovery
-or provider API test is part of installing the kill switch.
+Installation never resumes the real feed. Apply the nullable-column migration,
+deploy the site and install protocol-2 control.py while the incident pause remains
+active. Confirm the production heartbeat reports canStart=true while paused=true;
+do not exercise Start in production without the owner's recovery confirmation.
+All start success/failure tests use temporary state, mocked systemd and fake API
+responses. No suspended-token probe is part of deployment.
 
 The owner's suspension notice gives the account ceiling as 2 RPS. The higher
 generic warning/suspension thresholds do not override it. This worker uses:

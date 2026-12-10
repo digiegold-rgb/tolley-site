@@ -2,7 +2,7 @@ import { z } from "zod";
 import { ownerToolSession } from "@/lib/leads/owner-tool-auth";
 import { PipelineError } from "@/lib/foreclosure/policy";
 import { body, response, failure } from "@/lib/foreclosure/http";
-import { mlsControlView, readMlsControl, stopMlsGrid } from "@/lib/mls-grid-control";
+import { mlsControlView, readMlsControl, startMlsGrid, stopMlsGrid } from "@/lib/mls-grid-control";
 
 export const dynamic = "force-dynamic";
 export async function GET() {
@@ -16,7 +16,11 @@ export async function POST(req: Request) {
     const session = await ownerToolSession();
     if (!session?.user?.id) throw new PipelineError("Admin sign-in and MFA required", 401);
     if (req.headers.get("origin") !== new URL(req.url).origin) throw new PipelineError("Invalid origin", 403);
-    z.object({ action: z.literal("stop") }).strict().parse(await body(req, 200));
-    return response(mlsControlView(await stopMlsGrid(session.user.id)));
+    const value = z.discriminatedUnion("action", [
+      z.object({ action: z.literal("stop") }).strict(),
+      z.object({ action: z.literal("start"), providerRestored: z.literal(true), expectedRevision: z.number().int().positive() }).strict(),
+    ]).parse(await body(req, 300));
+    return response(mlsControlView(value.action === "stop" ? await stopMlsGrid(session.user.id)
+      : await startMlsGrid(session.user.id, value.expectedRevision)));
   } catch (error) { return failure(error); }
 }
