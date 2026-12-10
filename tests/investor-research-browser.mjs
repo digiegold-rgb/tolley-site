@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {PrismaClient} from '@prisma/client';
+import {chromium} from 'playwright';
+import {createOwnerSession,requireIsolatedServer} from './helpers/owner-session.mjs';
+import {investorMandate} from '../lib/leads/investor-mandate.ts';
+const base='http://localhost:3087';requireIsolatedServer(base);
+if(!process.argv[2])throw Error('Private dry-run report fixture required');
+const report=JSON.parse(readFileSync(process.argv[2],'utf8'));
+const db=new PrismaClient(),browser=await chromium.launch();let owner;
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
+ await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+ assert.equal((await context.request.get(base+'/api/svc/investor-research?leadId=fixture')).status(),401);
+ owner=await createOwnerSession(db,base);const u=await db.user.findUniqueOrThrow({where:{email:'security-admin@example.invalid'}});
+ const sub=await db.leadSubscriber.create({data:{userId:u.id,farmZips:[],farmCities:[],specialties:[]}});
+ const lead=await db.lead.create({data:{ownerSubscriberId:sub.id,ownerName:'Fixture Investor',ownerEmail:randomUUID()+'@example.invalid',source:'manual'}});
+ const brief={role:'buyer',statements:[{text:'I want single-family homes for long-term rental investment in Kansas City.',source:'inbound_email',sourceRef:'fixture',messageId:randomUUID(),receivedAt:new Date().toISOString()}]};
+ const activity=await db.crmActivity.create({data:{subscriberId:sub.id,leadId:lead.id,type:'intelligence_brief',title:'Fixture',metadata:{brief}}});
+ report.leadId=lead.id;report.briefId=activity.id;report.mandate=investorMandate(brief);report.criteriaHash=report.mandate.criteriaHash;report.generatedAt=new Date().toISOString();report.replicaAt=report.generatedAt;
+ await db.crmActivity.create({data:{id:'investor-research:'+sub.id+':'+lead.id,subscriberId:sub.id,leadId:lead.id,type:'investor_research',title:'Fixture',metadata:report}});
+ await db.publicPropertyFeed.upsert({where:{id:'heartland'},create:{id:'heartland',checkedAt:new Date(),available:true},update:{checkedAt:new Date(),available:true}});
+ for(const c of report.candidates)await db.publicProperty.upsert({where:{mlsId:c.mlsId},create:{mlsId:c.mlsId,addressSearch:c.address,citySearch:c.city,state:c.state,zip:c.zip,status:'Active',price:c.price,sourceModifiedAt:new Date(c.modifiedAt),payload:{}},update:{status:'Active',price:c.price,sourceModifiedAt:new Date(c.modifiedAt)}});
+ await context.addCookies(owner.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));
+ const url=base+'/leads/investor-research?leadId='+lead.id;
+ await page.goto(url,{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Fixture Investor'}).waitFor();
+ await page.getByRole('heading',{name:'Area evidence'}).waitFor();assert.equal(await page.locator('article').count(),18);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ const first=page.locator('article').first();await first.getByRole('spinbutton').fill('2400');
+ await page.getByLabel('Down payment % (100 = cash)',{exact:true}).fill('100');
+ assert.ok((await first.innerText()).includes('$2,400'));
+ await page.screenshot({path:'/tmp/investor-research-mobile.png',fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:'/tmp/investor-research-desktop.png',fullPage:true});
+ await db.publicProperty.update({where:{mlsId:report.candidates[0].mlsId},data:{status:'Closed'}});await page.reload({waitUntil:'networkidle'});assert.equal(await page.locator('article').count(),17);
+ await db.publicPropertyFeed.update({where:{id:'heartland'},data:{checkedAt:new Date(Date.now()-3600000)}});await page.reload({waitUntil:'networkidle'});assert.equal(await page.locator('article').count(),0);await page.getByText('MLS evidence needs a fresh sync.',{exact:false}).waitFor();
+ console.log('PASS: owner/MFA, mobile layout, 18-property report, editable rent and cash purchase, withdrawn listing removal, stale feed hides results.');
+}finally{await browser.close();if(owner)await owner.cleanup();await db.$disconnect();}

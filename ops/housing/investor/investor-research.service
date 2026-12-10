@@ -1,0 +1,15 @@
+[Unit]
+Description=T-Agent inbound investor market research (no outreach)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/jelly/tolley-lead-intelligence/ops/housing/investor
+EnvironmentFile=/home/jelly/.config/tolley-lead-intelligence/estates.env
+EnvironmentFile=/home/jelly/.config/tolley-lead-intelligence/investor.env
+EnvironmentFile=/home/jelly/.config/tolley-mls/grid.env
+ExecStart=/usr/bin/python3 /home/jelly/tolley-lead-intelligence/ops/housing/investor/worker.py
+TimeoutStartSec=600
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {randomUUID,randomBytes} from 'node:crypto';
+import {prisma} from '../lib/prisma';
+import {saveInbound} from '../lib/leads/intelligence-intake';
+import {makeBrief} from '../lib/leads/intelligence-policy';
+import {digest} from '../lib/leads/service-auth';
+import {investorMandate} from '../lib/leads/investor-mandate';
+import {GET as profiles} from '../app/api/svc/buyer-profiles/route';
+import {POST,GET} from '../app/api/svc/investor-research/route';
+async function main(){
+ if(process.env.DATABASE_URL!=='postgresql://postgres@127.0.0.1:55476/tolley_seller_acquisition')throw Error('Isolated DB required');
+ const user=await prisma.user.create({data:{email:randomUUID()+'@example.invalid'}});const sub=await prisma.leadSubscriber.create({data:{userId:user.id,farmZips:[],farmCities:[],specialties:[]}});
+ const input={name:'Investment fixture',email:randomUUID()+'@example.invalid',role:'buyer' as const,source:'broker_referral' as const,sourceRef:randomUUID(),inquiryAt:new Date().toISOString(),comments:'I want single-family homes for long-term rental investment in Kansas City.',permissionEvidence:'Synthetic test inquiry'};
+ const {leadId}=await saveInbound(sub.id,input,input.sourceRef);const brief=makeBrief(input,{identity:'no_match',facts:[],unknowns:[]});
+ const activity=await prisma.crmActivity.create({data:{subscriberId:sub.id,leadId,type:'intelligence_brief',title:'Fixture',metadata:{brief}}});
+ const token=randomBytes(32).toString('base64url');
+ await prisma.$executeRaw`INSERT INTO "LeadServiceKey" (id,"subscriberId",label,"keyHash",scopes,"expiresAt") VALUES (${randomUUID()},${sub.id},'fixture',${digest(token)},ARRAY['research:write','brief:read','leads:read'],now()+interval '1 hour')`;
+ const mandate=investorMandate(brief),at=new Date().toISOString();
+ const report={schemaVersion:1,leadId,briefId:activity.id,criteriaHash:mandate.criteriaHash,generatedAt:at,replicaAt:at,status:'partial',mandate,assumptions:{vacancyPct:8,managementPct:8,maintenancePct:5,capexPct:5,taxRatePct:1.5,insuranceAnnual:3000,downPaymentPct:25,interestRatePct:7,loanYears:30,closingCostPct:3,initialRepairs:0},scope:{description:'Fixture',saleCount:0,leaseCount:0,priceBands:[]},sources:[],areas:[],candidates:[],limitations:['Fixture']};
+ const req=(method:string,data?:unknown,credential=token)=>new Request('http://localhost/api/svc/investor-research?leadId='+leadId,{method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
+ assert.equal((await POST(req('POST',report,'bad'))).status,401);
+ assert.equal((await POST(req('POST',report))).status,200);assert.equal((await POST(req('POST',report))).status,200);
+ assert.equal(await prisma.crmActivity.count({where:{subscriberId:sub.id,type:'investor_research'}}),1);
+ assert.equal((await POST(req('POST',{...report,generatedAt:'2020-01-01T00:00:00Z'}))).status,409);
+ assert.equal((await POST(req('POST',{...report,leadId:'other-owner'}))).status,404);
+ assert.equal((await POST(req('POST',{...report,generatedAt:new Date(Date.now()+3600000).toISOString()}))).status,400);
+ assert.equal((await GET(req('GET'))).status,200);
+ const active=await (await profiles(req('GET'))).json();assert.equal(active.profiles.find((p:{leadId:string})=>p.leadId===leadId).researchMandate.eligible,true);
+ await prisma.crmActivity.create({data:{subscriberId:sub.id,leadId,type:'intelligence_brief',title:'Changed',metadata:{brief:{...brief,statements:[...brief.statements,{text:'Only in Missouri.',receivedAt:new Date().toISOString(),source:'inbound_email',sourceRef:'reply',messageId:randomUUID()}]}}}});
+ assert.equal((await POST(req('POST',report))).status,409);assert.equal((await (await GET(req('GET'))).json()).report,null);
+ await prisma.$executeRaw`INSERT INTO "LeadResearchSuppression" (id,"subscriberId","anchorHash") VALUES (${randomUUID()},${sub.id},${digest(input.email)})`;
+ assert.equal((await GET(req('GET'))).status,409);assert.equal((await (await profiles(req('GET'))).json()).profiles.length,0);
+ console.log('PASS: report scope, deduplication, future/out-of-order rejection, changed correspondence, suppression and private read.');
+}
+main().finally(()=>prisma.$disconnect());

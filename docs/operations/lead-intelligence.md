@@ -66,3 +66,13 @@ Skip Sherpa caches an HTTP 404 only when its documented result envelope explicit
 For a source-backed repair, prepare a mode-600 JSON file containing `{repair:{leadId,input,evidence,provenance},reply?}` using the original source-message key and first-party source times. Run `node --import tsx ops/housing/repair-inbound.ts --input=/private/file.json` to inspect the intended fields, then add `--apply`. The repair requires exact existing name/email, a single completed original inquiry, no conflicting stored phone and no suppression. It preserves the previous input and evidence provenance in an audit activity, keeps brief history, and is idempotent. This operation sends nothing, does not confirm vendor identity and does not spend a lookup. Never commit private fixtures. `ops/housing/accept-inbound.py --input /private/file.json --investor` reads the live service to check repaired anchors, source time, classification, conflict, reply and call questions.
 
 Validation: parser/worker/vendor/matcher tests, investor policy tests, existing service and owner-control integration suites, and `tests/inbound-replies-integration.ts` on the isolated seller database. The latter covers source correction/replay, simultaneous duplicate replies, no campaign enrollment, strict workspace isolation, suppression and no research requeue. All lookup tests use mocks; no outreach occurs.
+
+## December 10 — email-driven investment market research
+
+`ops/housing/investor/README.md` documents the private investor study worker and
+source vintages. Eligible saved replies now start exploratory MLS research without
+inventing a purchase budget. This is separate from the older buyer matcher's
+qualification draft. Review current Census housing evidence, county employment,
+FHFA history, available lease references and editable underwriting at
+`/leads/investor-research`. No report is sent to the client. Unsupported rent and
+condition assumptions remain visible; a short list is not a purchase recommendation.
