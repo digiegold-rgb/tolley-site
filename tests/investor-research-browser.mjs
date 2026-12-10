@@ -33,19 +33,27 @@ try{
  await page.getByRole('link',{name:'Investment study',exact:true}).click();
  assert.ok(page.url().endsWith('#investment-research'));
  assert.equal(await page.getByRole('link',{name:'Open full-width study'}).getAttribute('href'),'/leads/investor-research?leadId='+lead.id);
- await page.getByRole('heading',{name:'Area evidence'}).waitFor();assert.equal(await page.locator('#investment-research article').count(),18);
+ await page.getByRole('heading',{name:'Area evidence'}).waitFor();
+ for(const topic of ['Supply','Rental stock / vacancy','Household growth','Employment','Price history']){await page.getByRole('tab',{name:topic,exact:true}).click();assert.equal(await page.getByRole('tabpanel').locator('th').count(),2);assert.equal(await page.getByRole('tab',{name:topic,exact:true}).getAttribute('aria-selected'),'true');}
+ await page.getByRole('tab',{name:'All evidence',exact:true}).click();assert.equal(await page.getByRole('tabpanel').locator('th').count(),6);
+ await page.getByRole('button',{name:'Area ↑',exact:true}).click();assert.equal(await page.getByRole('columnheader',{name:'Area ↓'}).getAttribute('aria-sort'),'descending');assert.equal(await page.locator('#investment-research article').count(),18);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  const first=page.locator('#investment-research article').first();await first.getByRole('spinbutton').fill('2400');
  await page.getByLabel('Down payment % (100 = cash)',{exact:true}).fill('100');
  assert.ok((await first.innerText()).includes('$2,400'));
+ const beforeUrl=page.url();await first.getByRole('button',{name:/View property research/}).click();
+ const modal=page.getByRole('dialog');await modal.waitFor();assert.equal(page.url(),beforeUrl);assert.ok((await modal.innerText()).includes('$2,400'));
+ assert.equal(await modal.getByText('Contact Jared',{exact:false}).count(),0);await modal.getByRole('button',{name:'Back to study'}).click();assert.equal(await modal.isVisible(),false);
+ await page.reload({waitUntil:'networkidle'});assert.equal(await page.getByLabel('Down payment % (100 = cash)',{exact:true}).inputValue(),'100');assert.equal(await page.locator('#investment-research article').first().getByRole('spinbutton').inputValue(),'2400');
  await page.screenshot({path:'/tmp/lead-investor-study-mobile.png',fullPage:true});
  await page.setViewportSize({width:1440,height:1000});await page.screenshot({path:'/tmp/lead-investor-study-desktop.png',fullPage:true});
  await db.publicProperty.update({where:{mlsId:report.candidates[0].mlsId},data:{status:'Closed'}});await page.reload({waitUntil:'networkidle'});assert.equal(await page.locator('#investment-research article').count(),17);
- await db.publicPropertyFeed.update({where:{id:'heartland'},data:{checkedAt:new Date(Date.now()-3600000)}});await page.reload({waitUntil:'networkidle'});assert.equal(await page.locator('#investment-research article').count(),0);await page.getByText('MLS evidence needs a fresh sync.',{exact:false}).waitFor();
+ await db.publicPropertyFeed.update({where:{id:'heartland'},data:{checkedAt:new Date(Date.now()-3600000)}});await page.reload({waitUntil:'networkidle'});assert.equal(await page.locator('#investment-research article').count(),17);await page.getByText('Saved study — availability unverified.',{exact:false}).waitFor();assert.equal(await page.getByRole('tabpanel').locator('tbody tr').count(),report.areas.length);
+ const snapshotCard=page.locator('#investment-research article').first();await snapshotCard.getByRole('button',{name:/View property research/}).click();await page.getByRole('dialog').waitFor();assert.equal(await page.getByRole('dialog').getByRole('link',{name:/public listing/}).count(),0);await page.getByRole('dialog').getByRole('button',{name:'Back to study'}).click();
  // Another subscriber's private lead cannot expose a brief or report on this route.
  const otherUser=await db.user.create({data:{email:randomUUID()+'@example.invalid'}});
  const otherSub=await db.leadSubscriber.create({data:{userId:otherUser.id,farmZips:[],farmCities:[],specialties:[]}});
  const otherLead=await db.lead.create({data:{ownerSubscriberId:otherSub.id,ownerName:'PRIVATE OTHER INVESTOR',source:'manual'}});
  const denied=await context.request.get(base+'/leads/'+otherLead.id,{maxRedirects:0});assert.equal(denied.status(),307);assert.ok(!((await denied.text()).includes('PRIVATE OTHER INVESTOR')));
- console.log('PASS: direct lead record, inquiry brief, named header, working anchor, owner isolation, owner/MFA, mobile layout, 18-property report, editable rent and cash purchase, withdrawn listing removal, stale feed hides results.');
+ console.log('PASS: direct lead record, inquiry brief, named header, working anchor, owner isolation, owner/MFA, mobile layout, 18-property report, editable rent and cash purchase, withdrawn listing exclusion, expired study retention, working topic tabs/sorting, in-place home review and reload-persistent scenarios.');
 }finally{await browser.close();if(owner)await owner.cleanup();await db.$disconnect();}

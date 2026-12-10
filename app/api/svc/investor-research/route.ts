@@ -17,7 +17,7 @@ export async function POST(req:Request){try{
  if(!current.mandate.eligible||input.briefId!==current.briefId||input.criteriaHash!==current.mandate.criteriaHash)throw new PipelineError('Research mandate changed or needs review',409);
  input.mandate=current.mandate;
  const id='investor-research:'+key.subscriberId+':'+input.leadId;
- await prisma.$transaction(async tx=>{
+ const saved=await prisma.$transaction(async tx=>{
  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${'lead-control:'+key.subscriberId+':'+input.leadId}))`;
  await assertNotSuppressed(tx,key.subscriberId,current.lead.ownerPhone,current.lead.ownerEmail);
  const brief=await tx.crmActivity.findFirst({where:{subscriberId:key.subscriberId,leadId:input.leadId,type:'intelligence_brief'},orderBy:[{createdAt:'desc'},{id:'desc'}]});
@@ -25,6 +25,9 @@ export async function POST(req:Request){try{
  const old=await tx.crmActivity.findUnique({where:{id},select:{metadata:true}});
  const at=(old?.metadata as {generatedAt?:string}|null)?.generatedAt;
  if(at&&Date.parse(at)>Date.parse(input.generatedAt))throw new PipelineError('Newer report already saved',409);
+ const previous=investorReportSchema.safeParse(old?.metadata);
+ if(['stale','unavailable'].includes(input.status)&&previous.success&&(previous.data.candidates.length||previous.data.areas.length))return false;
  await tx.crmActivity.upsert({where:{id},create:{id,subscriberId:key.subscriberId,leadId:input.leadId,type:'investor_research',title:'Rental investment research',metadata:input},update:{metadata:input}});
- });return response({saved:true,candidates:input.candidates.length});
+ return true;
+ });return response({saved,preservedPrevious:!saved,candidates:saved?input.candidates.length:undefined});
 }catch(e){return failure(e);}}

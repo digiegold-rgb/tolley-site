@@ -86,3 +86,24 @@ suppression and live listing freshness checks. Leads without a linked property u
 the contact name as the heading and do not offer the listing-only research action.
 The browser regression opens the actual lead-detail route, checks its study anchor
 and calculator, and verifies cross-subscriber denial and stale/withdrawn results.
+
+### Saved study visibility during the December 10 MLS hold
+
+Release 1.100.2 separates a private saved study from current listing availability.
+The owner requested that the existing research remain readable. The private read
+path preserves dated area evidence and historical property analysis when the
+30-minute freshness window expires, and labels the report as a saved snapshot.
+Records known to be removed, withdrawn or changed in the retained public cache
+remain excluded. Public property pages retain their existing freshness gate.
+A stale/unavailable empty worker result cannot overwrite a populated saved study.
+
+Home titles open an in-page private research dialog; secondary public links open
+separately and are omitted from stale snapshots. Area topics are real selectable
+tabs and column headers sort. Calculator assumptions/rents are kept in this browser
+tab's session storage, scoped to lead and criteria hash; no source correspondence
+or contact details are stored there. Invalid saved values are ignored.
+
+The API suspension/pause recorded in `~/mls-grid/OPERATIONS.md` takes precedence
+over earlier timer activation notes. This release does not restart imports or
+workers, clear the pause file, or access MLS Grid. Recovery requires the separate
+explicit approval and paced-import procedure in that incident handoff.

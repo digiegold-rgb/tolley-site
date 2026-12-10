@@ -12,7 +12,7 @@ export default function LeadIntelligence({metadata,research,leadId}:{metadata:un
   {research&&<section id="investment-research" aria-labelledby="investment-heading" className="scroll-mt-20 space-y-5">
    <header className="rounded-xl border border-teal-400/25 p-5">
     <h2 id="investment-heading" className="text-xl font-semibold">Investment study</h2>
-    <p className="mt-2 text-sm text-white/65">Email criteria, area evidence, MLS candidates and editable investment scenarios for this lead. Research refreshes every 15 minutes; reload this record to see the latest results.</p>
+    <p className="mt-2 text-sm text-white/65">Email criteria, area evidence, MLS candidates and editable investment scenarios for this lead. The saved study stays available; source dates and notices show whether listing details are current.</p>
     <Link className="mt-3 inline-block text-sm text-teal-300 underline" href={'/leads/investor-research?leadId='+encodeURIComponent(leadId)}>Open full-width study</Link>
    </header>
    {research.notice&&<p role="status" className="rounded-xl border border-amber-400/30 p-4 text-amber-100">{research.notice}</p>}

@@ -16,11 +16,13 @@ async function main(){
  const token=randomBytes(32).toString('base64url');
  await prisma.$executeRaw`INSERT INTO "LeadServiceKey" (id,"subscriberId",label,"keyHash",scopes,"expiresAt") VALUES (${randomUUID()},${sub.id},'fixture',${digest(token)},ARRAY['research:write','brief:read','leads:read'],now()+interval '1 hour')`;
  const mandate=investorMandate(brief),at=new Date().toISOString();
- const report={schemaVersion:1,leadId,briefId:activity.id,criteriaHash:mandate.criteriaHash,generatedAt:at,replicaAt:at,status:'partial',mandate,assumptions:{vacancyPct:8,managementPct:8,maintenancePct:5,capexPct:5,taxRatePct:1.5,insuranceAnnual:3000,downPaymentPct:25,interestRatePct:7,loanYears:30,closingCostPct:3,initialRepairs:0},scope:{description:'Fixture',saleCount:0,leaseCount:0,priceBands:[]},sources:[],areas:[],candidates:[],limitations:['Fixture']};
+ const report={schemaVersion:1,leadId,briefId:activity.id,criteriaHash:mandate.criteriaHash,generatedAt:at,replicaAt:at,status:'partial',mandate,assumptions:{vacancyPct:8,managementPct:8,maintenancePct:5,capexPct:5,taxRatePct:1.5,insuranceAnnual:3000,downPaymentPct:25,interestRatePct:7,loanYears:30,closingCostPct:3,initialRepairs:0},scope:{description:'Fixture',saleCount:0,leaseCount:0,priceBands:[]},sources:[],areas:[{zip:'64131',county:'Jackson, MO',cities:['Kansas City'],activeSaleCount:10,medianAsk:200000,activeLeaseCount:2,acs:null,countyHouseholdChangePct:null,countyHouseholdChangeExceedsMoe:null,jobs:null,hpi:null}],candidates:[],limitations:['Fixture']};
  const req=(method:string,data?:unknown,credential=token)=>new Request('http://localhost/api/svc/investor-research?leadId='+leadId,{method,headers:{Authorization:'Bearer '+credential,'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
  assert.equal((await POST(req('POST',report,'bad'))).status,401);
  assert.equal((await POST(req('POST',report))).status,200);assert.equal((await POST(req('POST',report))).status,200);
  assert.equal(await prisma.crmActivity.count({where:{subscriberId:sub.id,type:'investor_research'}}),1);
+ const failed=await POST(req('POST',{...report,status:'stale',areas:[],generatedAt:new Date().toISOString()}));assert.equal(failed.status,200);assert.equal((await failed.json()).preservedPrevious,true);
+ const retained=await (await GET(req('GET'))).json();assert.equal(retained.report.areas.length,1);assert.equal(retained.report.status,'stale');
  assert.equal((await POST(req('POST',{...report,generatedAt:'2020-01-01T00:00:00Z'}))).status,409);
  assert.equal((await POST(req('POST',{...report,leadId:'other-owner'}))).status,404);
  assert.equal((await POST(req('POST',{...report,generatedAt:new Date(Date.now()+3600000).toISOString()}))).status,400);
