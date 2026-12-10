@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.102.1';
+export const APP_VERSION = '1.102.2';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.102.2', date: '2026-12-10', title: 'Restart MLS Grid from a stopped service', items: ['Start MLS Grid now launches correctly when the sync service has been fully stopped.'] },
   { version: '1.102.1', date: '2026-12-10', title: 'Keep MLS controls connected after updates', items: ['MLS Grid controls keep reporting their current status after the Start control upgrade.'] },
   { version: '1.102', date: '2026-12-10', title: 'Start MLS Grid after access is restored', items: ['T-Agent Admin now has Start MLS Grid beside Stop, with confirmation that provider access has been restored.', 'The controlled sync runs successfully before schedules resume; a failed start locks access again.', 'Start shows its progress and waits for Spark confirmation. Legacy unthrottled listing jobs stay disabled.'] },
   { version: '1.101.1', date: '2026-12-10', title: 'Keep saved investor studies available', items: ['Saved area research and property analysis stay visible with dated availability notices during MLS outages.', 'Property research opens inside the study, and calculator drafts survive a tab reload.', 'Area evidence has selectable topics and sortable columns.'] },
