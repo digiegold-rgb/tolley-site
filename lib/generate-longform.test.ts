@@ -35,8 +35,11 @@ import {
   parseScriptLines,
   emptyLongformBeat,
   emptyLongformQueue,
+  longformPlanClipSeconds,
+  longformPlanTarget,
   longformSceneNeedsAction,
   longformShortPromptWarning,
+  snapLongformPlanTarget,
   newLongformScene,
   planLongformQueue,
   promptsForPlan,
@@ -97,6 +100,21 @@ describe("longform duration → beat count", () => {
     assert.equal(beatCountForDuration(16), 2);
     assert.equal(beatCountForDuration(300, 15), 20);
     assert.equal(beatCountForDuration(9999), 80);
+  });
+
+  it("rounds a Spark planner cap onto the scene length instead of rejecting it", () => {
+    assert.equal(longformPlanClipSeconds({ provider: "spark", videoModel: "ltx-2.5-distilled", beatSeconds: 10 }), 10);
+    assert.equal(snapLongformPlanTarget(180, 10), 180);
+    assert.equal(snapLongformPlanTarget(175, 10), 180);
+    assert.equal(snapLongformPlanTarget(174, 10), 170);
+    assert.equal(snapLongformPlanTarget(5, 10), 10);
+    assert.equal(snapLongformPlanTarget(175, 15), 180);
+    assert.equal(
+      longformPlanTarget({ provider: "spark", video_model: "ltx-2.5-distilled", beat_seconds: 10, target_seconds: 175 }),
+      180,
+    );
+    assert.equal(longformPlanClipSeconds({ provider: "fal", videoModel: "wan", beatSeconds: 15 }), 0);
+    assert.equal(longformPlanTarget({ provider: "fal", beat_seconds: 15, target_seconds: 175 }), 175);
   });
 
   it("estimates fal calls before spend and stays honest about chained beats", () => {
