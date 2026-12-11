@@ -1,0 +1,29 @@
+{
+  "id": "metro-public-records-internal",
+  "label": "Metro county and MARC inventory \u2014 internal reconciliation",
+  "kind": "bundle",
+  "counties": [
+    "20091",
+    "20103",
+    "20121",
+    "20209",
+    "29037",
+    "29047",
+    "29095",
+    "29165",
+    "29177"
+  ],
+  "enabled": true,
+  "aggregateAllowed": false,
+  "detailsAllowed": false,
+  "approvedAt": "2026-12-11T15:00:00.000Z",
+  "expectedHours": 744,
+  "inventoryComplete": false,
+  "licenseNote": "Owner requested metro database acquisition on December 11. Internal research capture of public county/MARC query services, with original notices, source dates and attribution retained. No bulk redistribution permission asserted. Both public aggregates and registered-user detail display remain disabled for this combined source; original KCMO public source remains separate. No mailing/contact lists, subscription purchases, or outreach. Sources: https://marc.org/data-and-maps ; https://www.claycountymo.gov/428/Maps-GIS ; https://jcgis.jacksongov.org/parcelviewer/ ; https://files.leavenworthcounty.gov/departments/gis/index.php .",
+  "config": {
+    "transport": "local-files",
+    "coverage": "Nine-county source footprint; completeness not verified",
+    "captureCadence": "manual resumable baseline; no 15-minute upstream freshness claim",
+    "sourceUrl": "https://gis2.marc2.org/arcgis/rest/services/LandUseDevelopment/DevelopmentByDecade/MapServer/10"
+  }
+}

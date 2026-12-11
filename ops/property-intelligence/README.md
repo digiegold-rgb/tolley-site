@@ -191,3 +191,56 @@ atomic. `verify-import SOURCE FILE` fails on any rejected row. The initial 200-r
 import was resumed with 2,000-row batches after its persisted checkpoint; all
 395,675 baseline observations were accepted. The original `/bob` read path and
 portfolio storage remain unchanged.
+
+## Metro baseline acquisition (December 11 expansion)
+
+`metro-capture.py CAPTURE_DIRECTORY KCMO_CANONICAL_JSONL` captures the reviewed
+sources in `county-capture-sources.json`, then runs `metro-normalize.py`. Capture
+is resumable, limited to 2,000 rows/page and 1 request per 1.5 seconds per running
+collector. Do not run duplicate collectors against the same server. Access/rate
+holds fail closed. Before/after source counts and unique stable IDs must reconcile;
+original JSON, metadata, timestamps, hashes and quarantine reasons are retained.
+The Jackson assessor view generates unstable ESRI_OID values between requests, so
+its actual `property_id` is the configured paging identity. The failed ESRI_OID
+capture is retained as evidence and never imported.
+
+The resulting private `metro.sqlite3` contains indexed original record attributes,
+county/parcel identities, ownership snapshots, and reconciled addressed parcels.
+Unaddressed and vacant records remain in raw tables. KCMO's Clay suffix is reconciled
+to the official 14-digit ID; existing KCMO IDs and observations are preserved.
+Leavenworth's PARCELNUM is a map-label number, not the property identifier: use PID.
+Protected records and unassigned/zero-number addresses do not enter new projections.
+MARC source dates remain source dates, including records older than one year.
+Assessed values and mortgage-company names do not create debt or delinquency facts.
+
+`metro-load.py CAPTURE_DIRECTORY` validates the canonical checksum, takes the
+shared worker lock, imports the internal-only manifest and verifies zero rejected
+observations before projecting. It writes `~/property-intelligence/metro-baseline.json`
+only after completion. New records are in the same dedicated research database;
+**this combined source does not authorize public aggregate or property-detail
+redistribution**. Public `/bob` and `/bob2` source permissions remain unchanged.
+No provider subscription or contact is necessary for this internal acquisition.
+
+The regular worker caches a full-database address crosswalk per inventory revision.
+A completed metro import forces local MLS suppression to be re-evaluated even if
+its last successful receipt is unchanged. It never requests MLS data itself.
+`inventory-audit.ts` reports counts and import/queue status without disclosing
+individual owners or addresses. Baseline acquisition currently runs on command;
+the existing local MLS/permit checking timer continues every 15 minutes. No
+regional refresh schedule is claimed until correction/retirement feeds are verified.
+
+The MARC boundary layer contains nine of the fourteen configured counties. This
+is not a complete-metro certificate. Bates requires an authorized source token;
+Caldwell's county viewer denies guest access; Lafayette's guest directory does not
+expose a working bulk query; Clinton works in an ordinary browser but its Vanguard
+terms explicitly require written consent for bulk/commercial extraction; Linn's county announces its
+parcel map is down and its endpoint fails TLS validation. These five gaps remain
+explicit, not filled with synthetic properties. Do not bypass these controls.
+
+Verification:
+
+```bash
+python3 tests/property-intelligence/arcgis-capture.py
+python3 tests/property-intelligence/metro-normalize.py
+node --env-file=/private/reader.env --import tsx ops/property-intelligence/inventory-audit.ts
+```

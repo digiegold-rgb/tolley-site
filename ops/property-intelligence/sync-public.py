@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scheduled county-file imports and local MLS suppression, under the worker flock.
-No provider token; county HTTP is confined to the two reviewed KCMO collectors.
+No provider token; county HTTP is confined to the reviewed public collectors.
 """
 import csv,json,os,subprocess,sys
 from datetime import datetime,timezone
@@ -46,10 +46,18 @@ def main():
  if state.get('permitDay')!=now.date().isoformat():
   directory=ROOT/'deliveries'/('kcmo-permits-'+now.strftime('%Y-%m-%d'));run([sys.executable,str(OPS/'kcmo-permits.py'),str(baseline),str(directory)])
   import_file('kcmo-issued-renovations',directory/'canonical.jsonl');state['permitDay']=now.date().isoformat();save(statefile,state)
+ # County expansion must participate in suppression, even when the MLS receipt
+ # hasn't changed since the new inventory was imported. Export once per baseline.
+ metro=load(ROOT/'metro-baseline.json');inventory_revision=state.get('baselineCheckedAt','')+':'+metro.get('canonicalSha256','')
+ crosswalk=Path(state.get('fullCrosswalk',str(baseline/'crosswalk.csv')))
+ if state.get('crosswalkRevision')!=inventory_revision or not crosswalk.exists():
+  crosswalk=ROOT/'deliveries'/('full-crosswalk-'+now.strftime('%Y%m%dT%H%M%S%f')+'.csv')
+  run(NODE+['crosswalk',str(crosswalk)])
+  state.update(fullCrosswalk=str(crosswalk),crosswalkRevision=inventory_revision);save(statefile,state)
  receipt=load(Path('/home/jelly/mls-grid/state/latest-run.json'))
- if receipt.get('state')=='complete' and receipt.get('finishedAt')!=state.get('mlsCheckedAt'):
+ if receipt.get('state')=='complete' and (receipt.get('finishedAt')!=state.get('mlsCheckedAt') or state.get('mlsInventoryRevision')!=inventory_revision):
   target=ROOT/'deliveries/mls-exclusions.json'
-  run([sys.executable,str(OPS/'replica-exclusions.py'),'--replica','/home/jelly/mls-grid/state/listings.sqlite3','--receipt','/home/jelly/mls-grid/state/latest-run.json','--crosswalk',str(baseline/'crosswalk.csv'),'--output',str(target)])
-  run(NODE+['exclusions',str(target)]);state['mlsCheckedAt']=receipt['finishedAt'];save(statefile,state)
+  run([sys.executable,str(OPS/'replica-exclusions.py'),'--replica','/home/jelly/mls-grid/state/listings.sqlite3','--receipt','/home/jelly/mls-grid/state/latest-run.json','--crosswalk',str(crosswalk),'--output',str(target)])
+  run(NODE+['exclusions',str(target)]);state['mlsCheckedAt']=receipt['finishedAt'];state['mlsInventoryRevision']=inventory_revision;save(statefile,state)
  run(NODE+['work'])
 if __name__=='__main__':main()
