@@ -27,7 +27,7 @@ try {
   assert.equal((await context.request.post(base+'/api/admin/mls-grid',{headers:{origin:base},data:{action:'resume'}})).status(),400);
   await db.$executeRaw`UPDATE "MlsGridControl" SET paused=false,"lastSeenAt"=NULL,"acknowledgedRevision"=NULL WHERE id='mls-grid'`;
   await page.goto(base+'/leads/admin',{waitUntil:'networkidle'});
-  await page.getByText('Starting · waiting for a successful MLS sync',{exact:true}).waitFor();
+  await page.getByText('Paused · reconnecting automatically',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Stop MLS Grid',exact:true}).click();
   await page.getByText('Locked on website · waiting for Spark',{exact:true}).waitFor();
   const state=await (await context.request.get(base+'/api/admin/mls-grid')).json();
@@ -56,6 +56,13 @@ try {
   assert.equal(starting.paused,false);assert.equal(starting.confirmed,false);
   const runningUnits={...units,'mls-grid-sync.timer':{active:'active',enabled:'enabled'},'investor-research.timer':{active:'active',enabled:'enabled'}};
   assert.equal((await context.request.post(base+'/api/svc/mls-grid-control',{headers:{Authorization:'Bearer '+token},data:{revision:starting.revision,localPaused:false,units:runningUnits,protocol:2,phase:'running'}})).status(),200);
+  await page.getByText('Running · Spark confirmed',{exact:true}).waitFor();
+  assert.equal((await context.request.post(base+'/api/svc/mls-grid-control',{headers:{Authorization:'Bearer '+token},data:{revision:starting.revision,localPaused:false,units,protocol:2,phase:'waiting'}})).status(),200);
+  await page.getByText('Paused · reconnecting automatically',{exact:true}).waitFor();
+  assert.equal((await (await context.request.get(base+'/api/admin/mls-grid')).json()).paused,false);
+  assert.equal(await page.getByRole('button',{name:'Start MLS Grid',exact:true}).isDisabled(),true);
+  await page.screenshot({path:'/tmp/mls-grid-reconnecting-mobile.png',fullPage:true});
+  await context.request.post(base+'/api/svc/mls-grid-control',{headers:{Authorization:'Bearer '+token},data:{revision:starting.revision,localPaused:false,units:runningUnits,protocol:2,phase:'running'}});
   await page.getByText('Running · Spark confirmed',{exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Start MLS Grid',exact:true}).isDisabled(),true);
   await page.getByRole('button',{name:'Stop MLS Grid',exact:true}).click();

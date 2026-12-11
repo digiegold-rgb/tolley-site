@@ -61,6 +61,17 @@ async function main() {
     };
     await acknowledgeMlsStop({ revision: starting.revision, localPaused: false, units: runningUnits, protocol: 2, phase: 'running' });
     assert.equal(mlsControlView(await readMlsControl()).status, 'running');
+    // A temporary pause preserves the owner's command without claiming Running.
+    assert.equal((await POST(request(token, { revision: starting.revision, localPaused: false, units, protocol: 2, phase: 'waiting' }))).status, 200);
+    const waiting = await readMlsControl();
+    assert.equal(waiting.paused, false);
+    assert.equal(waiting.startAuthorizedRevision, starting.revision);
+    assert.equal(mlsControlView(waiting).status, 'waiting');
+    assert.equal(mlsControlView(waiting).confirmed, false);
+    assert.equal(mlsControlView(waiting).canStart, false);
+    await acknowledgeMlsStop({ revision: starting.revision, localPaused: false, units: runningUnits, protocol: 2, phase: 'running' });
+    assert.equal(mlsControlView(await readMlsControl()).status, 'running');
+    assert.equal(mlsControlView(await readMlsControl(), Date.now()+21_000).status, 'waiting');
     // A current start failure re-latches the website stop.
     await POST(request(token, { ...receipt, revision: starting.revision }));
     assert.equal((await readMlsControl()).paused, true);
