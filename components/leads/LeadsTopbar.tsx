@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import {ThemeSwitch} from "./theme/ThemeProvider";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { useCommandPalette } from "@/components/ui/CommandPalette";
@@ -19,6 +20,7 @@ export default function LeadsTopbar({
   userEmail,
   lastSyncAt,
   totalListings,
+  renderedAt,
 }: {
   tier?: string | null;
   smsUsed?: number;
@@ -26,8 +28,15 @@ export default function LeadsTopbar({
   userEmail?: string | null;
   lastSyncAt?: string | null;
   totalListings?: number;
+  renderedAt: number;
 }) {
   const palette = useCommandPalette();
+  // A shared first-render timestamp avoids a hydration mismatch at minute boundaries.
+  const [now, setNow] = useState(renderedAt);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <header className="ta-topbar sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b px-3 py-2 sm:px-5">
@@ -54,7 +63,7 @@ export default function LeadsTopbar({
         <div className="hidden items-center gap-2 text-xs text-white/30 lg:flex">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/60" />
           <span>
-            Synced {formatRelative(lastSyncAt)}
+            Synced {formatRelative(lastSyncAt, now)}
             {totalListings != null && ` · ${totalListings.toLocaleString()} listings`}
           </span>
         </div>
@@ -97,10 +106,10 @@ export default function LeadsTopbar({
   );
 }
 
-function formatRelative(iso: string): string {
+function formatRelative(iso: string, now: number): string {
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return "—";
-  const diff = Date.now() - then;
+  const diff = now - then;
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins}m ago`;

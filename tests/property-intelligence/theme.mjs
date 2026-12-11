@@ -35,7 +35,9 @@ try {
  for(const route of (process.env.THEME_PATHS?.split(',')||routes)){
  try {
  pageErrors=[];
- const response=await p.goto(base+route,{waitUntil:'networkidle',timeout:120000});await p.waitForTimeout(100);
+ const response=await p.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});
+ // Polling tools may never become network-idle; allow hydration without waiting on their polling loop.
+ await p.waitForLoadState('networkidle',{timeout:3000}).catch(()=>{});await p.waitForTimeout(300);
  const data=await p.evaluate(()=>({theme:document.querySelector('.tagent-theme')?.getAttribute('data-tagent-theme'),overflow:document.documentElement.scrollWidth>innerWidth+1,switches:document.querySelectorAll('[aria-label="T-Agent appearance"]').length,overflows:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2&&getComputedStyle(e).position!=='fixed'&&!e.closest('[class*="overflow"]');}).slice(0,6).map(e=>e.tagName+'.'+e.className)}));
  results.push({route,width,errors:pageErrors,expectedTheme:theme,status:response.status(),final:new URL(p.url()).pathname,...data});console.log(JSON.stringify(results.at(-1)));
  }catch(e){results.push({route,theme,error:e.message});console.log('ERROR '+route+': '+e.message);}
@@ -75,6 +77,11 @@ try {
  }
  }
  await pub.goto(base+'/bob');assert.equal(await pub.locator('.tagent-theme').count(),0,'Bob remains outside T-Agent theme');
+ const skew=await login('owner-research-test@example.invalid');
+ await skew.c.addInitScript(()=>{const clock=Date.now;Date.now=()=>clock()+61_000;});
+ const skewPage=await skew.c.newPage();const hydrationErrors=[];skewPage.on('pageerror',e=>hydrationErrors.push(e.message));
+ await skewPage.goto(base+'/leads/narrpr',{waitUntil:'domcontentloaded'});await skewPage.waitForTimeout(1500);
+ assert.deepEqual(hydrationErrors,[],'Top-bar timestamp must hydrate even across a minute boundary');
  console.log('PASS route coverage, both themes and widths, 320px research, cookie reload, cross-tab sync and keyboard switching.');
 
 }finally{writeFileSync(process.env.THEME_REPORT||'/tmp/tagent-theme-audit.json',JSON.stringify(results,null,2));await browser.close();await db.$disconnect();await research.$disconnect();}

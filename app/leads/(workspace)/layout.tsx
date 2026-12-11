@@ -103,6 +103,7 @@ export default async function LeadsLayout({
               <LeadsSidebar tier={tier} owner={owner} />
               <div className="flex min-w-0 flex-1 flex-col">
                 <LeadsTopbar
+                  renderedAt={Date.now()}
                   tier={tier}
                   smsUsed={smsUsed}
                   smsLimit={smsLimit}
