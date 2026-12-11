@@ -489,6 +489,11 @@
   max-width: 46rem;
 }
 
+.gen-warn-note {
+  color: var(--gen-warn);
+  opacity: 1;
+}
+
 .gen-ltx-strength {
   display: flex;
   flex-direction: column;

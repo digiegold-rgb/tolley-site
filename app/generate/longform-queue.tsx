@@ -8,7 +8,7 @@ import { ControlNote } from "./control-note";
 import { randomSeed } from "@/lib/generate-job-card";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
-import { emptyLongformBeat, LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX } from "@/lib/generate-longform";
+import { LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX, longformShortPromptWarning, newLongformScene } from "@/lib/generate-longform";
 import { useEffect, useRef, useState } from "react";
 import { videoProviderLabel, modalVideoValidation, sparkVideoValidation, type GenerateVideoProvider } from "@/lib/generate-video-provider";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
@@ -120,7 +120,7 @@ export function LongformPanel({
   const totalSeconds = queue.beats.reduce((n,b)=>n+b.seconds,0);
   function appendScenes(count:number) {
     if (queue.beats.length+count>LONGFORM_MAX_SCENES || totalSeconds+count*queue.beat_seconds>LONGFORM_TARGET_MAX) return;
-    const added = Array.from({length:count},(_,i)=>emptyLongformBeat({seconds:queue.beat_seconds,ltx_resolution:queue.ltx_resolution,aspect:queue.aspect,source_image_url:queue.beats.length+i===0?queue.source_image_url:"",from_prev_last:queue.beats.length+i>0}));
+    const added = Array.from({length:count},(_,i)=>newLongformScene(queue, queue.beats.length+i));
     void saveScenes({...queue,beats:[...queue.beats,...added],target_seconds:totalSeconds+count*queue.beat_seconds});
   }
   const [planError, setPlanError] = useState<string | null>(null);
@@ -471,6 +471,7 @@ export function LongformPanel({
                   onFocus={() => onSelect(beat.id)}
                 />
                 {isLtx && <p className="gen-hint">{beat.prompt.length} / 5,000 characters. Aim for 4–8 detailed sentences. Model limit: 1,024 tokens; oversized prompts fail before rendering.</p>}
+                {longformShortPromptWarning({ prompt: beat.prompt, hasImage: isLtx && ltxSceneHasImage(beat, i), imageStrength: ltxImageStrengthForScene(beat) }) && <p className="gen-control-note gen-warn-note">{longformShortPromptWarning({ prompt: beat.prompt, hasImage: isLtx && ltxSceneHasImage(beat, i), imageStrength: ltxImageStrengthForScene(beat) })}</p>}
                 <div className="gen-scene-controls">
                   <label>Seconds <input aria-label={`Clip ${i+1} seconds`} type="number" min={2} max={30} step={1} value={beat.seconds} disabled={primaryBusy || isLtx} onChange={e=>onPatch(beat.id,{seconds:Number(e.target.value)})}/></label>
                   <ControlNote>Length of this scene. LTX uses the buttons, not the number box.</ControlNote>

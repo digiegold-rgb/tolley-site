@@ -14,7 +14,6 @@ import { LTX25_IMAGE_STRENGTH_MIN, ltxAddonMode, storedLtxStrength, type Ltx25Ad
 import { LTX25_RESOLUTIONS, type Ltx25Resolution } from "./generate-ltx25-presets";
 import {
   DEFAULT_MOTION_NEGATIVE,
-  DEFAULT_MOTION_PROMPT,
   MOTION_ASPECTS,
   MOTION_RESOLUTION_DEFAULT,
   MOTION_RESOLUTIONS,
@@ -225,7 +224,7 @@ export function emptyLongformBeat(partial?: Partial<LongformBeat>): LongformBeat
   return {
     id: partial?.id || newLongformBeatId(),
     status: isBeatStatus(partial?.status) ? partial.status : "draft",
-    prompt: (partial?.prompt || "").trim() || DEFAULT_MOTION_PROMPT,
+    prompt: (partial?.prompt || "").trim(),
     negative_prompt: partial?.negative_prompt ?? DEFAULT_MOTION_NEGATIVE,
     source_image_url: source,
     end_image_url: (partial?.end_image_url || "").trim(),
@@ -365,13 +364,58 @@ export function cardIsLongformQueue(card: unknown): boolean {
 
 export function promptsForPlan(script: string, beatCount: number, fallbackPrompt: string): string[] {
   const lines = parseScriptLines(script);
-  const fallback = fallbackPrompt.trim() || DEFAULT_MOTION_PROMPT;
-  if (!lines.length) return Array.from({ length: beatCount }, () => fallback);
-  if (lines.length >= beatCount) return lines.slice(0, beatCount);
-  const out = lines.slice();
-  const pad = lines[lines.length - 1] || fallback;
-  while (out.length < beatCount) out.push(pad);
-  return out;
+  // Script lines are the scenes the user wrote. Do not invent extras to fill a target duration.
+  if (lines.length) return lines;
+  const fallback = fallbackPrompt.trim();
+  if (!fallback) return [];
+  return Array.from({ length: Math.max(1, beatCount) }, () => fallback);
+}
+
+export function longformPromptWordCount(prompt: string): number {
+  return prompt.trim().split(/\s+/).filter(Boolean).length;
+}
+
+/** Warning only. Blank prompts are refused at generate time instead. */
+export function longformShortPromptWarning(opts: {
+  prompt: string;
+  hasImage?: boolean;
+  imageStrength?: number;
+}): string | null {
+  const words = longformPromptWordCount(opts.prompt);
+  if (!opts.prompt.trim() || words >= 15) return null;
+  if (opts.hasImage && (opts.imageStrength ?? 0) > 0.75) {
+    return "Short prompt + strong photo lock = barely any motion. Describe 3-4 steps in order.";
+  }
+  return "Short prompt. Describe 3-4 steps in order.";
+}
+
+/** A new scene copies scene 1's action and LTX settings. A blank scene 1 stays blank. */
+export function newLongformScene(queue: LongformQueue, index: number): LongformBeat {
+  const first = queue.beats[0];
+  const follow = index > 0 && Boolean(first);
+  return emptyLongformBeat({
+    seconds: follow ? first!.seconds : queue.beat_seconds,
+    ltx_resolution: follow ? first!.ltx_resolution : queue.ltx_resolution,
+    aspect: follow ? first!.aspect : queue.aspect,
+    audio: follow ? first!.audio : false,
+    negative_prompt: follow ? first!.negative_prompt : undefined,
+    prompt: follow ? first!.prompt : "",
+    ltx_lora_strength: follow ? first!.ltx_lora_strength : undefined,
+    ltx_image_strength: follow ? first!.ltx_image_strength : undefined,
+    ltx_smooth_motion: follow ? first!.ltx_smooth_motion : undefined,
+    source_image_url: index === 0 ? queue.source_image_url : "",
+    from_prev_last: index > 0,
+  });
+}
+
+export function longformSceneNeedsAction(queue: LongformQueue): string | null {
+  for (let i = 0; i < queue.beats.length; i++) {
+    const beat = queue.beats[i];
+    if (beat.status === "ready" || beat.status === "approved" || beat.status === "generating") continue;
+    if (!beat.prompt.trim()) return `Scene ${i + 1} needs an action.`;
+    return null;
+  }
+  return null;
 }
 
 export function planLongformQueue(opts: {
@@ -783,7 +827,7 @@ export function canGenerateLongformBeat(
   if (otherHold && !opts?.retry) {
     return { ok: false, reason: "Dismiss or retry the failed beat first", beat, index: idx };
   }
-  if (!beat.prompt.trim()) return { ok: false, reason: "Beat needs a motion prompt", beat, index: idx };
+  if (!beat.prompt.trim()) return { ok: false, reason: `Scene ${idx + 1} needs an action.`, beat, index: idx };
   if (idx > 0) {
     const prev = queue.beats[idx - 1];
     const prevOk = prev.status === "ready" || prev.status === "approved";
