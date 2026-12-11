@@ -98,7 +98,7 @@ export default async function LeadsLayout({
     <ToastProvider>
       <LeadsCommandProvider owner={owner}>
         <LeadsRightRailProvider>
-          <div className="min-h-screen bg-[#0a0814] text-white [background-image:radial-gradient(1200px_600px_at_80%_-10%,rgba(167,139,250,0.08),transparent_60%),radial-gradient(900px_500px_at_10%_10%,rgba(94,234,212,0.06),transparent_60%)]">
+          <div className="ta-workspace min-h-screen">
             <div className="flex">
               <LeadsSidebar tier={tier} owner={owner} />
               <div className="flex min-w-0 flex-1 flex-col">

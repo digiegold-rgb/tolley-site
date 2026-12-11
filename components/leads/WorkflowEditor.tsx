@@ -59,15 +59,15 @@ interface SavedWorkflow {
 // ── Category colors ──────────────────────────────────────────
 
 const CATEGORY_COLORS: Record<string, string> = {
-  property: "#3b82f6",
-  verification: "#f59e0b",
-  people: "#8b5cf6",
-  legal: "#ef4444",
-  output: "#22c55e",
-  financial: "#06b6d4",
-  neighborhood: "#14b8a6",
-  market: "#f97316",
-  content: "#a855f7",
+  property: "var(--ta-blue)",
+  verification: "var(--ta-amber)",
+  people: "var(--ta-purple)",
+  legal: "var(--ta-red)",
+  output: "var(--ta-green)",
+  financial: "var(--ta-cyan)",
+  neighborhood: "var(--ta-teal)",
+  market: "var(--ta-orange)",
+  content: "var(--ta-purple)",
 };
 
 const CATEGORY_BG: Record<string, string> = {
@@ -297,7 +297,7 @@ function PipelineNode({ data, selected }: NodeProps<Node<PipelineNodeData>>) {
           </span>
         </div>
         <div className="flex items-center justify-between mt-1.5">
-          <span className="rounded-full px-2 py-0.5 text-[0.55rem] font-medium uppercase tracking-wider" style={{ color, background: `${color}20` }}>
+          <span className="rounded-full px-2 py-0.5 text-[0.55rem] font-medium uppercase tracking-wider" style={{ color, background: `color-mix(in srgb, ${color} 12%, var(--ta-surface))` }}>
             {data.category}
           </span>
           <span className="text-xs text-white/40 tabular-nums">

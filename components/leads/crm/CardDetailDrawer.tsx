@@ -289,7 +289,7 @@ export default function CardDetailDrawer({
               className={`text-xs px-2 py-1 rounded-lg border border-white/10 focus:outline-none cursor-pointer ${
                 STAGE_BADGE[lead.status] || "bg-white/10 text-white/60"
               } [color-scheme:dark]`}
-              style={{ backgroundColor: "rgba(255,255,255,0.05)" }}
+              style={{ backgroundColor: "var(--ta-raised)" }}
             >
               {PIPELINE_STAGES.map((s) => (
                 <option key={s.id} value={s.id}>

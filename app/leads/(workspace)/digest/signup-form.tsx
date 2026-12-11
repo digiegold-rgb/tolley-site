@@ -239,7 +239,7 @@ export default function DigestSignupForm() {
           <div className="mt-4" role="status" aria-live="polite">
             <div
               className="h-2 w-full overflow-hidden rounded-full"
-              style={{ background: "#e8e2d6" }}
+              style={{ background: "var(--ta-raised)" }}
             >
               <div
                 className="h-full rounded-full transition-[width] duration-150 ease-out"
@@ -256,7 +256,7 @@ export default function DigestSignupForm() {
         {license?.status === "verified" && (
           <div
             className="mt-4 rounded-lg border px-4 py-3 text-sm font-medium"
-            style={{ borderColor: "#bfd9c9", background: "#eef7f1", color: "var(--dg-green)" }}
+            style={{ borderColor: "var(--ta-green)", background: "var(--ta-raised)", color: "var(--dg-green)" }}
             role="status"
           >
             ✓ Verified with the state of Missouri: <b>{license.licenseeName}</b>
@@ -267,7 +267,7 @@ export default function DigestSignupForm() {
         {license?.status === "manual_review" && (
           <div
             className="mt-4 rounded-lg border px-4 py-3 text-sm font-medium"
-            style={{ borderColor: "#ead9ae", background: "#fbf6e9", color: "#8a6d1d" }}
+            style={{ borderColor: "var(--ta-amber)", background: "var(--ta-raised)", color: "var(--ta-amber)" }}
             role="status"
           >
             License accepted pending a quick human check —{" "}
@@ -278,7 +278,7 @@ export default function DigestSignupForm() {
         {license?.status === "invalid" && (
           <div
             className="mt-4 rounded-lg border px-4 py-3 text-sm font-medium"
-            style={{ borderColor: "#e5b6a8", background: "#fdf0ec", color: "#9a3412" }}
+            style={{ borderColor: "var(--ta-orange)", background: "var(--ta-raised)", color: "var(--ta-orange)" }}
             role="alert"
           >
             {license.reason ?? "We couldn't find an active license for that number."} Check
@@ -388,9 +388,9 @@ export default function DigestSignupForm() {
         <div
           className="mt-5 rounded-lg border px-4 py-3 text-sm font-medium"
           style={{
-            borderColor: "#e5b6a8",
-            background: "#fdf0ec",
-            color: "#9a3412",
+            borderColor: "var(--ta-orange)",
+            background: "var(--ta-raised)",
+            color: "var(--ta-orange)",
           }}
           role="alert"
         >
@@ -401,8 +401,8 @@ export default function DigestSignupForm() {
         <div
           className="mt-5 rounded-lg border px-4 py-3 text-sm font-medium"
           style={{
-            borderColor: "#bfd9c9",
-            background: "#eef7f1",
+            borderColor: "var(--ta-green)",
+            background: "var(--ta-raised)",
             color: "var(--dg-green)",
           }}
           role="status"

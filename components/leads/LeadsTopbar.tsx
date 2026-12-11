@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {ThemeSwitch} from "./theme/ThemeProvider";
 import { KeyHint } from "@/components/ui/KeyHint";
 import { useCommandPalette } from "@/components/ui/CommandPalette";
 
@@ -29,10 +30,10 @@ export default function LeadsTopbar({
   const palette = useCommandPalette();
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-white/10 bg-[#06050a]/80 px-5 backdrop-blur">
+    <header className="ta-topbar sticky top-0 z-30 flex min-h-16 flex-wrap items-center gap-3 border-b px-3 py-2 sm:px-5">
       <button
         onClick={() => palette.open()}
-        className="flex h-9 min-w-0 flex-1 md:min-w-[20rem] md:flex-none items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 text-left text-sm text-white/40 transition-colors hover:border-white/20 hover:bg-white/10"
+        className="flex h-9 min-w-0 flex-1 lg:min-w-[14rem] lg:flex-none items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 text-left text-sm text-white/40 transition-colors hover:border-white/20 hover:bg-white/10"
       >
         <svg
           width="14"
@@ -59,7 +60,8 @@ export default function LeadsTopbar({
         </div>
       )}
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        <ThemeSwitch/>
         {smsLimit != null && smsUsed != null && (
           <div
             title="SMS usage this month"

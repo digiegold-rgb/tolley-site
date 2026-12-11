@@ -1,0 +1,101 @@
+/* T-Agent owns these tokens. Public Bob/HQ/other products do not inherit them. */
+.tagent-theme {
+ --ta-canvas:#0b1220; --ta-surface:#111c2e; --ta-raised:#1b2b43;
+ --ta-text:#f1f5f9; --ta-muted:#b5c3d7; --ta-line:#405571; --ta-input-border:#7b8da7;
+ --ta-blue:#93c5fd; --ta-purple:#c4b5fd; --ta-teal:#5eead4; --ta-cyan:#67e8f9;
+ --ta-green:#86efac; --ta-red:#fca5a5; --ta-amber:#fde68a; --ta-orange:#fdba74; --ta-pink:#f9a8d4;
+ --ta-focus:#7dd3fc; --ta-on-accent:#fff; --ta-on-accent-muted:#eef2ff;
+ --ta-map-land:#213a54; --ta-map-line:#8ca9c7;
+ --ta-blue-solid:#1d4ed8; --ta-purple-solid:#6d28d9; --ta-teal-solid:#0f766e; --ta-cyan-solid:#155e75;
+ --ta-green-solid:#166534; --ta-red-solid:#b91c1c; --ta-amber-solid:#854d0e; --ta-orange-solid:#9a3412; --ta-pink-solid:#9d174d;
+ color-scheme:dark; background:var(--ta-canvas); color:var(--ta-text); min-height:100vh;
+}
+.tagent-theme[data-tagent-theme=light] {
+ --ta-canvas:#f1f5f9; --ta-surface:#fff; --ta-raised:#e7eef7;
+ --ta-text:#14243a; --ta-muted:#455870; --ta-line:#b8c6d8; --ta-input-border:#71839b;
+ --ta-blue:#1d4ed8; --ta-purple:#6d28d9; --ta-teal:#0f766e; --ta-cyan:#155e75;
+ --ta-green:#166534; --ta-red:#b91c1c; --ta-amber:#854d0e; --ta-orange:#9a3412; --ta-pink:#9d174d;
+ --ta-focus:#1d4ed8; --ta-map-land:#d6e7f7; --ta-map-line:#4a6988;
+ color-scheme:light;
+}
+.ta-workspace {background:var(--ta-canvas);color:var(--ta-text)}
+.ta-topbar {background:var(--ta-surface);border-color:var(--ta-line)}
+.ta-theme-switch {display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--ta-input-border);border-radius:12px;background:var(--ta-raised);flex-shrink:0}
+.ta-theme-switch button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:6px 10px;border-radius:8px;color:var(--ta-muted);font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap}
+.ta-theme-switch button[aria-pressed=true] {background:var(--ta-blue-solid);color:var(--ta-on-accent);box-shadow:0 1px 3px #0002}
+.tagent-theme :is(button,input,select,textarea,a,summary):focus-visible {outline:3px solid var(--ta-focus);outline-offset:3px}
+.tagent-theme :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea) {background-color:var(--ta-surface);color:var(--ta-text);border-color:var(--ta-input-border);max-width:100%;min-width:0}
+.tagent-theme :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select) {min-height:40px}
+.tagent-theme :is(input,textarea)::placeholder {color:var(--ta-muted);opacity:1}
+.tagent-theme :is(input[type=checkbox],input[type=radio],input[type=range]) {accent-color:var(--ta-blue-solid)}
+.tagent-theme input[type=file] {max-width:100%;color:var(--ta-text)}
+.tagent-theme input[type=file]::file-selector-button {background:var(--ta-raised);color:var(--ta-text);border:1px solid var(--ta-input-border);border-radius:8px;min-height:40px;padding:6px 12px;margin-right:8px}
+.tagent-theme option {background:var(--ta-surface);color:var(--ta-text)}
+.tagent-theme button:not([role=switch]):not(.h-5):not(.h-6) {min-height:40px;vertical-align:middle;line-height:1.35;max-width:100%}
+.tagent-theme button:disabled {cursor:not-allowed}
+.tagent-theme fieldset {min-width:0}
+.tagent-theme form.flex {align-items:flex-end;flex-wrap:wrap}
+.tagent-theme .ta-theme-switch button {min-height:36px}
+.tagent-theme :is(pre,code) {overflow-wrap:anywhere}
+.tagent-theme svg text {fill:var(--ta-muted)}
+.tagent-theme .leaflet-container {background:var(--ta-canvas)!important;color:var(--ta-text);font-family:inherit}
+.tagent-theme .tagent-map-county {fill:var(--ta-map-land);stroke:var(--ta-map-line)}
+.tagent-theme .tagent-map-positive {fill:var(--ta-green);stroke:var(--ta-green)}
+.tagent-theme .tagent-map-negative {fill:var(--ta-red);stroke:var(--ta-red)}
+.tagent-theme .tagent-map-unknown {fill:var(--ta-muted);stroke:var(--ta-muted)}
+.tagent-theme :is(.leaflet-tooltip,.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-bar a) {background:var(--ta-surface);color:var(--ta-text);border-color:var(--ta-input-border)}
+.tagent-theme .leaflet-tooltip {white-space:normal;max-width:260px}
+.tagent-theme .leaflet-bar a {display:flex;align-items:center;justify-content:center;min-width:40px;min-height:40px}
+/* Embedded housing tools use the same palette instead of their own theme. */
+.tagent-theme .property-portal {
+ --tolley-bg:var(--ta-canvas);--tolley-surface:var(--ta-surface);--tolley-raised:var(--ta-raised);
+ --tolley-text:var(--ta-text);--tolley-muted:var(--ta-muted);--tolley-accent:var(--ta-teal);--tolley-accent-hover:var(--ta-blue);
+ --tolley-on-accent:var(--ta-on-accent);--tolley-line:var(--ta-line);--housing-navy:var(--ta-text);
+ --housing-warning:var(--ta-raised);--housing-warning-text:var(--ta-amber);color:var(--ta-text);
+}
+/* Digest keeps its editorial typography, not a separate light-only skin. */
+.tagent-theme .digest-page {--dg-paper:var(--ta-surface);--dg-paper-2:var(--ta-raised);--dg-ink:var(--ta-text);--dg-muted:var(--ta-muted);--dg-navy:var(--ta-text);--dg-amber:var(--ta-amber);--dg-amber-soft:var(--ta-raised);--dg-green:var(--ta-green);--dg-line:var(--ta-line)}
+.tagent-theme .dg-sheet {border-color:var(--ta-line);box-shadow:0 12px 40px #0001}
+.tagent-theme :is(.shop-card,.shop-admin-form,.shop-header) {background:var(--ta-surface);border-color:var(--ta-line);color:var(--ta-text)}
+.tagent-theme .shop-card:hover {border-color:var(--ta-input-border);box-shadow:0 8px 24px #0002}
+.tagent-theme :is(.shop-btn-primary,.shop-cta) {background:var(--ta-purple-solid);color:var(--ta-on-accent)}
+.tagent-theme .shop-btn-success {background:var(--ta-raised);color:var(--ta-green);border-color:var(--ta-green)}
+.tagent-theme .shop-btn-danger {background:var(--ta-raised);color:var(--ta-red);border-color:var(--ta-red)}
+.tagent-theme .shop-input {background:var(--ta-surface);color:var(--ta-text);border-color:var(--ta-input-border)}
+.tagent-theme .react-flow {--xy-background-color:var(--ta-canvas);--xy-node-background-color:var(--ta-surface);--xy-node-color:var(--ta-text);--xy-node-border:1px solid var(--ta-line);--xy-controls-button-background-color:var(--ta-surface);--xy-controls-button-color:var(--ta-text);--xy-controls-button-border-color:var(--ta-line);--xy-minimap-background-color:var(--ta-surface)}
+.tagent-theme .react-flow__controls-button {fill:var(--ta-text)}
+@media(max-width:640px){.ta-topbar {gap:8px}.ta-topbar>button {min-width:80px}.ta-theme-switch button {padding-inline:7px}.tagent-theme form.flex>* {max-width:100%}.tagent-theme :is(td,th) {overflow-wrap:anywhere}}
+@media(prefers-reduced-motion:reduce){.tagent-theme * {scroll-behavior:auto!important;transition-duration:0s!important}}
+.tagent-theme :is(.shop-stat,.shop-upload-zone,.shop-pin-card,.shop-tabs,.shop-category-pill) {background:var(--ta-raised);color:var(--ta-text);border-color:var(--ta-line)}
+.tagent-theme :is(.shop-tab,.shop-btn-disabled) {color:var(--ta-muted)}
+.tagent-theme .shop-tab.is-active {color:var(--ta-purple);background:var(--ta-raised)}
+.tagent-theme :is(.shop-btn-sold,.shop-btn-delete) {background:var(--ta-raised);border-color:var(--ta-line)}
+.tagent-theme .shop-btn-sold {color:var(--ta-green)}
+.tagent-theme .shop-btn-delete {color:var(--ta-red)}
+.tagent-theme :is(.shop-category-pill.is-active,.dg-btn,.dg-score) {background:var(--ta-blue-solid);color:var(--ta-on-accent)}
+.tagent-theme .dg-btn:hover:not(:disabled) {background:var(--ta-purple-solid)}
+.tagent-theme [data-mortgage-calculator][data-theme] {--bg:var(--ta-canvas);--surface:var(--ta-surface);--soft:var(--ta-raised);--ink:var(--ta-text);--muted:var(--ta-muted);--border:var(--ta-input-border);--accent:var(--ta-teal);--accent-soft:var(--ta-raised);color-scheme:inherit}
+.tagent-theme .homepage {background:var(--ta-canvas);color:var(--ta-text)}
+.tagent-theme .homepage>nav>div {background:var(--ta-surface);border-color:var(--ta-line);gap:12px;flex-wrap:wrap;border-radius:18px}
+@media(max-width:1100px){.tagent-theme .homepage>nav .md\:flex {gap:10px}.tagent-theme .homepage>nav>div {padding-inline:12px}}
+
+.tagent-theme .ta-primary {background:var(--ta-amber-solid);color:var(--ta-on-accent)}
+.tagent-theme .ta-primary:hover {background:var(--ta-orange-solid)}
+body:has(.tagent-theme) {padding-bottom:0;background:#0b1220}
+body:has(.tagent-theme[data-tagent-theme=light]) {background:#f1f5f9}
+body:has(.tagent-theme) .company-contact-footer {background:#111c2e;color:#b5c3d7;border-color:#405571}
+body:has(.tagent-theme[data-tagent-theme=light]) .company-contact-footer {background:#fff;color:#455870;border-color:#b8c6d8}
+body:has(.tagent-theme) .company-contact-footer a {color:inherit}
+.tagent-theme .dg-sample-band {background:var(--ta-raised)}
+
+.tagent-theme .homepage [class*="bg-[linear-gradient"] {background:var(--ta-surface)}
+.tagent-theme[data-tagent-theme=light] .homepage [class*="shadow-"] {box-shadow:0 8px 28px #14243a14}
+.tagent-theme[data-tagent-theme=light] .ta-hero:before {background:radial-gradient(ellipse at 70% 30%,#bfdbfe66,transparent 65%)}
+.tagent-theme .homepage nav[aria-label] {background:var(--ta-surface)}
+.tagent-theme .leaflet-control-attribution {background:var(--ta-surface);color:var(--ta-muted)}
+.tagent-theme .leaflet-control-attribution a {color:var(--ta-blue)}
+
+@media print {
+ .tagent-theme {--ta-canvas:#fff;--ta-surface:#fff;--ta-raised:#f1f5f9;--ta-text:#14243a;--ta-muted:#455870;--ta-input-border:#71839b;--ta-line:#b8c6d8;--ta-teal:#0f766e;color-scheme:light}
+ .ta-theme-switch {display:none}
+}

@@ -1,4 +1,5 @@
 "use client";
+import {ThemeSwitch,useTagentTheme} from "@/components/leads/theme/ThemeProvider";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ export default function MortgageCalculator() {
   const [input, setInput] = useState<MortgageInputs>(DEFAULT_MORTGAGE);
   const [tab, setTab] = useState<"mortgage" | "heloc">("mortgage");
   const [heloc, setHeloc] = useState<HelocInputs>(DEFAULT_HELOC);
+  const sharedTheme=useTagentTheme();
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
   const [ready, setReady] = useState(false);
   const [shareMessage, setShareMessage] = useState("");
@@ -83,11 +85,11 @@ export default function MortgageCalculator() {
   const colors = ["#11a896", "#7197e5", "#b396df", "#e5b66b", "#92a6aa"];
   const parts = [result.pi, result.taxes, result.insurance, result.mi, input.hoa];
   const presets = [...new Set([loan.minimum, 5, 10, 20])];
-  return <div className={styles.calculator} data-theme={theme} data-mortgage-calculator data-ready={ready}>
+  return <div className={styles.calculator} data-theme={sharedTheme?.theme||theme} data-mortgage-calculator data-ready={ready}>
     <a className={styles.skip} href={tab === "heloc" ? "#heloc-inputs" : "#calculator-inputs"}>Skip to calculator</a>
     <header className={styles.header}>
       <Link href="/agent" className={styles.brand}><span className={styles.brandMark}><Icon name="home" /></span><span>T-AGENT<span className={styles.brandSub}>HOME FINANCING, SIMPLIFIED</span></span></Link>
-      <div className={styles.headerActions}><Link href="/agent" className={styles.backLink}>Back to Agent <span aria-hidden="true">↗</span></Link><button type="button" className={styles.themeButton} onClick={toggleTheme} aria-label="Switch light or dark appearance"><span className={styles.sun}><Icon name="sun" /></span><span className={styles.moon}><Icon name="moon" /></span></button></div>
+      <div className={styles.headerActions}><Link href="/agent" className={styles.backLink}>Back to Agent <span aria-hidden="true">↗</span></Link>{sharedTheme?<ThemeSwitch/>:<button type="button" className={styles.themeButton} onClick={toggleTheme} aria-label="Switch light or dark appearance"><span className={styles.sun}><Icon name="sun" /></span><span className={styles.moon}><Icon name="moon" /></span></button>}</div>
     </header>
     <main className={styles.main}>
       <div className={styles.intro}><span className={styles.eyebrow}><span /> A LITTLE CLARITY FOR YOUR NEXT CHAPTER</span><h1>What could your<br className={styles.mobileBreak} /> payment be?</h1><p>A home you love. A payment you understand.<br className={styles.mobileBreak} /> Let’s find your comfortable.</p><span className={styles.freeBadge}>Free to use <span>·</span> No sign-in needed</span></div>

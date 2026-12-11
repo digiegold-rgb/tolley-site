@@ -44,7 +44,7 @@ export default function AnalyticsPage() {
         <ClickQualityCard days={days} />
       </div>
 
-      <div className="mt-6 flex gap-1 border-b border-white/10">
+      <div className="mt-6 flex flex-wrap gap-1 border-b border-white/10">
         <TabBtn active={tab === "visitors"} onClick={() => setTab("visitors")}>
           🧍 Visitors &amp; Funnel
         </TabBtn>

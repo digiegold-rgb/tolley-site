@@ -74,7 +74,7 @@ export default function OpenHouseManager() {
 
   return (
     <div className="space-y-6">
-      <div className="flex gap-1 border-b border-white/10 pb-1">
+      <div className="flex flex-wrap gap-1 border-b border-white/10 pb-1">
         {TABS.map((t) => (<button key={t.id} onClick={() => setTab(t.id)} className={`px-4 py-2 text-sm border-b-2 transition-colors ${tab === t.id ? "border-blue-400 text-blue-300 font-medium" : "border-transparent text-white/40 hover:text-white/60"}`}>{t.label}</button>))}
       </div>
 

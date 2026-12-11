@@ -93,7 +93,7 @@
 /* Motivation flag pills — same visual as the email */
 .dg-flag {
   background: var(--dg-amber-soft);
-  color: #9a4a00;
+  color: var(--ta-orange);
   padding: 2px 8px;
   border-radius: 8px;
   font-size: 11px;
@@ -140,7 +140,7 @@
 /* Form inputs */
 .dg-input {
   width: 100%;
-  background: #fff;
+  background: var(--ta-surface);
   border: 1px solid var(--dg-line);
   border-radius: 8px;
   padding: 0.7rem 0.9rem;
@@ -154,7 +154,7 @@
   box-shadow: 0 0 0 3px rgba(26, 58, 92, 0.12);
 }
 .dg-input::placeholder {
-  color: #9aa3ad;
+  color: var(--ta-muted);
 }
 
 /* FAQ */

@@ -120,13 +120,13 @@ export default function PeopleWorkspace(props: PeopleWorkspaceProps) {
   }, [activeId, props.clients]);
 
   return (
-    <div className="flex min-h-[60vh] gap-5">
+    <div className="flex flex-col md:flex-row min-h-[60vh] gap-5">
       {/* Smart lists sidebar */}
-      <aside className="w-56 shrink-0">
+      <aside className="w-full md:w-56 shrink-0">
         <div className="mb-2 px-2 text-[10px] font-medium uppercase tracking-wider text-white/30">
           Smart lists
         </div>
-        <nav className="space-y-0.5">
+        <nav className="grid grid-cols-2 gap-1 md:block md:space-y-0.5">
           {SMART_LISTS.map((list) => {
             const isActive = activeId === list.id;
             const count = list.count(props);
@@ -158,7 +158,7 @@ export default function PeopleWorkspace(props: PeopleWorkspaceProps) {
 
       {/* Main body */}
       <div className="min-w-0 flex-1">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap gap-3 items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold text-white">
               {SMART_LISTS.find((l) => l.id === activeId)?.label ?? "People"}

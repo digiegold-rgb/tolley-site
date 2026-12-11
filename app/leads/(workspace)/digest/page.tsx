@@ -74,7 +74,7 @@ function SampleLeadCard() {
       <div className="dg-sample-band absolute right-[-44px] top-[18px] rotate-45 px-12 py-1">
         <span
           className="text-[10px] font-bold uppercase tracking-[0.2em]"
-          style={{ color: "#9a4a00" }}
+          style={{ color: "var(--ta-orange)" }}
         >
           Sample
         </span>
@@ -107,7 +107,7 @@ function SampleLeadCard() {
         className="mt-4 rounded-md border-l-[3px] px-3 py-2 text-sm leading-relaxed"
         style={{
           borderColor: "var(--dg-navy)",
-          background: "#f1f5f9",
+          background: "var(--ta-raised)",
           color: "var(--dg-ink)",
           fontFamily: "var(--dg-serif)",
         }}
