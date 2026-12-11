@@ -57,7 +57,7 @@ def main():
  receipt=load(Path('/home/jelly/mls-grid/state/latest-run.json'))
  if receipt.get('state')=='complete' and (receipt.get('finishedAt')!=state.get('mlsCheckedAt') or state.get('mlsInventoryRevision')!=inventory_revision):
   target=ROOT/'deliveries/mls-exclusions.json'
-  run([sys.executable,str(OPS/'replica-exclusions.py'),'--replica','/home/jelly/mls-grid/state/listings.sqlite3','--receipt','/home/jelly/mls-grid/state/latest-run.json','--crosswalk',str(crosswalk),'--output',str(target)])
+  run([sys.executable,str(OPS/'replica-exclusions.py'),'--replica','/home/jelly/mls-grid/state/listings.sqlite3','--receipt','/home/jelly/mls-grid/state/latest-run.json','--crosswalk',str(crosswalk),'--city-crosswalk',str(baseline/'crosswalk.csv'),'--inventory-revision',inventory_revision,'--output',str(target)])
   run(NODE+['exclusions',str(target)]);state['mlsCheckedAt']=receipt['finishedAt'];state['mlsInventoryRevision']=inventory_revision;save(statefile,state)
  run(NODE+['work'])
 if __name__=='__main__':main()

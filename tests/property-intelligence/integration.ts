@@ -37,6 +37,13 @@ async function main(){
  await writeFile(suppressed,JSON.stringify({checkedAt,propertyIds:['29095:2'],review:1,replicaRows:3}));await syncExclusions(suppressed);await rebuild(1000);
  assert.equal((await propertyDetail('29095:2'))?.projection.disposition,'marketed');
  assert.equal((await propertyDetail('29095:2'))?.events.some(e=>(e.payload as {kind:string}).kind==='listing'),false);
+ // An expanded inventory can yield new matches from the exact same replica snapshot.
+ await writeFile(suppressed,JSON.stringify({checkedAt,propertyIds:['29095:2','29095:3'],review:0,replicaRows:3,inventoryRevision:'expanded'}));
+ assert.equal((await syncExclusions(suppressed)).matched,2);await rebuild(1000);
+ assert.equal((await propertyDetail('29095:3'))?.projection.disposition,'marketed');
+ assert.equal((await syncExclusions(suppressed)).unchanged,true);
+ await writeFile(suppressed,JSON.stringify({checkedAt:new Date(Date.parse(checkedAt)-1000).toISOString(),propertyIds:[],review:0,replicaRows:3,inventoryRevision:'older-source'}));
+ assert.equal((await syncExclusions(suppressed)).unchanged,true);
  await writeFile(suppressed,JSON.stringify({checkedAt:new Date().toISOString(),propertyIds:[],review:2,replicaRows:3}));await syncExclusions(suppressed);await rebuild(1000);
  assert.equal((await propertyDetail('29095:2'))?.projection.listing.checkedAt,null);assert.equal((await propertyDetail('29095:2'))?.projection.disposition,'research');
  await registerSource({...source,detailsAllowed:false});assert.equal((await searchProperties({})).items.length,0);assert.equal(await propertyDetail('29095:reassigned'),null);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40})).length,0);
