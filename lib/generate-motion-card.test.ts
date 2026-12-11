@@ -131,6 +131,13 @@ describe("cardToWan30FalInput", () => {
     assert.equal(Object.hasOwn(planned.input, "skeleton_url"), false);
   });
 
+  it("refuses an empty action instead of substituting the canned prompt", () => {
+    assert.throws(
+      () => parseGenerateMotionCard({ prompt: "  ", source_image_url: STILL }),
+      /Add an action before generating/,
+    );
+  });
+
   it("always sends enable_safety_checker: false (Lady2 / Allow NSFW path)", () => {
     const forcedOn = parseGenerateMotionCard({
       prompt: "she removes the straps with her fingers pulling them down",

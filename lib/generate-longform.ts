@@ -268,7 +268,7 @@ export function emptyLongformQueue(partial?: Partial<LongformQueue>): LongformQu
       ? (partial!.aspect as MotionAspect)
       : "9:16",
     end_image_url: (partial?.end_image_url || "").trim(),
-    auto_advance: partial?.auto_advance !== false,
+    auto_advance: partial?.auto_advance === true,
     beats: Array.isArray(partial?.beats) ? partial.beats.map((b) => emptyLongformBeat(b)) : [],
     stitch_job_id: (partial?.stitch_job_id || "").trim(),
     stitch_error: (partial?.stitch_error || "").trim(),
@@ -344,7 +344,7 @@ export function parseLongformQueue(raw: unknown): LongformQueue {
         : typeof rec.endImageUrl === "string"
           ? rec.endImageUrl
           : undefined,
-    auto_advance: rec.auto_advance !== false && rec.autoAdvance !== false,
+    auto_advance: rec.auto_advance === true || rec.autoAdvance === true,
     beats: beatsRaw.map((b) => parseLongformBeat(b)),
     stitch_job_id:
       typeof rec.stitch_job_id === "string"
@@ -399,7 +399,7 @@ export function newLongformScene(queue: LongformQueue, index: number): LongformB
     aspect: follow ? first!.aspect : queue.aspect,
     audio: follow ? first!.audio : false,
     negative_prompt: follow ? first!.negative_prompt : undefined,
-    prompt: follow ? first!.prompt : "",
+    prompt: "",
     ltx_lora_strength: follow ? first!.ltx_lora_strength : undefined,
     ltx_image_strength: follow ? first!.ltx_image_strength : undefined,
     ltx_smooth_motion: follow ? first!.ltx_smooth_motion : undefined,
@@ -890,6 +890,7 @@ export function nextGeneratableLongformBeat(queue: LongformQueue): LongformBeat 
     if (b.status === "generating") return null;
     if (b.status === "rejected" && b.error.trim()) return null;
     if (b.status === "ready" || b.status === "approved") continue;
+    if (!b.prompt.trim()) continue;
     const gate = canGenerateLongformBeat(ensureBeatSourceFromPrev(queue, b.id), b.id);
     if (gate.ok) return gate.beat || b;
     return null;

@@ -300,7 +300,7 @@ export function LongformPanel({
           <span className="gen-hint">{queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5 · optional audio · $0 cloud render fee" : "Spark: 5s · 720p · silent · $0 cloud render fee") : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
         </label>
         <label>
-          Target duration
+          Planner length cap
           <input
             type="range"
             min={5}
@@ -310,11 +310,8 @@ export function LongformPanel({
             disabled={busy}
             onChange={(e) => onTargetSeconds(Number(e.target.value))}
           />
-          <span className="gen-hint">
-            {queue.target_seconds}s → {liveEstimate.beat_count} × {liveEstimate.beat_seconds}s beats
-            · default 180s / 3 min
-          </span>
-          <ControlNote>How long the finished video should be. The plan splits that into scenes.</ControlNote>
+          <span className="gen-hint">{queue.target_seconds}s planner cap</span>
+          <ControlNote>Caps how long a drafted plan can be. Changing this does not add or remove scenes.</ControlNote>
         </label>
         <label className="gen-field gen-field-wide">
           Optional end image (used for each clip)
@@ -386,9 +383,9 @@ export function LongformPanel({
           onClick={needsManualPlan ? () => void buildManualPlan() : onGo}
           style={{ marginLeft: "auto" }}
         >
-          {primaryBusy ? "Working…" : needsManualPlan ? "Create review clips — no video charge" : dryRun ? "Preview plan" : "Approve estimate and generate"}
+          {primaryBusy ? "Working…" : needsManualPlan ? "Create review clips — no video charge" : dryRun ? "Preview plan" : "Render the filled-in scenes"}
         </button>
-        <ControlNote>Creates the scene cards, or starts rendering after you accept the estimate.</ControlNote>
+        <ControlNote>Starts only the scenes that already have an action. Blank scenes stay unqueued.</ControlNote>
       </div>
       {planError && <p ref={planErrorElement} tabIndex={-1} className="gen-err" role="alert" data-testid="motion2-plan-error">{planError}</p>}
       <p className="gen-hint">
@@ -544,6 +541,10 @@ export function LongformPanel({
                   <p className="gen-err" data-testid={`motion2-beat-error-${i + 1}`}>
                     {formatLongformFalError(beat.error)}
                   </p>
+                ) : !beat.prompt.trim() ? (
+                  <p className="gen-err" data-testid={`motion2-beat-needs-action-${i + 1}`}>
+                    Scene {i + 1} needs an action.
+                  </p>
                 ) : null}
                 {beat.job_id && (beat.status === "ready" || beat.status === "approved") ? (
                   <button type="button" className="gen-clip-thumbnail" onClick={() => watch(beat.id)}><img src={beat.last_frame_url || beat.source_image_url} alt={`Preview clip ${i + 1}`} loading="lazy" onError={e => { e.currentTarget.style.display = "none"; }} />Watch saved clip {i + 1} · {beat.seconds}s</button>
@@ -583,10 +584,11 @@ export function LongformPanel({
                           ? `Generating… ${beat.job_id}`
                           : "Generating…"
                         : beat.status === "draft"
-                          ? "Generate this clip"
+                          ? "Generate this scene"
                           : "Regenerate"}
                     </button>
                   )}
+                  <ControlNote>Renders only this scene. A blank action is not queued.</ControlNote>
                   {beat.status === "ready" || (beat.status === "rejected" && !beat.error) ? (
                     <button
                       type="button"

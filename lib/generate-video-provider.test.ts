@@ -16,7 +16,7 @@ test("mixed video and last-frame outputs retain their own media types behind gat
 
 test("switching provider preserves every saved take and approval, and old queues keep fal", () => {
   const before = emptyLongformQueue({ source_image_url: "https://example.com/still.png", stitch_job_id: "existing-export",
-    beats: [emptyLongformBeat({ status: "approved", job_id: "saved-fal", last_frame_url: "/api/generate/jobs/saved-fal/image?i=1" }), emptyLongformBeat({ seconds: 5 })] });
+    beats: [emptyLongformBeat({ status: "approved", job_id: "saved-fal", last_frame_url: "/api/generate/jobs/saved-fal/image?i=1" }), emptyLongformBeat({ seconds: 5, prompt: "She walks to the stairs and looks back." })] });
   const next = reconcileSceneEdits(before, applyLongformSettings(before, parseLongformQueue({ ...before, provider: "modal" })));
   assert.deepEqual(next.beats, before.beats);
   assert.equal(next.stitch_job_id, "existing-export");
