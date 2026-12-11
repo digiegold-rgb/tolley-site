@@ -130,7 +130,7 @@ observations and visibly dated results; listing verification becomes unknown
 when coverage expires. Retractions hide current records while preserving internal
 versions subject to the source's retention agreement.
 
-Import batches are 200 records. Projection batches are 200 properties, capped at
+Import batches are 200 records. Projection batches are 1,000 properties, capped at
 100,000 observations; an oversized batch fails visibly instead of consuming
 unbounded memory. Only changed properties and time-dependent projections are
 recomputed. Public market/map summaries are precomputed outside web requests.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Load a reconciled metro capture under the shared property worker lock.
-Usage (with worker environment configured): metro-load.py CAPTURE_DIRECTORY
+Usage (with worker environment configured): metro-load.py CAPTURE_DIRECTORY [--finish]
 This imports the internal source manifest; it does not grant display rights.
 """
 import fcntl,hashlib,json,os,subprocess,sys
@@ -18,9 +18,10 @@ def main():
  def run(args):subprocess.run(args,check=True)
  with (ROOT/'worker.lock').open('a') as lock:
   fcntl.flock(lock,fcntl.LOCK_EX)
-  run(node+['source',str(directory/'source.json')])
-  run(node+['work']) # Rebuild the existing public summary after registry invalidation.
-  run(node+['import',manifest['id'],str(canonical)])
+  if '--finish' not in sys.argv[2:]:
+   run(node+['source',str(directory/'source.json')])
+   run(node+['work']) # Rebuild the existing public summary after registry invalidation.
+   run(node+['import',manifest['id'],str(canonical)])
   run(node+['verify-import',manifest['id'],str(canonical)])
   run(node+['work'])
   marker=ROOT/'metro-baseline.json';tmp=marker.with_suffix('.tmp')

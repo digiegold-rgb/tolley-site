@@ -4,7 +4,7 @@ export async function rebuild(limit=1000){
  const db=researchDB();let processed=0;
  while(processed<limit){
  const done=await db.$transaction(async tx=>{
- const dirty=await tx.$queryRaw<{property_id:string}[]>`SELECT property_id FROM intelligence.dirty ORDER BY queued_at FOR UPDATE SKIP LOCKED LIMIT ${Math.min(200,limit-processed)}`;
+ const dirty=await tx.$queryRaw<{property_id:string}[]>`SELECT property_id FROM intelligence.dirty ORDER BY queued_at FOR UPDATE SKIP LOCKED LIMIT ${Math.min(1000,limit-processed)}`;
  if(!dirty.length)return 0;const ids=dirty.map(d=>d.property_id);
  const rows=await tx.$queryRaw<{property_id:string;source_id:string;record_id:string;county:string;parcel:string;effective_at:Date;recorded_at:Date;source_url:string;match:'exact_parcel'|'review';deleted:boolean;payload:Observation['payload']}[]>`
  SELECT o.* FROM intelligence.observation o JOIN intelligence.source s ON s.id=o.source_id AND s.enabled
