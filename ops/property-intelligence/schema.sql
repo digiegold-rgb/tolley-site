@@ -103,3 +103,11 @@ CREATE TABLE IF NOT EXISTS intelligence.county_feed (
  source_id text PRIMARY KEY,retrieved_at timestamptz NOT NULL,rows int NOT NULL,
  aggregate_allowed boolean NOT NULL DEFAULT false,details_allowed boolean NOT NULL DEFAULT false
 );
+CREATE TABLE IF NOT EXISTS intelligence.property_geography (
+ property_id text PRIMARY KEY,city text,postal_code text,source_id text NOT NULL,
+ observed_at timestamptz NOT NULL,source_url text NOT NULL
+);
+CREATE INDEX IF NOT EXISTS geography_postal ON intelligence.property_geography(postal_code,property_id);
+CREATE INDEX IF NOT EXISTS geography_city ON intelligence.property_geography(lower(city),property_id);
+
+CREATE INDEX IF NOT EXISTS property_priority_page ON intelligence.property(tax_priority DESC,id);

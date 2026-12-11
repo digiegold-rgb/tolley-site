@@ -80,6 +80,7 @@ def main():
  save(root/'change-review.json',report)
  if report['changed']:
   run(NODE+['import','metro-public-records-internal',str(root/'delta.jsonl')]);run(NODE+['verify-import','metro-public-records-internal',str(root/'delta.jsonl')])
+ run([sys.executable,str(OPS/'geography.py'),str(root),str(root/'geography.jsonl')]);run(NODE+['geography',str(root/'geography.jsonl')])
  enrichment(root,root/'enrichment.jsonl');run(NODE+['enrichment',str(root/'enrichment.jsonl')]);run(NODE+['work'])
  state.update(directory=str(root),checkedAt=now.isoformat(),changed=report['changed'],missingForReview=len(report['missing']),week=local.strftime('%G-%V'),weeklyDue=sunday.isoformat())
  if monthly or a.force:state['month']=local.strftime('%Y-%m')

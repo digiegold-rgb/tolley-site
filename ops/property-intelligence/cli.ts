@@ -1,3 +1,4 @@
+import {importGeography} from './geography';
 import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -20,6 +21,7 @@ async function main(){const [command,...args]=process.argv.slice(2);const db=res
  case 'verify-import':{const hash=createHash('sha256');for await(const chunk of createReadStream(args[1]))hash.update(chunk);const digest=hash.digest('hex');const [run]=await db.$queryRaw<{state:string;rejected:bigint}[]>`SELECT state,rejected FROM intelligence.import_run WHERE source_id=${args[0]} AND file_hash=${digest}`;if(!run||run.state!=='complete'||Number(run.rejected)>0)throw Error('Import incomplete or rejected records require review');return {verified:true};}
  case 'source':return {source:await registerSource(JSON.parse(await readFile(args[0],'utf8')))};
  case 'import':return importFile(args[0],args[1],Infinity,true,2000);
+ case 'geography':return importGeography(args[0]);
  case 'enrichment':return importEnrichment(args[0]);
  case 'research':return syncResearch(args[0]);
  case 'exclusions':return syncExclusions(args[0]);

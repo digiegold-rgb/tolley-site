@@ -1,4 +1,7 @@
 [
+  {"file":"app/leads/(workspace)/tools/property-intelligence/page.tsx","path":"/leads/tools/property-intelligence","audience":"private","discovery":"unlisted"},
+  {"file":"app/api/leads/property-intelligence/route.ts","path":"/api/leads/property-intelligence","audience":"private","discovery":"unlisted"},
+  {"file":"app/api/svc/property-intelligence/route.ts","path":"/api/svc/property-intelligence","audience":"private","discovery":"unlisted"},
   {"file":"app/hq/property-intelligence/page.tsx","path":"/hq/property-intelligence","audience":"private","discovery":"unlisted"},
   {"file":"app/api/hq/property-intelligence/route.ts","path":"/api/hq/property-intelligence","audience":"private","discovery":"unlisted"},
   {"file":"app/bob2/page.tsx","path":"/bob2","audience":"supporting","discovery":"unlisted"},

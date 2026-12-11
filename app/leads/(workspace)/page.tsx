@@ -1,3 +1,4 @@
+import PropertyUpdates from "@/components/leads/property-updates";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -30,5 +31,5 @@ export default async function TodayPage() {
       <div className="mt-5 flex gap-5"><Link href="/leads" className="text-teal-300 underline">Try again</Link><Link href="/leads/clients" className="text-teal-300 underline">Open contacts</Link></div>
     </section>;
   }
-  return <DailyDesk data={data} owner={owner} />;
+  return <>{owner&&!session.impersonatedBy&&<PropertyUpdates subscriberId={sub.id}/>}<DailyDesk data={data} owner={owner} /></>;
 }
