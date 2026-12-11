@@ -11,7 +11,7 @@ export async function propertyRevision(){
 }
 function fact(row:Row):PropertyFact{
  const p=row.projection;const value={id:row.id,county:row.county,address:p.address||row.id,disposition:p.disposition,ownerType:p.owner?.ownerType||'unknown',ownerName:p.owner?.owner||null,units:p.inventory?.units??null,permitCount:p.permits.length,taxPriority:p.taxPriority,financing:p.financing,inventoryAsOf:p.inventoryAsOf,evaluatedAt:p.evaluatedAt,sourceIds:p.sources,city:row.city,zip:row.postal_code,yearBuilt:null,assessedValue:null,assessmentYear:null,askingPrice:null,estimatedDebt:p.estimatedDebt,equity:p.equity,reasons:[p.disposition.replaceAll('_',' '),...(p.permits.length?['Issued permit evidence; completion and seller intent unverified']:[]),...(p.taxPriority?['Documented unpaid tax years; mortgage arrears not established']:[])],missing:['Asking price / willingness to sell','Current mortgage information',...(p.taxes.length?[]:['Verified unpaid-tax balances']),...(!row.postal_code?['Verified postal ZIP']:[])]};
- return {...value,fingerprint:hash({...value,evaluatedAt:undefined})};
+ return {...value,fingerprint:hash({...value,evaluatedAt:undefined,evidence:{...p,evaluatedAt:undefined,listing:{...p.listing,checkedAt:undefined}}})};
 }
 // Read-time policy checks prevent stale materialized rows from surviving source disablement.
 const rights=`p.source_ids<>ARRAY[]::text[] AND NOT EXISTS(SELECT 1 FROM unnest(p.source_ids) sid LEFT JOIN intelligence.source s ON s.id=sid WHERE s.id IS NULL OR NOT s.enabled)`;
