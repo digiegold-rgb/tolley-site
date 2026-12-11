@@ -99,3 +99,5 @@ body:has(.tagent-theme) .company-contact-footer a {color:inherit}
  .tagent-theme {--ta-canvas:#fff;--ta-surface:#fff;--ta-raised:#f1f5f9;--ta-text:#14243a;--ta-muted:#455870;--ta-input-border:#71839b;--ta-line:#b8c6d8;--ta-teal:#0f766e;color-scheme:light}
  .ta-theme-switch {display:none}
 }
+html:has(.tagent-theme) {color-scheme:dark}
+html:has(.tagent-theme[data-tagent-theme=light]) {color-scheme:light}
