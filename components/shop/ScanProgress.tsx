@@ -116,8 +116,9 @@ export function ScanProgress({ onComplete }: { onComplete?: () => void }) {
   }
 
   // Determine which phases are done
-  const completedPhases = new Set(progress?.phases.map((p) => p.phase) || []);
-  const latestPhase = progress?.phases[progress.phases.length - 1];
+  const phases = progress?.phases ?? [];
+  const completedPhases = new Set(phases.map((p) => p.phase));
+  const latestPhase = phases[phases.length - 1];
   const isRunning = scanning || progress?.running;
 
   const phasesCompleted = PHASE_ORDER.filter((p) => completedPhases.has(p)).length;
@@ -165,12 +166,12 @@ export function ScanProgress({ onComplete }: { onComplete?: () => void }) {
       )}
 
       {/* Phase list */}
-      {(isRunning || (progress && progress.phases.length > 0)) && (
+      {(isRunning || (progress && phases.length > 0)) && (
         <div className="mt-3 space-y-1 max-h-64 overflow-y-auto">
           {PHASE_ORDER.map((phaseKey) => {
             const phaseInfo = PHASE_LABELS[phaseKey];
             const isDone = completedPhases.has(phaseKey);
-            const phaseData = progress?.phases.filter((p) => p.phase === phaseKey);
+            const phaseData = phases.filter((p) => p.phase === phaseKey);
             const lastMessage = phaseData?.[phaseData.length - 1]?.message;
             const isCurrent = isRunning && !isDone && latestPhase &&
               PHASE_ORDER.indexOf(phaseKey) === PHASE_ORDER.indexOf(latestPhase.phase) + 1;

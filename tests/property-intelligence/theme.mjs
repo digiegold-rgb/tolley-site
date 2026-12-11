@@ -13,7 +13,7 @@ function walk(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isD
 const routes=walk('app/leads').concat(walk('app/agent')).filter(f=>f.endsWith('/page.tsx')).map(f=>f.replace(/^app/,'').replace(/\/\([^/]+\)/g,'').replace(/\/page.tsx$/,'')).filter(f=>!f.includes('['));
 const results=[];
 try {
- const {c,user,sub}=await login('owner-research-test@example.invalid');const p=await c.newPage();
+ const {c,user,sub}=await login('owner-research-test@example.invalid');const p=await c.newPage();let pageErrors=[];p.on('pageerror',e=>pageErrors.push(e.message));
  await db.listing.upsert({where:{id:'theme-listing'},create:{id:'theme-listing',mlsId:'theme-only',status:'Off Market',address:'100 Test Avenue',photoUrls:[]},update:{}});
  await db.lead.upsert({where:{id:'theme-lead'},create:{id:'theme-lead',ownerSubscriberId:sub.id,listingId:'theme-listing',ownerName:'Theme fixture'},update:{}});
  await db.dossierJob.upsert({where:{id:'theme-dossier'},create:{id:'theme-dossier',listingId:'theme-listing',status:'completed',stepsCompleted:[],stepsFailed:[],requestedBy:user.id},update:{}});
@@ -30,18 +30,23 @@ try {
  await c.addCookies([{name:'tagent-theme',value:theme,domain:'127.0.0.1',path:'/'}]);
  for(const route of (process.env.THEME_PATHS?.split(',')||routes)){
  try {
+ pageErrors=[];
  const response=await p.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});await p.waitForTimeout(650);
  const data=await p.evaluate(()=>({theme:document.querySelector('.tagent-theme')?.getAttribute('data-tagent-theme'),overflow:document.documentElement.scrollWidth>innerWidth+1,switches:document.querySelectorAll('[aria-label="T-Agent appearance"]').length,overflows:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2&&getComputedStyle(e).position!=='fixed'&&!e.closest('[class*="overflow"]');}).slice(0,6).map(e=>e.tagName+'.'+e.className)}));
- results.push({route,width,expectedTheme:theme,status:response.status(),final:new URL(p.url()).pathname,...data});console.log(JSON.stringify(results.at(-1)));
+ results.push({route,width,errors:pageErrors,expectedTheme:theme,status:response.status(),final:new URL(p.url()).pathname,...data});console.log(JSON.stringify(results.at(-1)));
  }catch(e){results.push({route,theme,error:e.message});console.log('ERROR '+route+': '+e.message);}
  }
  }
  }
- const failures=results.filter(r=>r.error||r.overflow||(r.status!==200&&!(r.route==='/agent/billma'&&r.status===404))||(r.status===200&&(r.theme!==r.expectedTheme||r.switches<1)));
+ const failures=results.filter(r=>r.error||r.errors?.length||r.overflow||(r.status!==200&&!(r.route==='/agent/billma'&&r.status===404))||(r.status===200&&(r.theme!==r.expectedTheme||r.switches<1)));
  assert.deepEqual(failures,[], 'Route theme/layout failures');
  await p.setViewportSize({width:320,height:844});
  await p.goto(base+'/leads/tools/property-intelligence');await p.getByRole('button',{name:'Light mode',exact:true}).click();await p.reload();assert.equal(await p.locator('.tagent-theme').getAttribute('data-tagent-theme'),'light');
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'320px overflow');
+ await p.getByRole('button',{name:/Search or run a command/}).click();
+ await p.getByRole('dialog',{name:'Command palette'}).waitFor();
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Command palette mobile overflow');
+ await p.keyboard.press('Escape');
  await p.screenshot({path:'/tmp/tagent-theme-mobile-light.png',fullPage:true});
  await p.setViewportSize({width:1440,height:1000});await p.screenshot({path:'/tmp/tagent-theme-desktop-light.png',fullPage:true});
  await p.getByRole('button',{name:'Dark mode',exact:true}).click();await p.screenshot({path:'/tmp/tagent-theme-desktop-dark.png',fullPage:true});
@@ -50,6 +55,7 @@ try {
  await p.getByRole('button',{name:'Light mode',exact:true}).click();
  await second.waitForFunction(()=>document.querySelector('.tagent-theme')?.getAttribute('data-tagent-theme')==='light');
  await second.goto(base+'/agent/calculator');assert.equal(await second.locator('.tagent-theme').getAttribute('data-tagent-theme'),'light');
+ await second.keyboard.press('Tab');
  await second.getByRole('button',{name:'Dark mode',exact:true}).focus();
  assert.equal(await second.getByRole('button',{name:'Dark mode',exact:true}).evaluate(e=>getComputedStyle(e).outlineStyle),'solid');
  await second.keyboard.press('Enter');assert.equal(await second.locator('.tagent-theme').getAttribute('data-tagent-theme'),'dark');

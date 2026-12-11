@@ -203,10 +203,10 @@ export default function EmailSequences() {
       </nav>
 
       {tab === "templates" && (
-        <section className="grid gap-4 sm:grid-cols-2">
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {TEMPLATES.map((tmpl, i) => (
-            <article key={i} className="bg-white/5 border border-white/10 rounded-xl p-5 space-y-3">
-              <header className="flex items-start justify-between gap-3">
+            <article key={i} className="min-w-0 bg-white/5 border border-white/10 rounded-xl p-5 space-y-3">
+              <header className="flex flex-wrap items-start justify-between gap-3">
                 <h3 className="text-white font-semibold">{tmpl.name}</h3>
                 <span className={`text-xs px-2.5 py-1 rounded-full whitespace-nowrap ${TARGET_COLORS[tmpl.target] || "bg-white/10 text-white/60"}`}>
                   {tmpl.target}

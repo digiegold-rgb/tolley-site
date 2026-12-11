@@ -50,7 +50,7 @@
 .tagent-theme .property-portal {
  --tolley-bg:var(--ta-canvas);--tolley-surface:var(--ta-surface);--tolley-raised:var(--ta-raised);
  --tolley-text:var(--ta-text);--tolley-muted:var(--ta-muted);--tolley-accent:var(--ta-teal);--tolley-accent-hover:var(--ta-blue);
- --tolley-on-accent:var(--ta-on-accent);--tolley-line:var(--ta-line);--housing-navy:var(--ta-text);
+ --tolley-on-accent:var(--ta-surface);--tolley-line:var(--ta-line);--housing-navy:var(--ta-text);
  --housing-warning:var(--ta-raised);--housing-warning-text:var(--ta-amber);color:var(--ta-text);
 }
 /* Digest keeps its editorial typography, not a separate light-only skin. */
@@ -92,8 +92,8 @@ body:has(.tagent-theme) .company-contact-footer a {color:inherit}
 .tagent-theme[data-tagent-theme=light] .homepage [class*="shadow-"] {box-shadow:0 8px 28px #14243a14}
 .tagent-theme[data-tagent-theme=light] .ta-hero:before {background:radial-gradient(ellipse at 70% 30%,#bfdbfe66,transparent 65%)}
 .tagent-theme .homepage nav[aria-label] {background:var(--ta-surface)}
-.tagent-theme .leaflet-control-attribution {background:var(--ta-surface);color:var(--ta-muted)}
-.tagent-theme .leaflet-control-attribution a {color:var(--ta-blue)}
+.tagent-theme .leaflet-container .leaflet-control-attribution {background:var(--ta-surface);color:var(--ta-muted)}
+.tagent-theme .leaflet-container .leaflet-control-attribution a {color:var(--ta-blue)}
 
 @media print {
  .tagent-theme {--ta-canvas:#fff;--ta-surface:#fff;--ta-raised:#f1f5f9;--ta-text:#14243a;--ta-muted:#455870;--ta-input-border:#71839b;--ta-line:#b8c6d8;--ta-teal:#0f766e;color-scheme:light}

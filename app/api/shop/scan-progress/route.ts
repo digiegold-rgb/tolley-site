@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
       });
 
   if (!latestRun) {
-    return NextResponse.json({ running: false, activities: [] });
+    return NextResponse.json({ running: false, status: "idle", activities: [], phases: [] });
   }
 
   // Get progress activities since the run started

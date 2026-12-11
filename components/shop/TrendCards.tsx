@@ -26,11 +26,11 @@ interface TrendsResponse {
 }
 
 const SIGNAL_STYLES: Record<string, { icon: string; color: string; label: string }> = {
-  hot_category: { icon: "🔥", color: "#EF4444", label: "Hot Category" },
-  price_spike: { icon: "📈", color: "#22C55E", label: "Price Spike" },
-  sell_through_high: { icon: "⚡", color: "#FACC15", label: "High Sell-Through" },
-  seasonal_peak: { icon: "📅", color: "#3B82F6", label: "Seasonal Peak" },
-  viral: { icon: "🌊", color: "#8B5CF6", label: "Viral" },
+  hot_category: { icon: "🔥", color: "var(--ta-red, #EF4444)", label: "Hot Category" },
+  price_spike: { icon: "📈", color: "var(--ta-green, #22C55E)", label: "Price Spike" },
+  sell_through_high: { icon: "⚡", color: "var(--ta-amber, #FACC15)", label: "High Sell-Through" },
+  seasonal_peak: { icon: "📅", color: "var(--ta-blue, #3B82F6)", label: "Seasonal Peak" },
+  viral: { icon: "🌊", color: "var(--ta-purple, #8B5CF6)", label: "Viral" },
 };
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -138,7 +138,7 @@ export function TrendCards() {
             return (
               <span key={bt.type} className="flex items-center gap-1 text-xs">
                 <span>{style?.icon || "?"}</span>
-                <span style={{ color: style?.color || "#fff" }}>{bt.count}</span>
+                <span style={{ color: style?.color || "var(--ta-text, #fff)" }}>{bt.count}</span>
               </span>
             );
           })}
