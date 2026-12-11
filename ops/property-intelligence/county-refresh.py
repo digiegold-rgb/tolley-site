@@ -56,6 +56,9 @@ def main():
  sunday=(local-timedelta(days=(local.weekday()+1)%7)).replace(hour=2,minute=0,second=0,microsecond=0)
  if sunday>local:sunday-=timedelta(days=7)
  weekly=a.weekly or state.get('weeklyDue')!=sunday.isoformat()
+ if not state.get('month'):
+  previous_marc=load(old/'marc-regional-parcels'/'receipt.json')
+  state['month']=datetime.fromisoformat(previous_marc['capturedAt'].replace('Z','+00:00')).astimezone(ZoneInfo('America/Chicago')).strftime('%Y-%m')
  month_due=local.replace(day=1,hour=3,minute=0,second=0,microsecond=0)
  monthly=not a.weekly and local>=month_due and state.get('month')!=local.strftime('%Y-%m')
  if not(a.force or weekly or monthly):return
