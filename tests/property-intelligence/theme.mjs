@@ -35,7 +35,7 @@ try {
  for(const route of (process.env.THEME_PATHS?.split(',')||routes)){
  try {
  pageErrors=[];
- const response=await p.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});await p.waitForTimeout(650);
+ const response=await p.goto(base+route,{waitUntil:'networkidle',timeout:120000});await p.waitForTimeout(100);
  const data=await p.evaluate(()=>({theme:document.querySelector('.tagent-theme')?.getAttribute('data-tagent-theme'),overflow:document.documentElement.scrollWidth>innerWidth+1,switches:document.querySelectorAll('[aria-label="T-Agent appearance"]').length,overflows:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2&&getComputedStyle(e).position!=='fixed'&&!e.closest('[class*="overflow"]');}).slice(0,6).map(e=>e.tagName+'.'+e.className)}));
  results.push({route,width,errors:pageErrors,expectedTheme:theme,status:response.status(),final:new URL(p.url()).pathname,...data});console.log(JSON.stringify(results.at(-1)));
  }catch(e){results.push({route,theme,error:e.message});console.log('ERROR '+route+': '+e.message);}
