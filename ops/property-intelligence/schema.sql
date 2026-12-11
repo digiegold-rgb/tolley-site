@@ -70,3 +70,36 @@ CREATE TABLE IF NOT EXISTS intelligence.listing_exclusion (
 CREATE TABLE IF NOT EXISTS intelligence.local_sync (
  id text PRIMARY KEY, checked_at timestamptz NOT NULL, receipt jsonb NOT NULL
 );
+
+-- Internal research evidence. These tables are never queried by public DTOs.
+CREATE TABLE IF NOT EXISTS intelligence.replica_listing (
+ id text PRIMARY KEY, county text NOT NULL, address text NOT NULL, status text NOT NULL,
+ closed_on date, listed_on date, property_id text, candidates text[] NOT NULL,
+ fingerprint text NOT NULL, first_seen timestamptz NOT NULL, last_seen timestamptz NOT NULL,
+ present boolean NOT NULL DEFAULT true
+);
+CREATE INDEX IF NOT EXISTS replica_property ON intelligence.replica_listing(property_id);
+CREATE INDEX IF NOT EXISTS replica_review ON intelligence.replica_listing(id) WHERE present AND property_id IS NULL;
+CREATE TABLE IF NOT EXISTS intelligence.listing_transition (
+ listing_id text NOT NULL, observed_at timestamptz NOT NULL, from_status text,
+ to_status text NOT NULL, kind text NOT NULL, gap_hours double precision,
+ PRIMARY KEY(listing_id,observed_at)
+);
+CREATE INDEX IF NOT EXISTS transition_date ON intelligence.listing_transition(observed_at);
+CREATE TABLE IF NOT EXISTS intelligence.recent_sale (
+ property_id text PRIMARY KEY, closed_on date NOT NULL, checked_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS intelligence.county_enrichment (
+ source_id text NOT NULL, record_id text NOT NULL, property_id text,
+ fingerprint text NOT NULL, source_date timestamptz, observed_at timestamptz NOT NULL,
+ retrieved_at timestamptz NOT NULL, missing_since timestamptz, payload jsonb NOT NULL,
+ PRIMARY KEY(source_id,record_id)
+);
+CREATE INDEX IF NOT EXISTS enrichment_property ON intelligence.county_enrichment(property_id);
+CREATE TABLE IF NOT EXISTS intelligence.reviewed_market_exclusion (
+ property_id text PRIMARY KEY, checked_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS intelligence.county_feed (
+ source_id text PRIMARY KEY,retrieved_at timestamptz NOT NULL,rows int NOT NULL,
+ aggregate_allowed boolean NOT NULL DEFAULT false,details_allowed boolean NOT NULL DEFAULT false
+);

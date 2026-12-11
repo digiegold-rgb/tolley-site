@@ -1,0 +1,9 @@
+[Unit]
+Description=Check county research refresh schedule
+[Timer]
+OnCalendar=Sun *-*-* 02:00:00 America/Chicago
+OnCalendar=*-*-01 03:00:00 America/Chicago
+Persistent=true
+Unit=property-county-refresh.service
+[Install]
+WantedBy=timers.target

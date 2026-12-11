@@ -4,14 +4,16 @@ export async function rebuild(limit=1000){
  const db=researchDB();let processed=0;
  while(processed<limit){
  const done=await db.$transaction(async tx=>{
- const dirty=await tx.$queryRaw<{property_id:string}[]>`SELECT property_id FROM intelligence.dirty ORDER BY queued_at FOR UPDATE SKIP LOCKED LIMIT ${Math.min(200,limit-processed)}`;
+ const dirty=await tx.$queryRaw<{property_id:string}[]>`SELECT property_id FROM intelligence.dirty ORDER BY queued_at FOR UPDATE SKIP LOCKED LIMIT ${Math.min(1000,limit-processed)}`;
  if(!dirty.length)return 0;const ids=dirty.map(d=>d.property_id);
  const rows=await tx.$queryRaw<{property_id:string;source_id:string;record_id:string;county:string;parcel:string;effective_at:Date;recorded_at:Date;source_url:string;match:'exact_parcel'|'review';deleted:boolean;payload:Observation['payload']}[]>`
  SELECT o.* FROM intelligence.observation o JOIN intelligence.source s ON s.id=o.source_id AND s.enabled
  WHERE o.property_id=ANY(${ids}::text[]) AND NOT EXISTS(SELECT 1 FROM intelligence.observation n WHERE n.source_id=o.source_id AND n.record_id=o.record_id AND n.recorded_at>o.recorded_at) LIMIT 100001`;
  if(rows.length>100000)throw Error('Projection batch exceeds bounded history limit; reduce batch size and review oversized property histories');
- const exclusions=await tx.$queryRaw<{property_id:string;checked_at:Date}[]>`SELECT property_id,checked_at FROM intelligence.listing_exclusion WHERE property_id=ANY(${ids}::text[])`;
- const marketed=new Map(exclusions.map(e=>[e.property_id,{checkedAt:e.checked_at.toISOString()}]));
+ const exclusions=await tx.$queryRaw<{property_id:string;checked_at:Date}[]>`SELECT property_id,checked_at FROM intelligence.listing_exclusion WHERE property_id=ANY(${ids}::text[]) UNION SELECT property_id,checked_at FROM intelligence.reviewed_market_exclusion WHERE property_id=ANY(${ids}::text[])`;
+ const sales=await tx.$queryRaw<{property_id:string;closed_on:Date}[]>`SELECT property_id,closed_on FROM intelligence.recent_sale WHERE property_id=ANY(${ids}::text[])`;
+ const marketed=new Map<string,{checkedAt?:string;closedOn?:string}>(exclusions.map(e=>[e.property_id,{checkedAt:e.checked_at.toISOString()}]));
+ for(const sale of sales)marketed.set(sale.property_id,{...marketed.get(sale.property_id),closedOn:sale.closed_on.toISOString().slice(0,10)});
  const rights=await tx.$queryRaw<{id:string;aggregate_allowed:boolean;details_allowed:boolean}[]>`SELECT id,aggregate_allowed,details_allowed FROM intelligence.source WHERE enabled`;
  const sources=new Map(rights.map(r=>[r.id,r]));const groups=new Map<string,Observation[]>();
  for(const o of rows){const list=groups.get(o.property_id)||[];list.push({sourceId:o.source_id,recordId:o.record_id,county:o.county,parcel:o.parcel,effectiveAt:o.effective_at.toISOString(),recordedAt:o.recorded_at.toISOString(),sourceUrl:o.source_url,match:o.match,deleted:o.deleted,payload:o.payload});groups.set(o.property_id,list);}

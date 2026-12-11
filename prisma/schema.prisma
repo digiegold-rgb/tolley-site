@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  propertyResearchNotes PropertyResearchNote[]
+  propertyMatchReviews PropertyMatchReview[]
   clientDossiers HousingClientDossier[]
   buyerWorkspace BuyerWorkspace?
   id                   String               @id @default(cuid())
@@ -7439,4 +7441,26 @@ model BobResearchSnapshot {
   id String @id
   payload Json
   updatedAt DateTime @default(now())
+}
+
+// Owner research notes live in the application DB; parcel IDs belong to the separate research DB.
+model PropertyResearchNote {
+  user User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId String
+  propertyId String
+  list String @default("Watchlist")
+  note String @default("")
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+  @@id([ownerId, propertyId])
+}
+model PropertyMatchReview {
+  user User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerId String
+  listingId String
+  fingerprint String
+  propertyId String?
+  decision String
+  evidence String
+  updatedAt DateTime @default(now()) @db.Timestamptz(6)
+  @@id([ownerId, listingId])
 }

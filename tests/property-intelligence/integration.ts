@@ -11,14 +11,14 @@ import {searchProperties,propertyDetail,mapCells,readSummary} from '../../lib/pr
 async function main(){
  const url=new URL(process.env.PROPERTY_RESEARCH_DATABASE_URL!);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'55492');assert.equal(url.pathname,'/intelligence');
  const db=researchDB(),dir=await mkdtemp(join(tmpdir(),'bob-intelligence-'));process.env.PROPERTY_RESEARCH_ARCHIVE=dir;process.env.PROPERTY_INTELLIGENCE_ENABLED='1';
- await db.$executeRawUnsafe('TRUNCATE intelligence.source CASCADE');await db.$executeRawUnsafe('TRUNCATE intelligence.property,intelligence.dirty,intelligence.summary,intelligence.map_cell,intelligence.listing_exclusion,intelligence.local_sync');
+ await db.$executeRawUnsafe('TRUNCATE intelligence.source CASCADE');await db.$executeRawUnsafe('TRUNCATE intelligence.property,intelligence.dirty,intelligence.summary,intelligence.map_cell,intelligence.listing_exclusion,intelligence.local_sync,intelligence.recent_sale,intelligence.reviewed_market_exclusion,intelligence.replica_listing,intelligence.listing_transition,intelligence.county_enrichment');
  const source={id:'fixture',label:'Synthetic test records',kind:'bundle',counties:['29095'],enabled:true,aggregateAllowed:true,detailsAllowed:true,approvedAt:new Date().toISOString(),licenseNote:'Synthetic fixture, isolated database only'};
  await registerSource(source);
  const base={county:'29095',effectiveAt:'2026-01-01T00:00:00Z',recordedAt:'2026-01-01T00:00:00Z',sourceUrl:'https://example.org/fixture',match:'exact_parcel',deleted:false};
- const records=Array.from({length:210},(_,i)=>({...base,recordId:'parcel-'+i,parcel:String(i),payload:{kind:'inventory',address:i+' Test St',units:1,residential:true,newConstruction:false,lat:39,lng:-94.55,aliases:[],buildingCount:1}}));
+ const records=Array.from({length:1050},(_,i)=>({...base,recordId:'parcel-'+i,parcel:String(i),payload:{kind:'inventory',address:i+' Test St',units:1,residential:true,newConstruction:false,lat:39,lng:-94.55,aliases:[],buildingCount:1}}));
  const file=join(dir,'initial.jsonl');await writeFile(file,records.map(r=>JSON.stringify(r)).join('\n')+'\n');
  assert.equal((await importFile('fixture',file,1)).state,'interrupted');assert.equal((await importFile('fixture',file)).state,'complete');assert.equal((await importFile('fixture',file)).duplicate,true);
- assert.equal(await rebuild(1000),210);
+ assert.equal(await rebuild(1000),1000);assert.equal(await rebuild(1000),50);assert.equal(await rebuild(1000),0);
  const first=await searchProperties({county:'29095',limit:25});assert.equal(first.items.length,25);assert.ok(first.nextCursor);const second=await searchProperties({county:'29095',cursor:first.nextCursor,limit:25});assert.equal(new Set([...first.items,...second.items].map(p=>p.id)).size,50);
  assert.equal(first.items[0].listingVerification,'Listing status unverified');assert.equal(first.items[0].estimatedDebt,null);
  await assert.rejects(searchProperties({cursor:'not-a-cursor'}));
@@ -27,16 +27,23 @@ async function main(){
  const fix=join(dir,'correction.jsonl');await writeFile(fix,[correction,tax].map(r=>JSON.stringify(r)).join('\n'));
  await importFile('fixture',fix);await rebuild(1000);
  assert.equal(await propertyDetail('29095:0'),null);assert.equal((await propertyDetail('29095:reassigned'))?.projection.taxPriority,1);
- await summarize();const summary=await readSummary();assert.equal(summary.inventory,210);assert.equal(Object.values(summary.funnel).reduce((s,n)=>s+n,0),210);assert.equal(summary.metrics.newToday,null);
- assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,210);
+ await summarize();const summary=await readSummary();assert.equal(summary.inventory,1050);assert.equal(Object.values(summary.funnel).reduce((s,n)=>s+n,0),1050);assert.equal(summary.metrics.newToday,null);
+ assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,1050);
  const invalid=join(dir,'invalid.jsonl');await writeFile(invalid,JSON.stringify({...records[1],payload:{...records[1].payload,address:'conflict'}})+'\n'+JSON.stringify({...records[2],county:'00000'}));
  await importFile('fixture',invalid);const [run]=await db.$queryRaw<{rejected:bigint}[]>`SELECT rejected FROM intelligence.import_run WHERE archive_path IS NOT NULL ORDER BY started_at DESC LIMIT 1`;assert.equal(Number(run.rejected),2);
  const split=join(dir,'split.jsonl');await writeFile(split,JSON.stringify({...base,parcel:'1',recordId:'split-1',payload:{kind:'parcel_change',reason:'split',successors:['new-a','new-b']}}));
- await importFile('fixture',split);await rebuild(1000);await summarize();assert.equal((await readSummary()).inventory,209);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,209);assert.equal((await propertyDetail('29095:1'))?.projection.retired,true);
+ await importFile('fixture',split);await rebuild(1000);await summarize();assert.equal((await readSummary()).inventory,1049);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,1049);assert.equal((await propertyDetail('29095:1'))?.projection.retired,true);
  const suppressed=join(dir,'exclusions.json');const checkedAt=new Date(Date.now()-1000).toISOString();
  await writeFile(suppressed,JSON.stringify({checkedAt,propertyIds:['29095:2'],review:1,replicaRows:3}));await syncExclusions(suppressed);await rebuild(1000);
  assert.equal((await propertyDetail('29095:2'))?.projection.disposition,'marketed');
  assert.equal((await propertyDetail('29095:2'))?.events.some(e=>(e.payload as {kind:string}).kind==='listing'),false);
+ // An expanded inventory can yield new matches from the exact same replica snapshot.
+ await writeFile(suppressed,JSON.stringify({checkedAt,propertyIds:['29095:2','29095:3'],review:0,replicaRows:3,inventoryRevision:'expanded'}));
+ assert.equal((await syncExclusions(suppressed)).matched,2);await rebuild(1000);
+ assert.equal((await propertyDetail('29095:3'))?.projection.disposition,'marketed');
+ assert.equal((await syncExclusions(suppressed)).unchanged,true);
+ await writeFile(suppressed,JSON.stringify({checkedAt:new Date(Date.parse(checkedAt)-1000).toISOString(),propertyIds:[],review:0,replicaRows:3,inventoryRevision:'older-source'}));
+ assert.equal((await syncExclusions(suppressed)).unchanged,true);
  await writeFile(suppressed,JSON.stringify({checkedAt:new Date().toISOString(),propertyIds:[],review:2,replicaRows:3}));await syncExclusions(suppressed);await rebuild(1000);
  assert.equal((await propertyDetail('29095:2'))?.projection.listing.checkedAt,null);assert.equal((await propertyDetail('29095:2'))?.projection.disposition,'research');
  await registerSource({...source,detailsAllowed:false});assert.equal((await searchProperties({})).items.length,0);assert.equal(await propertyDetail('29095:reassigned'),null);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40})).length,0);

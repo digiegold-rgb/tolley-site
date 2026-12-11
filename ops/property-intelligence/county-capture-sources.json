@@ -1,0 +1,26 @@
+[
+  {
+    "id": "marc-regional-parcels",
+    "url": "https://gis2.marc2.org/arcgis/rest/services/LandUseDevelopment/DevelopmentByDecade/MapServer/10",
+    "geometry": true
+  },
+  {
+    "id": "clay-parcels",
+    "url": "https://services7.arcgis.com/3c8lLdmDNevrTlaV/ArcGIS/rest/services/ClayCountyParcelService/FeatureServer/0",
+    "geometry": true,
+    "fields": "objectid,parcel_id,prop_id,situs_display,situs_num,situs_street_prefx,situs_st_name,situs_street_sufix,situs_city,situs_zip,current_owner,co_owner"
+  },
+  {
+    "id": "jackson-assessor",
+    "url": "https://jcgis.jacksongov.org/arcgis/rest/services/ParcelViewer/ParcelsAscendRelate/MapServer/2",
+    "geometry": false,
+    "fields": "ESRI_OID,property_id,parcel_number,situs_address,situs_city,situs_zip,landuse_cd,landuse_cd_descr,year_built,num_families,owner_info,tax_year,Market_Value_Total,Assessed_Value_Total,recording_num,mtgco_name",
+    "identityField": "property_id"
+  },
+  {
+    "id": "leavenworth-parcels",
+    "url": "https://services9.arcgis.com/YvdlPN5z971EmeG3/ArcGIS/rest/services/Parcel_Boundaries/FeatureServer/0",
+    "geometry": true,
+    "fields": "OBJECTID,PID,PARCELNUM,FULL_PID,SiteAddr,Secured,LBCS,RP_AprTot"
+  }
+]

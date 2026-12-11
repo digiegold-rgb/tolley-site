@@ -27,3 +27,13 @@ test('assessor snapshot does not invent a purchase, and unknown units stay out o
  assert.equal(project([event({...home.payload,units:null,residential:null} as Payload)],now).disposition,'needs_review');
  assert.equal(project([{...home,recordedAt:'2023-01-01T00:00:00Z',effectiveAt:'2023-01-01T00:00:00Z'}],now).disposition,'needs_review');
 });
+
+test('MLS closing date is a separate 24-calendar-month screen with active precedence and evidence overrides',()=>{
+ assert.equal(project([home],now,{closedOn:'2024-12-10'}).disposition,'recent_purchase');
+ assert.equal(project([home],now,{closedOn:'2024-12-09'}).disposition,'research');
+ assert.equal(project([home],now,{closedOn:'2027-01-01'}).disposition,'research');
+ assert.equal(project([home,tax(2025)],now,{closedOn:'2026-01-01'}).disposition,'research');
+ assert.equal(project([home,tax(2025)],now,{closedOn:'2026-01-01',checkedAt:now.toISOString()}).disposition,'marketed');
+ assert.equal(project([home,purchase],now,{closedOn:'2020-01-01'}).disposition,'recent_purchase');
+ assert.equal(project([home],now,{closedOn:'2026-01-01'}).owner,null);
+});
