@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.109.1';
+export const APP_VERSION = '1.109.2';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.109.2', date: '2026-12-11', title: 'A simpler Generate page', items: ['Generate now starts with the working modes: Stills, Text to Image, Text to Video, Image to Video, Long form, and Cinema.', 'Reference, prompt, and the main settings come first. LoRA, seed, audio, and extra notes sit in a closed Advanced section.', 'Long-form scenes are cards with their own prompt, size, and length. Results stay in one strip, and the director chat opens only when you ask for it.'] },
   { version: '1.109.1', date: '2026-12-11', title: 'Generate only the scenes you ask for', items: ['Long form renders a scene only when you press Generate this scene or Render the filled-in scenes. A scene without an action stays unqueued.', 'The length control caps a drafted plan and does not add scenes. Motion asks for an action instead of filling a canned line. Switching generators clears the previous result.'] },
   { version: '1.109', date: '2026-12-11', title: 'A self-contained T-Agent investment workspace', items: ['Research notes, source health, match reviews, inquiries and client analyses now open directly inside T-Agent.', 'Added private account-saved investment portfolios, backup imports, profit maps and protection against conflicting edits.', 'Added coverage-qualified local market observations and repaired the general co-pilot model connection. Missing mortgage and tax feeds remain explicitly unknown.'] },
   { version: '1.108.1', date: '2026-12-11', title: 'Label the complete property inventory accurately', items: ['The T-Agent inventory total counts imported properties, including records whose residential scope still needs review.'] },

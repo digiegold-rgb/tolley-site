@@ -243,9 +243,7 @@ export function LongformPanel({
         {isLtx && <><label>Resolution for new LTX scenes <select aria-label="New LTX scene resolution" value={queue.ltx_resolution || "720p"} onChange={e=>void saveScenes({...queue,ltx_resolution:e.target.value as Ltx25Resolution,beat_seconds:5})}>
           {LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}{!ltxProfiles.some(p=>p.startsWith(res+":"))?" · unavailable":""}</option>)}
         </select></label>
-        <ControlNote>Size used for scenes you add after this. Saved scenes stay as they are until you apply it.</ControlNote>
-        <button type="button" onClick={()=>void saveScenes({...queue,beats:queue.beats.map(b=>b.status==="draft"&&!b.job_id?{...b,ltx_resolution:queue.ltx_resolution,seconds:queue.beat_seconds}:b)})}>Apply LTX settings to unrendered scenes</button>
-        <ControlNote>Copies this size and length onto scenes that have not rendered yet.</ControlNote>
+        <ControlNote>Size used for scenes you add after this. Each scene card has its own size.</ControlNote>
         <p className="gen-hint">Each scene has its own seed. New scenes start at 0. Change a scene seed to render a different composition.</p>
         <p className="gen-hint">4K upscaled renders at 1080p then resizes; it does not add native 4K detail. Mixed-resolution exports use the largest clip size, resizing smaller clips to fit.</p></>}
       </fieldset>
@@ -295,8 +293,7 @@ export function LongformPanel({
           Default segment length for new scenes
           <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy || isLtx} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
           {isLtx && <div className="gen-row">{LTX25_DURATION_OPTIONS.map(n=><button type="button" key={n} aria-pressed={queue.beat_seconds===n} disabled={busy || !ltxProfiles.includes(ltxProfile(queue.ltx_resolution || "720p",n))} onClick={()=>onBeatSeconds(n)}>{n}s</button>)}</div>}
-          <button type="button" disabled={busy} onClick={()=>saveScenes({...queue,beats:queue.beats.map(b=>b.status==="draft"&&!b.job_id?{...b,seconds:queue.beat_seconds}:b)})}>Apply duration to unrendered scenes</button>
-          <ControlNote>Default length for new scenes, and a button to copy it onto scenes that have not rendered.</ControlNote>
+          <ControlNote>Default length for new scenes. Each scene card has its own length.</ControlNote>
           <span className="gen-hint">{queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5 · optional audio · $0 cloud render fee" : "Spark: 5s · 720p · silent · $0 cloud render fee") : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
         </label>
         <label>
@@ -474,10 +471,13 @@ export function LongformPanel({
                   <ControlNote>Length of this scene. LTX uses the buttons, not the number box.</ControlNote>
                   {(isLtx ? LTX25_DURATION_OPTIONS : [2,3,5,10,15,30]).map(n=><button type="button" key={n} aria-pressed={beat.seconds===n} disabled={primaryBusy || (isLtx && !ltxProfiles.includes(ltxProfile(ltxSceneCard(beat).resolution,n)))} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
                   <ControlNote>Pick a tested length. Greyed-out lengths are not available for this size.</ControlNote>
-                  <label>Audio <select aria-label={`Clip ${i+1} audio`} disabled={primaryBusy} value={beat.audio?'on':'off'} onChange={e=>onPatch(beat.id,{audio:e.target.value==='on'})}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
-                  <ControlNote>Silent, or ask the model to create sound with the picture.</ControlNote>
                   {isLtx ? <label>Resolution <select aria-label={`Clip ${i+1} LTX resolution`} disabled={primaryBusy} value={ltxSceneCard(beat).resolution} onChange={e=>onPatch(beat.id,{ltx_resolution:e.target.value as Ltx25Resolution,seconds:5})}>{LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}</option>)}</select></label> : <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>}
                   <ControlNote>Picture size for this scene. Larger sizes take longer and more memory.</ControlNote>
+                  <details className="gen-advanced">
+                    <summary>Advanced</summary>
+                    <ControlNote>Audio, seed, LoRA strength, image lock, and smooth motion for this scene. Closed uses the current values.</ControlNote>
+                  <label>Audio <select aria-label={`Clip ${i+1} audio`} disabled={primaryBusy} value={beat.audio?'on':'off'} onChange={e=>onPatch(beat.id,{audio:e.target.value==='on'})}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
+                  <ControlNote>Silent, or ask the model to create sound with the picture.</ControlNote>
                   {isLtx && <label className="gen-seed-field">
                     Seed
                     <div className="gen-seed-row">
@@ -528,6 +528,7 @@ export function LongformPanel({
                       onChange={(checked) => onPatch(beat.id, { ltx_smooth_motion: checked })}
                     />
                   )}
+                  </details>
                   {!beat.audio && /\b(says?|speaks?|dialogue|whispers?)\b/i.test(beat.prompt) && <p>Dialogue is requested, but this scene is silent. Enable audio if you want speech.</p>}
                   <button type="button" disabled={primaryBusy||i===0} onClick={()=>{const beats=queue.beats.slice();[beats[i-1],beats[i]]=[beats[i],beats[i-1]];saveScenes({...queue,beats});}}>Move earlier</button>
                   <ControlNote>Swaps this scene with the one before it.</ControlNote>
@@ -626,7 +627,6 @@ export function LongformPanel({
         </div>
       )}
 
-      <button type="button" disabled={primaryBusy || queue.beats.length>=LONGFORM_MAX_SCENES || totalSeconds+queue.beat_seconds>LONGFORM_TARGET_MAX} onClick={()=>appendScenes(1)}>Add scene</button>
       {selected && selectedIndex > 0 && stillLooksUsable(selected.source_image_url) && (
         <div className="gen-still-preview">
           <p className="gen-hint">Beat {selectedIndex + 1} source (last frame of previous when chained)</p>
