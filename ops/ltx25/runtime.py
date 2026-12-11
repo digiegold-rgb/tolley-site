@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -40,8 +41,57 @@ ADDON_LABELS = {
 }
 
 
+SMOOTH_MOTION_SUFFIX = "Slow, smooth movement. Static camera."
+# Skip the canned line when the prompt already chooses a pace or a camera move,
+# so we do not stack "static camera" on top of a pan or a slow turn.
+_PACE_OR_CAMERA = re.compile(
+    r"(?:"
+    r"\bslow(?:ly|[\s-]+motion|[\s-]+movement)?\b|"
+    r"\bsmooth(?:ly|[\s-]+movement|[\s-]+motion)\b|"
+    r"\b(?:unhurried|leisurely|gradually|rapidly|quickly|frantic|fast-paced|rapid)\b|"
+    r"static\s+camera|locked(?:-off)?\s+camera|fixed\s+camera|still\s+camera|"
+    r"camera\s+(?:stays|remains|holds|is\s+still)|"
+    r"no\s+camera\s+movement|"
+    r"\b(?:tripod|handheld|dolly|steadicam)\b|"
+    r"\b(?:pan|pans|panning|tilt|tilts|tilting|zoom|zooms|zooming)\b|"
+    r"tracking\s+shot|push(?:es)?[\s-]in\b|pull(?:s)?[\s-]back\b|crane\s+shot|whip\s+pan"
+    r")",
+    re.IGNORECASE,
+)
+
+
 def addon_label(mode):
     return ADDON_LABELS.get(mode, "Unknown LTX setup")
+
+
+def render_prompt(prompt, smooth_motion=False):
+    """Prompt text for the pipeline. The stored card keeps the user's words."""
+    text = str(prompt).strip()
+    if smooth_motion is not True or _PACE_OR_CAMERA.search(text):
+        return text
+    return f"{text} {SMOOTH_MOTION_SUFFIX}"
+
+
+def _format_strength(number):
+    text = f"{float(number):.2f}".rstrip("0").rstrip(".")
+    if "." not in text:
+        text += ".0"
+    return text
+
+
+def _bounded_strength(value, low, high, fallback):
+    """Missing uses fallback (1.0 for LoRA, 0.8 for the image). Numbers clamp."""
+    if value is None:
+        return _format_strength(fallback)
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValueError(f"Invalid strength: {value!r}")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"Invalid strength: {value!r}") from error
+    if number != number or number in (float("inf"), float("-inf")):
+        raise ValueError(f"Invalid strength: {value!r}")
+    return _format_strength(min(high, max(low, number)))
 
 
 def addon_root(override=None):
@@ -166,7 +216,7 @@ def preflight(runtime, models):
             "render_validated": False}
 
 
-def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False, resolution="720p", seconds=5, addons="off", encoder_path=None, lora_path=None):
+def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False, resolution="720p", seconds=5, addons="off", encoder_path=None, lora_path=None, lora_strength=None, image_strength=None):
     if aspect not in ("16:9", "9:16"):
         raise ValueError("LTX supports portrait or landscape presets only")
     if not isinstance(seed, int) or not 0 <= seed <= 2147483647:
@@ -199,11 +249,11 @@ def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=No
     elif encoder_path is not None:
         raise ValueError("An encoder path was provided for a job that does not use the abliterated encoder.")
     if image is not None:
-        args.extend(["--image", str(image), "0", "0.8"])
+        args.extend(["--image", str(image), "0", _bounded_strength(image_strength, 0.5, 1.0, 0.8)])
     if "lora" in selected:
         if lora_path is None:
             raise ValueError("NSFW LoRA was requested, but no verified file was provided. Refusing to render without it.")
-        args.extend(["--lora", str(Path(lora_path)), "1.0"])
+        args.extend(["--lora", str(Path(lora_path)), _bounded_strength(lora_strength, 0.0, 1.0, 1.0)])
     elif lora_path is not None:
         raise ValueError("A LoRA path was provided for a job that does not use the NSFW LoRA.")
     return args
@@ -216,10 +266,13 @@ def job_arguments(runtime, models, folder, card, root=None, receipt_dir=None):
     image = Path(folder) / "source.png" if card.get("source_image_url") else None
     return command(
         runtime, models,
-        prompt=card["prompt"], output=Path(folder) / "raw.mp4",
+        prompt=render_prompt(card["prompt"], card.get("smooth_motion") is True),
+        output=Path(folder) / "raw.mp4",
         aspect=card["aspect"], seed=card["seed"], image=image,
         resolution=card.get("resolution", "720p"), seconds=card.get("seconds", 5),
         addons=mode, encoder_path=encoder_path, lora_path=lora_path,
+        lora_strength=card.get("lora_strength", None),
+        image_strength=card.get("image_strength", None) if image is not None else None,
     )
 
 

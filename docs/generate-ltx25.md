@@ -74,6 +74,38 @@ card. A Motion 2 retry creates a new clip from the control's current value; the
 earlier job row keeps the setup it was submitted with. The job and its local
 `result.json` both record the setup name.
 
+NSFW LoRA strength is a separate number from 0 to 1, in steps of 0.05 on the
+slider. New jobs default to 0.4. Quick picks are Tease 0.4, Spicy 0.7, and Full
+1.0. The control is shown only when the add-on mode includes the LoRA (`lora` or
+`both`). Text to Video and Image to Video each store one `lora_strength`. Each
+Motion 2 scene stores its own `ltx_lora_strength`, so scene 1 can be 0.3 while
+scene 2 is 0.6. The server clamps the number into 0–1. The worker passes it as
+`--lora <path> <strength>`. A job with no `lora_strength` still renders at 1.0,
+which is what the worker did before this control existed.
+
+Image to Video, and each Motion 2 scene that has a starting image, can set image
+strength from 0.5 to 1.0. The default is 0.8, the value the pipeline already
+used. The worker keeps the frame index at 0 and passes `--image <path> 0 <strength>`.
+A job with no `image_strength` stays at 0.8. This is the existing positional
+argument, clamped, so it does not change the model pack or the frame the clip
+starts on.
+
+Smooth motion is on by default for a new LTX clip. The checkbox is stored as
+`smooth_motion`. When it is true, the worker appends `Slow, smooth movement. Static camera.`
+to the prompt it sends the pipeline, unless the prompt already talks about pace
+or camera movement. The prompt saved on the job, and the text in the box, stay
+as typed. Jobs with no `smooth_motion` flag, including clips rendered before
+this checkbox, are not rewritten. A Motion 2 scene that already has a job and
+no stored flag shows the box off so a retry does not add the line by surprise.
+
+Prompt enhancement is not offered. The pinned runtime (`c3a7efb`, LTX-2 1.6.3)
+has `--enhance-prompt`, but this Spark encodes with the Gemma 4 split text
+encoder. That file is encode-only. The pipeline then requires a second
+generative Gemma instruct checkpoint via `--prompt-enhancer-gemma-root` (Gemma
+4 E2B-it). That file is not one of the six validated components, would have to
+be downloaded, and would load another large model under the 20 GiB render cap.
+The toggle is omitted until that checkpoint is installed and checked offline.
+
 The worker checks each requested file before diffusion. A missing file or a
 SHA-256 mismatch fails the job. It does not fall back to the stock encoder or
 skip the LoRA.
@@ -83,7 +115,7 @@ skip the LoRA.
   (`--text-encoder-path`)
 - LoRA: `/mnt/nas-ssd/ltx25-addons/loras/nsfw-helper-multi-concept-experimental-ltx-2.3.safetensors`
   sha256 `73f3d7786d2e2d8ecf5cd474da2694d2731424be29b0bd6c98f2d0c8acb898c2`
-  (`--lora <path> 1.0`)
+  (`--lora <path> <strength>`, 1.0 when the job has no strength)
 
 The first add-on render hashes the file and caches size, mtime, and digest under
 `~/ltx25-validation`. Later jobs reuse that receipt until the file changes. No
@@ -102,6 +134,16 @@ is active. The timer starts the next tick on its own. Do not kill a running
 render to pick up the change. The website can deploy before or after that
 checkout update; the add-on control stays unavailable until the new worker has
 checked in. Leave `GENERATE_LTX25_ENABLED` as it is.
+
+`generate-longform.service` is a one-shot started by `generate-longform.timer`.
+A new tick reads the checkout, including `lib/generate-ltx25.ts` (so `input.json`
+keeps `lora_strength`, `image_strength`, and `smooth_motion`) and
+`ops/ltx25/runtime.py` (the `--lora` strength, `--image` strength, and the
+smooth-motion sentence). No manual restart is required once the service is
+idle. Do not restart a running `ltx25-*.service`; that process already loaded
+the previous `runtime.py`. The files under `ops/ltx25` this change edits are
+`runtime.py`, `render_job.py`, and `test_runtime.py`. The strength is only
+applied if the TypeScript that writes `input.json` is the same checkout.
 
 ## Checks
 

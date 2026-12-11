@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ltx25CardSchema, ltx25Validation, ltx25AddonLabel, ltxAddonMode, ltxHeartbeatSupportsAddons, isLtx25Recipe, ltx25SeedInput, ltx25SubmitCard, LTX25_SEED_DEFAULT, LTX25_SEED_ERROR, LTX25_SEED_MAX } from "./generate-ltx25";
+import { ltx25CardSchema, ltx25Validation, ltx25AddonLabel, ltxAddonMode, ltxAddonUsesLora, ltxHeartbeatSupportsAddons, isLtx25Recipe, ltx25SeedInput, ltx25SubmitCard, ltxLoraStrengthForScene, ltxImageStrengthForScene, ltxSmoothMotionForScene, ltxRenderOptionsForScene, ltxSceneHasImage, LTX25_SEED_DEFAULT, LTX25_SEED_ERROR, LTX25_SEED_MAX, LTX25_LORA_STRENGTH_ERROR, LTX25_IMAGE_STRENGTH_ERROR, LTX25_LORA_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_LEGACY } from "./generate-ltx25";
 import { ltxSceneCard } from "./generate-ltx25-presets";
 import { emptyLongformBeat, emptyLongformQueue, parseLongformBeat, parseLongformQueue, estimateLongformQueue, reconcileSceneEdits, motionCardFromLongformBeat } from "./generate-longform";
 import { generateOutputMediaType } from "./generate-output-media";
@@ -101,6 +101,56 @@ test("LTX add-on choice persists on the project and on the clip that used it", (
   assert.equal(edited.beats[0].ltx_addons, "lora");
   assert.equal(edited.beats[1].job_id, "");
   assert.equal(edited.beats[1].ltx_addons, undefined);
+});
+
+test("LTX strength clamps into range and stays absent when a queued job has none", () => {
+  const legacy = ltx25CardSchema.parse({ prompt: "test" });
+  assert.equal(legacy.lora_strength, undefined);
+  assert.equal(legacy.image_strength, undefined);
+  assert.equal(legacy.smooth_motion, undefined);
+  assert.equal(JSON.parse(JSON.stringify(legacy)).lora_strength, undefined);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: 1.5 }).lora_strength, 1);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: -0.2 }).lora_strength, 0);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: 0 }).lora_strength, 0);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: 0.45 }).lora_strength, 0.45);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: "0.40" }).lora_strength, 0.4);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", image_strength: 0.2 }).image_strength, 0.5);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", image_strength: 2 }).image_strength, 1);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", image_strength: 0.8 }).image_strength, 0.8);
+  assert.equal(ltx25Validation({ prompt: "test", lora_strength: "spicy" }), LTX25_LORA_STRENGTH_ERROR);
+  assert.equal(ltx25Validation({ prompt: "test", image_strength: true }), LTX25_IMAGE_STRENGTH_ERROR);
+  assert.equal(ltx25Validation({ prompt: "test", smooth_motion: "yes" }), "Smooth motion must be on or off.");
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", smooth_motion: true, addons: "lora", lora_strength: LTX25_LORA_STRENGTH_DEFAULT }).lora_strength, 0.4);
+  assert.equal(ltxAddonUsesLora("both"), true);
+  assert.equal(ltxAddonUsesLora("encoder"), false);
+});
+
+test("Motion 2 scenes keep separate LoRA strengths and legacy clips stay at full strength", () => {
+  const first = emptyLongformBeat({ id: "scene-1", prompt: "Scene one", ltx_lora_strength: 0.3, ltx_image_strength: 0.6, ltx_smooth_motion: true, source_image_url: "https://example.com/a.png" });
+  const second = emptyLongformBeat({ id: "scene-2", prompt: "Scene two", ltx_lora_strength: 1.4, ltx_smooth_motion: false, from_prev_last: true });
+  const queue = parseLongformQueue({ provider: "spark", video_model: "ltx-2.5-distilled", ltx_addons: "both", beats: [first, second] });
+  assert.equal(queue.beats[0].ltx_lora_strength, 0.3);
+  assert.equal(queue.beats[0].ltx_image_strength, 0.6);
+  assert.equal(queue.beats[1].ltx_lora_strength, 1);
+  assert.equal(queue.beats[1].ltx_smooth_motion, false);
+  assert.equal(ltxLoraStrengthForScene(queue.beats[0]), 0.3);
+  assert.equal(ltxLoraStrengthForScene(queue.beats[1]), 1);
+  assert.equal(ltxLoraStrengthForScene(emptyLongformBeat({ prompt: "draft" })), LTX25_LORA_STRENGTH_DEFAULT);
+  assert.equal(ltxLoraStrengthForScene(emptyLongformBeat({ prompt: "saved", job_id: "old-job" })), LTX25_LORA_STRENGTH_LEGACY);
+  assert.equal(ltxImageStrengthForScene(emptyLongformBeat({ prompt: "draft" })), 0.8);
+  assert.equal(ltxImageStrengthForScene({ ltx_image_strength: 0.1 }), 0.5);
+  assert.equal(ltxSmoothMotionForScene(emptyLongformBeat({ prompt: "draft" })), true);
+  assert.equal(ltxSmoothMotionForScene(emptyLongformBeat({ prompt: "saved", job_id: "old-job" })), false);
+  assert.equal(ltxSmoothMotionForScene({ ltx_smooth_motion: false, job_id: "" }), false);
+  assert.deepEqual(ltxRenderOptionsForScene(queue.beats[0], "both", 0), { smooth_motion: true, image_strength: 0.6, lora_strength: 0.3 });
+  assert.deepEqual(ltxRenderOptionsForScene(queue.beats[1], "encoder", 1), { smooth_motion: false, image_strength: 0.8 });
+  assert.equal(ltxSceneHasImage({ source_image_url: "", from_prev_last: false }, 1), false);
+  assert.equal(ltxSceneHasImage({ from_prev_last: true }, 1), true);
+  const edited = reconcileSceneEdits(queue, { ...queue, beats: queue.beats.map((beat, index) => index === 1 ? { ...beat, ltx_lora_strength: 0.6 } : beat) });
+  assert.equal(edited.beats[0].job_id, queue.beats[0].job_id);
+  assert.equal(edited.beats[0].ltx_lora_strength, 0.3);
+  assert.equal(edited.beats[1].ltx_lora_strength, 0.6);
+  assert.equal(edited.beats[1].status, "draft");
 });
 
 test("scene quality survives save/reload and only edits unrendered clips", async () => {

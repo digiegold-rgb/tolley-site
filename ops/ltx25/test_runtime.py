@@ -113,5 +113,81 @@ class RuntimeTests(unittest.TestCase):
                 ADDON_FILES[kind]['sha256'] = sha
 
 
+class StrengthAndMotionTests(unittest.TestCase):
+    def test_missing_lora_strength_stays_at_full(self):
+        lora = Path('/verified/nsfw.safetensors')
+        cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), addons='lora', lora_path=lora)
+        self.assertEqual(cmd[cmd.index('--lora') + 2], '1.0')
+
+    def test_lora_strength_is_clamped_and_passed(self):
+        lora = Path('/verified/nsfw.safetensors')
+        for value, expected in ((0.4, '0.4'), (0.45, '0.45'), (0, '0.0'), (1.7, '1.0'), (-0.2, '0.0'), ('0.70', '0.7')):
+            cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), addons='lora', lora_path=lora, lora_strength=value)
+            self.assertEqual(cmd[cmd.index('--lora') + 2], expected)
+        with self.assertRaises(ValueError):
+            command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), addons='lora', lora_path=lora, lora_strength='spicy')
+
+    def test_image_strength_keeps_frame_zero_and_default(self):
+        cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), image=Path('/src.png'))
+        self.assertEqual(cmd[cmd.index('--image') + 1: cmd.index('--image') + 4], ['/src.png', '0', '0.8'])
+        tuned = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), image=Path('/src.png'), image_strength=0.55)
+        self.assertEqual(tuned[tuned.index('--image') + 1: tuned.index('--image') + 4], ['/src.png', '0', '0.55'])
+        low = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), image=Path('/src.png'), image_strength=0.1)
+        self.assertEqual(low[low.index('--image') + 3], '0.5')
+        text = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'), image_strength=0.5)
+        self.assertNotIn('--image', text)
+
+    def test_card_strength_reaches_argv_and_old_cards_do_not_change(self):
+        import hashlib
+        import tempfile
+        from runtime import ADDON_FILES, job_arguments
+        folder = Path('/jobs/abc')
+        card = {'prompt': 'A boat on water.', 'aspect': '16:9', 'seed': 7, 'resolution': '720p', 'seconds': 5, 'source_image_url': 'still'}
+        payload = b'pinned-addon-bytes'
+        digest = hashlib.sha256(payload).hexdigest()
+        originals = {kind: ADDON_FILES[kind]['sha256'] for kind in ADDON_FILES}
+        for kind in ADDON_FILES:
+            ADDON_FILES[kind]['sha256'] = digest
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp) / 'addons'
+                for kind in ('encoder', 'lora'):
+                    path = root / ADDON_FILES[kind]['relative']
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(payload)
+                receipts = Path(tmp) / 'receipts'
+                legacy = job_arguments(Path('/r'), Path('/m'), folder, {**card, 'addons': 'both'}, root=root, receipt_dir=receipts)
+                self.assertEqual(legacy[legacy.index('--lora') + 2], '1.0')
+                self.assertEqual(legacy[legacy.index('--image') + 3], '0.8')
+                self.assertEqual(legacy[legacy.index('--prompt') + 1], 'A boat on water.')
+                tuned = job_arguments(Path('/r'), Path('/m'), folder, {**card, 'addons': 'lora', 'lora_strength': 0.4, 'image_strength': 0.9, 'smooth_motion': True}, root=root, receipt_dir=receipts)
+                self.assertEqual(tuned[tuned.index('--lora') + 2], '0.4')
+                self.assertEqual(tuned[tuned.index('--image') + 3], '0.9')
+                sent = tuned[tuned.index('--prompt') + 1]
+                self.assertEqual(sent, 'A boat on water. Slow, smooth movement. Static camera.')
+                self.assertEqual(sent.count('Slow, smooth movement. Static camera.'), 1)
+        finally:
+            for kind, sha in originals.items():
+                ADDON_FILES[kind]['sha256'] = sha
+
+    def test_smooth_motion_skips_prompts_that_already_set_pace_or_camera(self):
+        from runtime import render_prompt
+        suffix = 'Slow, smooth movement. Static camera.'
+        self.assertEqual(render_prompt('A red door.', True), f'A red door. {suffix}')
+        self.assertEqual(render_prompt('A red door.', False), 'A red door.')
+        self.assertEqual(render_prompt('A red door.', None), 'A red door.')
+        for prompt in (
+            'She slowly turns her head.',
+            'Static camera, warm light.',
+            'Slow, smooth movement. Static camera.',
+            'Handheld close-up.',
+            'Whip pan to the door.',
+            'The camera pushes in.',
+            'A fast-paced chase.',
+        ):
+            self.assertEqual(render_prompt(prompt, True), prompt.strip())
+        self.assertEqual(render_prompt('Smooth skin and soft light.', True), f'Smooth skin and soft light. {suffix}')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import { parseScenePlan, type ScenePlan } from '@/lib/generate-scene-plan';
 import type { LongformQueue } from '@/lib/generate-longform';
+import { ControlNote } from './control-note';
 export function GuidedScenes({queue,busy,onPlan}:{queue:LongformQueue;busy:boolean;onPlan:(plan:ScenePlan,audio:boolean)=>Promise<void>}) {
  const latest = useRef(queue); latest.current = queue;
  const [brief,setBrief]=useState(''); const [audio,setAudio]=useState(false); const [working,setWorking]=useState(false); const [error,setError]=useState('');
@@ -13,8 +14,11 @@ export function GuidedScenes({queue,busy,onPlan}:{queue:LongformQueue;busy:boole
  }catch(e){setError(e instanceof Error?e.message:String(e));}finally{setWorking(false);}}
  return <fieldset disabled={busy||working} className="gen-guided-scenes"><legend>Describe your video</legend>
  <textarea aria-label="Video idea" value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Describe the whole sequence. We will propose scenes and timing for review." rows={4}/>
- <label>Audio for proposed scenes <select disabled={(queue.provider !== 'fal' && queue.video_model !== 'ltx-2.5-distilled')} value={(queue.provider !== 'fal' && queue.video_model !== 'ltx-2.5-distilled') ? 'off' : audio?'on':'off'} onChange={e=>setAudio(e.target.value==='on')}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
+ <ControlNote>Describe the whole video in plain words. This drafts a scene plan only.</ControlNote>
+ <label>Audio for proposed scenes <select aria-label="Audio for proposed scenes" disabled={(queue.provider !== 'fal' && queue.video_model !== 'ltx-2.5-distilled')} value={(queue.provider !== 'fal' && queue.video_model !== 'ltx-2.5-distilled') ? 'off' : audio?'on':'off'} onChange={e=>setAudio(e.target.value==='on')}><option value="off">Silent</option><option value="on">Generate audio</option></select></label>
+ <ControlNote>Whether the drafted scenes should ask for sound. Some renderers stay silent.</ControlNote>
  <p>Target: {queue.target_seconds}s · Animate your starting image. Review scene detail and timing before rendering.</p>
  <button type="button" onClick={()=>void draft()} disabled={!brief.trim()||!queue.source_image_url.trim()}> {working?'Drafting…':'Draft scene plan — no video charge'}</button>
+ <ControlNote>Writes scene cards for you to review. It does not render video or charge for a clip.</ControlNote>
  {error&&<p role="alert">{error}</p>}<p>Review every prompt and duration below before approving the generation estimate.</p></fieldset>;
 }
