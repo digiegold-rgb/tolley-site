@@ -1,0 +1,11 @@
+[Unit]
+Description=T-Agent private property matching (local replica only)
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/home/jelly/property-intelligence/app
+EnvironmentFile=/home/jelly/.config/property-intelligence/tagent.env
+ExecStart=/usr/bin/flock -n /home/jelly/property-intelligence/tagent-match.lock /usr/bin/python3 /home/jelly/property-intelligence/app/ops/property-intelligence/tagent-match.py
+TimeoutStartSec=900
+MemoryMax=256M
+UMask=0077

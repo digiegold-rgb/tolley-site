@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.107.1';
+export const APP_VERSION = '1.108';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.108', date: '2026-12-11', title: 'Connect metro property research to T-Agent', items: ['Owner T-Agent now searches county inventory, links properties to leads and saves separate investor shortlists.', 'Added scoped, repeatable matching checks, Today updates and source-grounded property queries in the co-pilot.', 'Private evidence remains owner-only; existing MLS reports and the original Bob workspace are unchanged.'] },
   { version: '1.107.1', date: '2026-12-11', title: 'Page through unresolved property matches', items: ['Owner research can advance through all unresolved matches without waiting for earlier reviews to clear.'] },
   { version: '1.107', date: '2026-12-11', title: 'Private metro research and Bob preview comparisons', items: ['Added an owner-only property inventory map, source evidence, saved research lists and match review.', 'Added local-replica closing-date screening and observed listing history without estimating missing mortgage data.', 'Added county change tracking and side-by-side property comparisons on /bob2. The original Bob workspace is unchanged.'] },
   { version: '1.106.1', date: '2026-12-11', title: 'Recover MLS updates after connection interruptions', items: ['Temporary control-connection failures pause MLS requests and reconnect automatically after a cooldown.', 'Stop and provider safety holds still require an authorized Start. Admin now distinguishes reconnecting from a safety lock.'] },

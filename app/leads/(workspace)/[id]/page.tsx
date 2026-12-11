@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { isAdminEmail } from "@/lib/admin-auth";
 import { currentMandate, readInvestorReport } from "@/lib/leads/investor-research";
 import LeadIntelligence from "@/components/leads/lead-intelligence";
+import PropertyResearch from "@/components/leads/property-research";
+import {researchFeatureEnabled} from "@/lib/leads/property-research-access";
 import LeadDetail from "@/components/leads/LeadDetail";
 
 export const revalidate = 0;
@@ -53,6 +55,8 @@ export default async function LeadDetailPage({
       intelligence = <p role="status" className="rounded-xl border border-amber-400/30 p-4 text-amber-100">Lead research is unavailable or suppressed. Contact details and follow-ups remain available.</p>;
     }
   }
+
+  if (lead.ownerSubscriberId === subscriber.id && !session.mfaRequired && !session.impersonatedBy && isAdminEmail(session.user.email) && await researchFeatureEnabled().catch(()=>false)) intelligence = <>{intelligence}<PropertyResearch compact leadId={id}/></>;
 
   // Fetch dossier data for this lead's listing (if any)
   const dossierJob = lead.listingId

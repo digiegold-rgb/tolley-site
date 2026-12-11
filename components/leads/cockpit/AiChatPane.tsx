@@ -14,6 +14,8 @@ import { useToast } from "@/components/ui/Toast";
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  privateResearch?: boolean;
+  citations?: {propertyId:string;address:string;url:string;sourceIds:string[];inventoryAsOf:string|null}[];
 }
 
 const SUGGESTIONS = [
@@ -68,7 +70,7 @@ function savePersistedChat(messages: ChatMessage[]) {
       window.localStorage.removeItem(STORAGE_KEY);
       return;
     }
-    const payload: PersistedChat = { savedAt: Date.now(), messages };
+    const payload: PersistedChat = { savedAt: Date.now(), messages: messages.filter(m=>!m.privateResearch) };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
     /* quota or private mode — drop silently */
@@ -164,10 +166,10 @@ export default function AiChatPane() {
       const res = await fetch("/api/leads/copilot/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextHistory }),
+        body: JSON.stringify({ messages: nextHistory.filter(m=>!m.privateResearch) }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { message?: string; error?: string; detail?: string }
+        | { message?: string; error?: string; detail?: string; privateResearch?:boolean;citations?:ChatMessage["citations"] }
         | null;
 
       if (!res.ok || !data?.message) {
@@ -185,7 +187,7 @@ export default function AiChatPane() {
         return;
       }
 
-      appendMessage({ role: "assistant", content: data.message });
+      appendMessage({ role: "assistant", content: data.message,privateResearch:data.privateResearch,citations:data.citations });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Network error";
       toast({
@@ -288,6 +290,8 @@ export default function AiChatPane() {
                 }`}
               >
                 {m.content}
+                {m.citations?.filter(c=>c.url.startsWith('/leads/tools/property-intelligence?propertyId=')).map(c=><a className="block mt-2 text-sky-200 underline" key={c.propertyId} href={c.url}>{c.address} · source evidence{c.inventoryAsOf?' ('+c.inventoryAsOf.slice(0,10)+')':''}</a>)}
+                {m.privateResearch&&<p className="mt-2 text-xs text-white/60">Private research answer · not saved in browser chat history. Reopen evidence for current status.</p>}
               </div>
             </div>
           ))}

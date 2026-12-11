@@ -467,6 +467,8 @@ model Listing {
 }
 
 model Lead {
+  propertyLinks LeadPropertyLink[]
+  propertyCriteria PropertyResearchCriteria[]
   intelligenceJobs LeadIntelligenceJob[]
   foreclosurePipeline LeadPipeline?
   ownerSubscriberId String?
@@ -566,6 +568,10 @@ model ListingEnrichment {
 }
 
 model LeadSubscriber {
+  propertyLinks LeadPropertyLink[]
+  propertyCriteria PropertyResearchCriteria[]
+  propertyEvents PropertyResearchEvent[]
+  propertyJob PropertyResearchJob?
   researchSuppressions LeadResearchSuppression[]
   sellerEnrollments SellerEnrollment[]
   intelligenceKeys LeadServiceKey[]
@@ -7463,4 +7469,70 @@ model PropertyMatchReview {
   evidence String
   updatedAt DateTime @default(now()) @db.Timestamptz(6)
   @@id([ownerId, listingId])
+}
+
+model PropertyResearchControl {
+ id String @id
+ enabled Boolean @default(false)
+}
+model LeadPropertyLink {
+ id String @id
+ subscriberId String
+ leadId String
+ propertyId String
+ kind String
+ method String
+ fingerprint String
+ createdAt DateTime @default(now()) @db.Timestamptz
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ lead Lead @relation(fields:[leadId],references:[id],onDelete:Cascade)
+ @@unique([subscriberId,leadId,propertyId,kind])
+}
+model PropertyResearchCriteria {
+ id String @id
+ subscriberId String
+ leadId String?
+ label String
+ criteria Json
+ criteriaHash String
+ enabled Boolean @default(true)
+ updatedAt DateTime @default(now()) @db.Timestamptz
+ lastRevision String?
+ checkedAt DateTime? @db.Timestamptz
+ status String @default("waiting")
+ error String?
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ lead Lead? @relation(fields:[leadId],references:[id],onDelete:Cascade)
+ matches PropertyResearchMatch[]
+ events PropertyResearchEvent[]
+ @@index([subscriberId,id],map:"PropertyResearchCriteria_subscriber")
+}
+model PropertyResearchMatch {
+ criteriaId String
+ propertyId String
+ fingerprint String
+ snapshot Json
+ firstSeen DateTime @default(now()) @db.Timestamptz
+ updatedAt DateTime @default(now()) @db.Timestamptz
+ criteria PropertyResearchCriteria @relation(fields:[criteriaId],references:[id],onDelete:Cascade)
+ @@id([criteriaId,propertyId])
+}
+model PropertyResearchEvent {
+ id String @id
+ subscriberId String
+ criteriaId String?
+ propertyId String?
+ kind String
+ payload Json
+ createdAt DateTime @default(now()) @db.Timestamptz
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ criteria PropertyResearchCriteria? @relation(fields:[criteriaId],references:[id],onDelete:Cascade)
+ @@index([subscriberId,createdAt(sort:Desc)],map:"PropertyResearchEvent_subscriber_date")
+}
+model PropertyResearchJob {
+ subscriberId String @id
+ checkedAt DateTime? @db.Timestamptz
+ state String @default("waiting")
+ detail Json @default("{}")
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
 }

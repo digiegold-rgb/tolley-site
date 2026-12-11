@@ -1,3 +1,5 @@
+import {propertySession} from "@/lib/leads/property-research-access";
+import {researchCopilot} from "@/lib/leads/property-research-copilot";
 import { customerLeads } from "@/lib/customer-leads";
 /**
  * POST /api/leads/copilot/chat
@@ -79,6 +81,12 @@ export async function POST(req: NextRequest) {
       { error: "No valid messages in history" },
       { status: 400 }
     );
+  }
+
+  const lastQuestion=cleaned.filter(m=>m.role==='user').at(-1)?.content||'';
+  if (/property|properties|parcel|off.market|county|permit|tax delinquen|mortgage|investor|shortlist/i.test(lastQuestion)) {
+    let allowed=false;try{await propertySession();allowed=true;}catch{}
+    if(allowed){try{return NextResponse.json({...await researchCopilot(lastQuestion),privateResearch:true},{headers:{'Cache-Control':'private, no-store'}});}catch{return NextResponse.json({message:'Property research is temporarily unavailable. Your saved searches remain in Property intelligence.'},{headers:{'Cache-Control':'private, no-store'}});}}
   }
 
   // Pull live grounding data in parallel — scoped to this subscriber's farm
