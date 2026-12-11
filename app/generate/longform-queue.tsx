@@ -8,7 +8,7 @@ import { ControlNote } from "./control-note";
 import { randomSeed } from "@/lib/generate-job-card";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
-import { LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX, longformShortPromptWarning, newLongformScene } from "@/lib/generate-longform";
+import { LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX, longformPlanClipSeconds, longformShortPromptWarning, newLongformScene, snapLongformPlanTarget } from "@/lib/generate-longform";
 import { useEffect, useRef, useState } from "react";
 import { videoProviderLabel, modalVideoValidation, sparkVideoValidation, type GenerateVideoProvider } from "@/lib/generate-video-provider";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
@@ -143,6 +143,8 @@ export function LongformPanel({
     requestAnimationFrame(() => player.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
   };
   const liveEstimate = estimateLongformQueue(queue);
+  const planClip = longformPlanClipSeconds({ provider: queue.provider, videoModel: queue.video_model, beatSeconds: queue.beat_seconds });
+  const planTarget = planClip ? snapLongformPlanTarget(queue.target_seconds, planClip) : queue.target_seconds;
   const [rendererSaving, setRendererSaving] = useState(false);
   const [rendererError, setRendererError] = useState("");
   async function saveScenes(next:LongformQueue) {
@@ -300,15 +302,15 @@ export function LongformPanel({
           Planner length cap
           <input
             type="range"
-            min={5}
-            max={Math.min(LONGFORM_TARGET_MAX,LONGFORM_MAX_SCENES*queue.beat_seconds)}
-            step={5}
-            value={queue.target_seconds}
+            min={planClip || 5}
+            max={Math.min(LONGFORM_TARGET_MAX,LONGFORM_MAX_SCENES*(planClip || queue.beat_seconds))}
+            step={planClip || 5}
+            value={planTarget}
             disabled={busy}
-            onChange={(e) => onTargetSeconds(Number(e.target.value))}
+            onChange={(e) => onTargetSeconds(snapLongformPlanTarget(Number(e.target.value), planClip || 5))}
           />
-          <span className="gen-hint">{queue.target_seconds}s planner cap</span>
-          <ControlNote>Caps how long a drafted plan can be. Changing this does not add or remove scenes.</ControlNote>
+          <span className="gen-hint">{planTarget}s planner cap{planTarget !== queue.target_seconds ? ` · rounded from ${queue.target_seconds}s` : ""}</span>
+          <ControlNote>{planClip ? `${queue.provider === "spark" ? "Spark" : "Modal"} scenes are ${planClip}s, so this cap moves in ${planClip}s steps. Changing it does not add or remove scenes.` : "Caps how long a drafted plan can be. Changing this does not add or remove scenes."}</ControlNote>
         </label>
         <label className="gen-field gen-field-wide">
           Optional end image (used for each clip)

@@ -120,6 +120,7 @@ import {
   longformGenerateClientError,
   longformRunningNotice,
   longformSceneNeedsAction,
+  longformPlanTarget,
   longformShortPromptWarning,
   motion2GenerateLocked,
   motion2PrimaryBusy,
@@ -1659,12 +1660,12 @@ export default function GenerateStudio() {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ scenePlan: true, message: text,
             history: messages.map(m => ({ role: m.role, content: m.content })),
-            inference: snapshot.script, mode: "motion2", provider: snapshot.provider, videoModel:snapshot.video_model, beatSeconds:snapshot.beat_seconds, targetSeconds: snapshot.target_seconds }),
+            inference: snapshot.script, mode: "motion2", provider: snapshot.provider, videoModel:snapshot.video_model, beatSeconds:snapshot.beat_seconds, targetSeconds: longformPlanTarget(snapshot) }),
         });
-        const data = await readJson(res) as { scenePlan?: unknown; error?: string; refused?: boolean; reply?: string };
+        const data = await readJson(res) as { scenePlan?: unknown; error?: string; refused?: boolean; reply?: string; targetSeconds?: number };
         if (!res.ok || data.refused) throw new Error(data.error || data.reply || "Planning failed.");
         if (revision !== longformEditRevision.current || JSON.stringify(snapshot) !== JSON.stringify(longformQueueRef.current)) throw new Error("The project changed while planning. Send your request again using the current settings.");
-        const plan = parseScenePlan(data.scenePlan, snapshot.target_seconds);
+        const plan = parseScenePlan(data.scenePlan, Number(data.targetSeconds) || longformPlanTarget(snapshot));
         setMessages(m => [...m, { id: mid(), role: "assistant", content: `Drafted ${plan.scenes.length} timed scenes. Saving them to Review clips; no video generation has started.` }]);
         await applyPlannedScenes(plan, snapshot.beats[0]?.audio ?? false);
       } else if (mode === "modal" || mode === "motion") {
@@ -3067,12 +3068,14 @@ export default function GenerateStudio() {
                   setError(err instanceof Error ? err.message : String(err)),
                 );
               }}
-              onTargetSeconds={(seconds) =>
-                commitLongformLocal({ ...longformQueueRef.current, target_seconds: seconds })
-              }
-              onBeatSeconds={(seconds) =>
-                commitLongformLocal({ ...longformQueueRef.current, beat_seconds: seconds })
-              }
+              onTargetSeconds={(seconds) => {
+                const current = longformQueueRef.current;
+                commitLongformLocal({ ...current, target_seconds: longformPlanTarget({ ...current, target_seconds: seconds }) });
+              }}
+              onBeatSeconds={(seconds) => {
+                const current = { ...longformQueueRef.current, beat_seconds: seconds };
+                commitLongformLocal({ ...current, target_seconds: longformPlanTarget(current) });
+              }}
               onScript={(script) => { setManualPlanPending(true); commitLongformLocal({ ...longformQueueRef.current, script }); }}
               onEndStill={(url) => commitLongformLocal({ ...longformQueueRef.current, end_image_url: url })}
               onDryRun={setDryRun}
