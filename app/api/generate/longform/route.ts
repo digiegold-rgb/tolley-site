@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
         }
         if (!exporting && queue.provider === "modal") {
           if (!modalVideoStatus().configured) return jsonError("Modal video is not configured.", 503);
-          const invalid = queue.beats.filter(b => b.status === "draft").map(modalVideoValidation).find(Boolean);
+          const invalid = queue.beats.filter(b => b.status === "draft" && b.prompt.trim()).map(modalVideoValidation).find(Boolean);
           if (invalid) return jsonError(invalid, 400);
         }
         const state = { queue_id: loaded.row.id, provider: queue.provider, mode: exporting ? "export" : "render", budget_usd: exporting ? 0 : estimate, reserved_usd: 0, attempted_beats: [] };

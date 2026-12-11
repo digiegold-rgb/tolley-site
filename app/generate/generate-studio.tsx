@@ -119,6 +119,7 @@ import {
   longformAlreadyRunningReason,
   longformGenerateClientError,
   longformRunningNotice,
+  longformSceneNeedsAction,
   motion2GenerateLocked,
   motion2PrimaryBusy,
   nextGeneratableLongformBeat,
@@ -500,7 +501,6 @@ export default function GenerateStudio() {
   const [uploadingLongformStill, setUploadingLongformStill] = useState(false);
   const [motion2Notice, setMotion2Notice] = useState<string | null>(null);
   const [manualPlanPending, setManualPlanPending] = useState(false);
-  const [longformAutoAdvance, setLongformAutoAdvance] = useState(true);
   const [cinemaQueue, setCinemaQueue] = useState<CinemaQueue>(() => emptyCinemaQueue());
   const [cinemaJobId, setCinemaJobId] = useState<string | null>(null);
   const [cinemaEstimate, setCinemaEstimate] = useState<CinemaEstimate | null>(null);
@@ -520,7 +520,6 @@ export default function GenerateStudio() {
   const longformRippleRef = useRef(longformRipple);
   const longformPollJobIdRef = useRef<string | null>(null);
   const longformWaiters = useRef(new Map<string, Promise<ModalJob>>());
-  const longformAutoAdvanceRef = useRef(longformAutoAdvance);
   const cinemaQueueRef = useRef(cinemaQueue);
   const cinemaJobIdRef = useRef(cinemaJobId);
   const cinemaWaiters = useRef(new Map<string, Promise<ModalJob>>());
@@ -544,9 +543,6 @@ export default function GenerateStudio() {
   useEffect(() => {
     longformRippleRef.current = longformRipple;
   }, [longformRipple]);
-  useEffect(() => {
-    longformAutoAdvanceRef.current = longformAutoAdvance;
-  }, [longformAutoAdvance]);
   useEffect(() => {
     cinemaQueueRef.current = cinemaQueue;
   }, [cinemaQueue]);
@@ -609,7 +605,8 @@ export default function GenerateStudio() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (MODES.some(m => m.id === params.get("mode"))) setMode(params.get("mode") as Mode);
+    const requested = params.get("mode");
+    if (requested && requested !== "v2v" && MODES.some(m => m.id === requested)) setMode(requested as Mode);
     else if (params.has("queue")) setMode("motion2");
     else if (params.has("cinema")) setMode("cinema");
     fetch("/api/generate/chat", { cache: "no-store" })
@@ -699,7 +696,6 @@ export default function GenerateStudio() {
             setLongformQueue(loaded);
             longformQueueRef.current = loaded;
             setLongformEstimate(estimateLongformQueue(loaded));
-            setLongformAutoAdvance(loaded.auto_advance !== false);
             const live = inFlightLongformBeats(loaded)[0];
             const hold = failedHoldLongformBeats(loaded)[0];
             if (live) setSelectedLongformBeatId(live.id);
@@ -1102,7 +1098,6 @@ export default function GenerateStudio() {
     longformQueueRef.current = next;
     setLongformQueue(next);
     setLongformEstimate(estimateLongformQueue(next));
-    if (next.auto_advance !== undefined) setLongformAutoAdvance(next.auto_advance !== false);
   }
 
   function patchLongformBeatLocal(id: string, patch: Partial<LongformQueue["beats"][number]>) {
@@ -1157,6 +1152,14 @@ export default function GenerateStudio() {
       return;
     }
     const beat = longformQueueRef.current.beats.find((b) => b.id === id);
+    if (beat && !beat.prompt.trim()) {
+      const index = longformQueueRef.current.beats.findIndex((b) => b.id === id);
+      const msg = `Scene ${index + 1} needs an action.`;
+      setError(msg);
+      setMotion2Notice(msg);
+      setStage(null);
+      return;
+    }
     if (beat?.status === "rejected" && beat.error.trim() && !opts?.retry) {
       const msg = formatLongformFalError(beat.error);
       setError(msg);
@@ -1192,9 +1195,6 @@ export default function GenerateStudio() {
       throw new Error(formatLongformFalError(held?.error || (err instanceof Error ? err.message : String(err))));
     }
     await refreshLongformQueue();
-    if (longformAutoAdvanceRef.current && nextGeneratableLongformBeat(longformQueueRef.current)) {
-      await generateLongformRemaining();
-    }
   }
 
   function showReviewClips() {
@@ -1219,6 +1219,9 @@ export default function GenerateStudio() {
     setError(null);
     const queue = longformQueueRef.current;
     if (manualPlanPending || !queue.beats.length) throw new Error("Create review clips from your plan before approving generation.");
+    if (!nextGeneratableLongformBeat(queue)) {
+      throw new Error(longformSceneNeedsAction(queue) || "No filled-in scene is ready to render.");
+    }
     if (dryRun) {
       const next = nextGeneratableLongformBeat(queue);
       if (next) await longformAction("generate-next", { dryRun: true });
@@ -1796,10 +1799,7 @@ export default function GenerateStudio() {
       if (done && (done.status === "ready" || done.status === "approved")) {
         setResultIsVideo(true);
         setResultUrl(stillSrc(jobId, 0));
-        setMotion2Notice("Beat finished. Review below, or Run remaining.");
-        if (longformAutoAdvanceRef.current && nextGeneratableLongformBeat(longformQueueRef.current)) {
-          await generateLongformRemaining();
-        }
+        setMotion2Notice("Scene finished. Review it below. Nothing else starts unless you ask.");
       }
     } catch (err) {
       await refreshLongformQueue();
@@ -1927,6 +1927,10 @@ export default function GenerateStudio() {
   async function goMotion() {
     setError(null);
     setResultUrl(null);
+    if (!motionCardRef.current.prompt.trim()) {
+      setError("Add an action before generating.");
+      return;
+    }
     const q = writeMotionCardToBeat1(beatQueueRef.current, motionCardRef.current);
     if (q !== beatQueueRef.current) {
       beatSaveGate.current.bump();
@@ -2212,6 +2216,14 @@ export default function GenerateStudio() {
   const savedCinemaClips = cinemaQueue.beats.filter(b => b.job_id && ["ready", "approved"].includes(b.status));
   const libraryAccess = { authed: modalAuthed, unlocked: libraryUnlocked, onUnlocked: () => { void reloadLibraryJobs(); }, onLocked: () => { setLibraryUnlocked(false); setModalJobs([]); } };
   function chooseMode(next: Mode) {
+    if (next === "v2v") return;
+    if (next !== mode) {
+      setError(null);
+      setStage(null);
+      setResultUrl(null);
+      setMotion2Notice(null);
+      setCinemaNotice(null);
+    }
     setMode(next);
     const url = new URL(window.location.href);
     url.searchParams.set("mode", next);
@@ -2231,7 +2243,7 @@ export default function GenerateStudio() {
             Generate <em>Directed by you.</em>
           </h1>
           <p className="gen-lede">
-            Create stills, animate a starting image, or plan a longer video. Motion 2 offers Modal Wan 2.2 and fal Wan 3.0 with last-frame continuity. Cinema uses Seedance or Kling on fal. Saved scenes stay available for review and export.
+            Create stills, animate a starting image, or plan a longer video. Longer clips can render on the Spark with LTX-2.5. Motion 2 also offers Modal Wan 2.2 and fal Wan 3.0 with last-frame continuity. Cinema uses Seedance or Kling on fal. Saved scenes stay available for review and export.
           </p>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
@@ -2295,7 +2307,7 @@ export default function GenerateStudio() {
                 : mode === "motion"
                   ? "Chat fills the motion card. Source still + motion prompt → 5s Wan I2V. Optional last-frame still = FLF2V."
                   : mode === "motion2"
-                    ? "Chat writes one prompt per scene. Choose Modal or fal in the video renderer settings; each scene can continue from the previous scene’s last frame."
+                    ? "Chat writes one prompt per scene. Spark LTX-2.5, Modal Wan 2.2, or fal Wan 3.0 can render it. Nothing starts until you press Generate this scene or Render the filled-in scenes."
                   : mode === "cinema"
                     ? "Chat writes cinema beats (one VO / shot line per beat). Seedance 2.0 refs + native audio. Kling is the face-filter fallback."
                   : mode === "v2v"
@@ -2380,18 +2392,13 @@ export default function GenerateStudio() {
           )}
 
           <div className="gen-tabs">
-            {MODES.map((m) => (
+            {MODES.filter((m) => m.id !== "v2v").map((m) => (
               <button
                 key={m.id}
                 type="button"
                 className={`gen-tab ${mode === m.id ? "gen-tab-on" : ""}`}
                 aria-pressed={mode === m.id}
-                onClick={() => {
-                  setMode(m.id);
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("mode", m.id);
-                  window.history.replaceState(null, "", url);
-                }}
+                onClick={() => chooseMode(m.id)}
                 disabled={busy}
               >
                 {m.label}

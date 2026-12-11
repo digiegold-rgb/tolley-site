@@ -8,7 +8,6 @@
 
 import {
   DEFAULT_MOTION_NEGATIVE,
-  DEFAULT_MOTION_PROMPT,
   MOTION_ASPECTS,
   MOTION_RESOLUTION_DEFAULT,
   MOTION_RESOLUTIONS,
@@ -75,7 +74,7 @@ export function emptyBeat(partial?: Partial<MotionBeat>): MotionBeat {
   return {
     id: partial?.id || newBeatId(),
     status: isBeatStatus(partial?.status) ? partial.status : "draft",
-    prompt: (partial?.prompt || "").trim() || DEFAULT_MOTION_PROMPT,
+    prompt: (partial?.prompt || "").trim(),
     negative_prompt: partial?.negative_prompt ?? DEFAULT_MOTION_NEGATIVE,
     source_image_url: source,
     end_image_url: (partial?.end_image_url || "").trim(),

@@ -182,9 +182,10 @@ export function falPublicLongformStatus(env: NodeJS.ProcessEnv = process.env): {
 
 export function defaultMotionCard(partial?: Partial<GenerateMotionCard>): GenerateMotionCard {
   const source = (partial?.source_image_url || "").trim();
+  if (!partial?.prompt?.trim()) throw new Error("Add an action before generating.");
   return generateMotionCardSchema.parse({
     recipe: partial?.end_image_url ? MOTION_RECIPE_FLF2V : MOTION_RECIPE_I2V,
-    prompt: partial?.prompt?.trim() || DEFAULT_MOTION_PROMPT,
+    prompt: partial.prompt.trim(),
     negative_prompt: partial?.negative_prompt ?? DEFAULT_MOTION_NEGATIVE,
     source_image_url: source || "https://example.invalid/placeholder.jpg",
     end_image_url: partial?.end_image_url || "",
@@ -223,6 +224,8 @@ export function emptyMotionCard(): Omit<GenerateMotionCard, "source_image_url"> 
 }
 
 export function parseGenerateMotionCard(raw: unknown): GenerateMotionCard {
+  const rec = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+  if (!String(rec.prompt ?? "").trim()) throw new Error("Add an action before generating.");
   const parsed = generateMotionCardSchema.parse(raw);
   return {
     ...parsed,
@@ -265,7 +268,7 @@ export function mergeMotionCard(
   if (!source) {
     return {
       ...emptyMotionCard(),
-      prompt: String(next.prompt || DEFAULT_MOTION_PROMPT),
+      prompt: String(next.prompt || ""),
       negative_prompt: String(next.negative_prompt ?? DEFAULT_MOTION_NEGATIVE),
       end_image_url: String(next.end_image_url || ""),
       aspect: (MOTION_ASPECTS as readonly string[]).includes(String(next.aspect))

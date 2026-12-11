@@ -76,7 +76,8 @@ describe("/generate fal engine tabs", () => {
     assert.match(studio, /"motion2"/);
     assert.match(studio, /\/api\/generate\/longform/);
     const longformApi = readFileSync(join(root, "app/api/generate/longform/route.ts"), "utf8");
-    assert.match(longformApi, /spawnFalWan30Motion/);
+    const longformActions = readFileSync(join(root, "lib/generate-longform-actions.ts"), "utf8");
+    assert.match(longformActions, /spawnFalWan30Motion/);
     assert.match(longformApi, /if \(body\.queue\)/);
     assert.doesNotMatch(longformApi, /spawnFalMotion\(/);
     assert.doesNotMatch(jobs, /spawnFalWan30Motion/);
@@ -93,11 +94,13 @@ describe("/generate fal engine tabs", () => {
     assert.match(poll, /syncLongformFromChild/);
     assert.match(poll, /syncBeatQueueFromChild/);
     assert.match(longformUi, /data-testid="motion2-go"/);
-    assert.match(longformUi, /onClick=\{onGo\}/);
-    assert.match(longformUi, /Plan beats first/);
+    assert.match(longformUi, /onGo/);
+    assert.match(longformUi, /Render the filled-in scenes/);
+    assert.match(longformUi, /Generate this scene/);
     assert.match(studio, /longformGenerateClientError/);
     assert.match(studio, /Plan beats first/);
-    assert.match(longformApi, /isBlockedStudioRequest\(beat\.prompt\)/);
+    assert.match(longformActions, /isBlockedStudioRequest\(beat\.prompt\)/);
+    assert.doesNotMatch(longformActions, /isBlockedStudioRequest\(`\$\{beat\.prompt\}/);
     assert.doesNotMatch(longformApi, /isBlockedStudioRequest\(`\$\{beat\.prompt\}/);
     assert.match(studio, /<GenerateLibraryGate/);
   });

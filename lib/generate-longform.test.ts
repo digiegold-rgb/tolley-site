@@ -417,7 +417,7 @@ describe("longform generate 200 body", () => {
       fallbackPrompt: "walk",
     });
     assert.equal(remainingLongformSpend(cheap).needs_confirm, false);
-    assert.equal(parseLongformQueue(q).auto_advance, true);
+    assert.equal(parseLongformQueue(q).auto_advance, false);
   });
 
   it("does not treat the default negative's child/minor tokens as a prompt refuse", () => {
@@ -452,7 +452,8 @@ it("a blank scene is not filled with the canned prompt and cannot render", () =>
     beats: [emptyLongformBeat({ prompt: "She turns, then smiles, then looks back.", ltx_lora_strength: 0.65, ltx_image_strength: 0.9, ltx_smooth_motion: true, source_image_url: STILL })],
   });
   const second = newLongformScene(queue, 1);
-  assert.equal(second.prompt, queue.beats[0].prompt);
+  assert.equal(second.prompt, "");
+  assert.notEqual(second.prompt, queue.beats[0].prompt);
   assert.equal(second.ltx_lora_strength, 0.65);
   assert.equal(second.ltx_image_strength, 0.9);
   assert.equal(second.ltx_smooth_motion, true);

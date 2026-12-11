@@ -6,7 +6,7 @@ import { loadLongformJob } from "./generate-longform-store";
 import { generateLongformBeat, stitchLongform } from "./generate-longform-actions";
 import { syncLongformFromChild } from "./generate-longform-advance";
 import { falModelIdFromCard, persistMotionVideo, pollFalMotion } from "./generate-motion";
-import { longformSceneNeedsAction, nextGeneratableLongformBeat } from "./generate-longform";
+import { nextGeneratableLongformBeat } from "./generate-longform";
 import { withLongformLock } from "./generate-longform-lock";
 import { LONGFORM_RUN_RECIPE, LONGFORM_HEARTBEAT_ID, reserveBeat, type LongformRunState } from "./generate-longform-run-state";
 
@@ -76,8 +76,9 @@ export async function tickLongformRuns(overrides: Partial<typeof productionDepen
           if (parent.queue.beats.some(b => b.status === "rejected")) throw new Error("A clip needs review. Reset or regenerate it before continuing.");
           const next = nextGeneratableLongformBeat(parent.queue);
           if (!next) {
-            if (parent.queue.beats.every(b => ["ready", "approved"].includes(b.status))) await finish("review");
-            else throw new Error(longformSceneNeedsAction(parent.queue) || "The next clip needs a valid last frame. Review continuity before continuing.");
+            const unfinished = parent.queue.beats.filter(b => b.prompt.trim() && !["ready", "approved"].includes(b.status));
+            if (!unfinished.length) await finish("review");
+            else throw new Error("The next clip needs a valid last frame. Review continuity before continuing.");
             return;
           }
           // Paused runs are queued only by an explicit owner start/resume.

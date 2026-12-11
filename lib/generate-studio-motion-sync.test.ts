@@ -143,9 +143,10 @@ describe("studio motionCard ↔ beats[0]", () => {
     assert.match(studio, /confirmSpend/);
     assert.match(studio, /readBoundQueueId/);
     assert.match(studio, /queueGetUrl/);
-    assert.match(longformUi, /data-testid="motion2-run-remaining"/);
-    assert.match(longformUi, /data-testid="motion2-auto-advance"/);
-    assert.match(longformUi, /Go = run remaining/i);
+    assert.match(longformUi, /data-testid="motion2-go"/);
+    assert.match(longformUi, /Render the filled-in scenes/);
+    assert.match(longformUi, /Generate this scene/);
+    assert.match(longformUi, /needs an action/);
   });
 
   it("adds a Cinema tab next to Motion 2 without changing Motion 1 filmstrip", () => {
