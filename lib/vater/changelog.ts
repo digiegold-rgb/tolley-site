@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.108.1';
+export const APP_VERSION = '1.109';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.109', date: '2026-12-11', title: 'A self-contained T-Agent investment workspace', items: ['Research notes, source health, match reviews, inquiries and client analyses now open directly inside T-Agent.', 'Added private account-saved investment portfolios, backup imports, profit maps and protection against conflicting edits.', 'Added coverage-qualified local market observations and repaired the general co-pilot model connection. Missing mortgage and tax feeds remain explicitly unknown.'] },
   { version: '1.108.1', date: '2026-12-11', title: 'Label the complete property inventory accurately', items: ['The T-Agent inventory total counts imported properties, including records whose residential scope still needs review.'] },
   { version: '1.108', date: '2026-12-11', title: 'Connect metro property research to T-Agent', items: ['Owner T-Agent now searches county inventory, links properties to leads and saves separate investor shortlists.', 'Added scoped, repeatable matching checks, Today updates and source-grounded property queries in the co-pilot.', 'Private evidence remains owner-only; existing MLS reports and the original Bob workspace are unchanged.'] },
   { version: '1.107.1', date: '2026-12-11', title: 'Page through unresolved property matches', items: ['Owner research can advance through all unresolved matches without waiting for earlier reviews to clear.'] },

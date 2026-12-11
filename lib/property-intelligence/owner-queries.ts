@@ -4,15 +4,16 @@ export const ownerSearch=z.object({action:z.enum(['search','summary','detail','m
 export async function ownerResearch(input:z.infer<typeof ownerSearch>){
  const db=researchDB();
  if(input.action==='summary'){
-  const [counties,sources,sync,history,jobs,queue,feeds]=await Promise.all([
+  const [counties,sources,sync,history,jobs,queue,feeds,evidence]=await Promise.all([
    db.$queryRaw`SELECT county,disposition,count(*)::int count FROM intelligence.property WHERE NOT coalesce((projection->>'retired')::boolean,false) GROUP BY county,disposition ORDER BY county,disposition`,
    db.$queryRaw`SELECT id,label,counties,last_success,data_as_of,expected_hours,aggregate_allowed,details_allowed,license_note FROM intelligence.source WHERE enabled ORDER BY id`,
    db.$queryRaw`SELECT * FROM intelligence.local_sync ORDER BY id`,
    db.$queryRaw`SELECT (observed_at AT TIME ZONE 'America/Chicago')::date::text AS "day",kind,to_status,count(*)::int count,max(gap_hours) gap_hours FROM intelligence.listing_transition GROUP BY 1,2,3 ORDER BY 1 DESC LIMIT 400`,
    db.$queryRaw`SELECT source_id,state,accepted::int,rejected::int,started_at,completed_at,error FROM intelligence.import_run ORDER BY started_at DESC LIMIT 15`,
    db.$queryRaw`SELECT count(*)::int count FROM intelligence.dirty`,
-   db.$queryRaw`SELECT * FROM intelligence.county_feed ORDER BY source_id`
-  ]);return {counties,sources,sync,history,jobs,queue,feeds};
+   db.$queryRaw`SELECT * FROM intelligence.county_feed ORDER BY source_id`,
+   db.$queryRaw`SELECT kind,count(*)::int count FROM intelligence.observation WHERE NOT deleted GROUP BY kind`
+  ]);return {counties,sources,sync,history,jobs,queue,feeds,evidence};
  }
  if(input.action==='reviews')return {items:await db.$queryRaw`SELECT id,county,address,status,candidates,fingerprint,last_seen FROM intelligence.replica_listing WHERE present AND property_id IS NULL AND id>${input.cursor} ORDER BY id LIMIT 51`};
  if(input.action==='detail'){

@@ -22,3 +22,41 @@ Co-pilot recognizes property questions, validates a JSON read plan, returns up t
 6. Rollback: stop/disable only tagent-property-match.timer, set owner enabled=false, retain additive data and return application to prior release. Revoke worker key if needed. Leave local MLS and county collectors untouched.
 
 Validation: `node tests/property-intelligence/tagent.mjs`, `node --import tsx --test tests/property-intelligence/tagent-planner.test.ts`, `python3 tests/investor-no-grid.py`, offline tests under ops/spark/mls-grid, `npm run build`.
+
+## Native T-Agent workspace (1.109)
+
+The native UI has its own additive `PropertyResearchControl` row, `tagent-native`.
+It requires the existing owner feature, active subscriber, owner MFA and no
+impersonation. When off, the research landing page renders the original T-Agent
+search panel. New native APIs fail closed with 503. Existing HQ handlers retain
+their policies; shared implementation lives under `lib/workspace-http` and shared
+views under `components/workspaces`. T-Agent does not HTTP-proxy or embed HQ.
+
+Native sections: explore, saved, portfolio, market, sources and reviews on
+`/leads/tools/property-intelligence?view=...`. Inquiries, outcomes, client dossiers
+and housing system status also have native routes. Notes and documentary match
+reviews retain existing owner keys; portfolios use a subscriber foreign key.
+Portfolio writes compare revisions atomically, returning 409 on conflicts.
+Imports merge only new IDs/normalized addresses after an explicit preview;
+existing financial inputs are preserved. A blank amount remains unknown.
+
+Market checkpoints record every completed local research snapshot and its gap.
+No old continuous coverage is fabricated. New listing counts require a recorded
+listing date captured on the first-observation day, Active/Coming Soon status,
+and a gap of at most one hour. Returns require a status transition back to market.
+Reappeared/undated/late arrivals are unclassified. Removed records are not sales.
+Complete days need observed beginning/end checkpoints and no gap over one hour;
+averages require 30 complete days, weekday comparisons 12 complete months and
+seasonality three complete calendar years. Cohort breakdowns use current matched
+property evidence, include unknowns and explicitly label this timing limitation.
+
+Release: run the isolated native browser and model tests, existing T-Agent browser
+suite, research tests and offline MLS safety checks, then build. Apply only
+`apply-native-migration.ts` with `APPLY_TAGENT_NATIVE_MIGRATION=1`; it verifies
+migration checksums and records the additive migration. Add market_checkpoint and
+listing_transition.listed_on to the research database; reader gets SELECT on the
+new table, worker gets SELECT/INSERT/UPDATE/DELETE. Deploy the updated local
+replica-research.ts under the existing worker lock. No provider requests required.
+Deploy with native flag off, verify the owner-only preview, then enable it and
+repeat read-only production smoke checks. Rollback: set tagent-native enabled=false
+and roll back the app deployment; retain all portfolio/notes/checkpoint data.

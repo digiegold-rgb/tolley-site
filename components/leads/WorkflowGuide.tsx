@@ -6,7 +6,7 @@ export default function WorkflowGuide({owner = false}: {owner?: boolean}) {
     <nav className="mt-3 flex flex-wrap gap-4">
       <Link href="/leads/overview">Research</Link><Link href="/leads/people">People &amp; opportunities</Link>
       <Link href="/leads">Today’s follow-ups</Link><Link href="/leads/pipeline?view=tasks">All tasks</Link><Link href="/leads/deals">Deals &amp; results</Link>
-      {owner && <><Link href="/leads/seller-engine">Seller acquisition</Link><Link href="/leads/tools/mls">MLS evidence</Link><Link href="/hq?tab=inbound">Website inquiries in HQ</Link></>}
+      {owner && <><Link href="/leads/seller-engine">Seller acquisition</Link><Link href="/leads/tools/mls">MLS evidence</Link><Link href="/leads/inquiries">Website inquiries</Link></>}
     </nav>
   </section>;
 }
