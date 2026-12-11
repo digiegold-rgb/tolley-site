@@ -16,7 +16,7 @@ async function main(){
   const bytes=await readFile(join(dir,'clip.mp4'));const store=new Map<string,Uint8Array>();
   process.env.GENERATE_SPARK_STORE_URL='https://store.invalid';process.env.GENERATE_SPARK_STORE_KEY='test-only';
   globalThis.fetch=async(input,init)=>{const path=new URL(String(input)).pathname;if(init?.method==='PUT'){store.set(path,new Uint8Array(init.body as Uint8Array));return new Response('{}',{status:200});}const body=store.get(path);return body?new Response(body,{headers:{'content-type':'video/mp4'}}):new Response('missing',{status:404});};
-  const q=planLongformQueue({targetSeconds:10,beatSeconds:5,sourceImageUrl:'https://example.com/source.png'});
+  const q=planLongformQueue({targetSeconds:10,beatSeconds:5,sourceImageUrl:'https://example.com/source.png',script:'One clip.\nAnother clip.'});
   for(let i=0;i<q.beats.length;i++){const id=`export-test-${i}`;store.set(`/generate-jobs/${id}/0`,bytes);await prisma.generateJob.create({data:{id,recipe:'fal-wan-i2v',status:'done',cardJson:{},createdBy:'test',outputUrls:[`spark:generate-jobs/${id}/0.mp4`]}});q.beats[i]={...q.beats[i],status:'approved',job_id:id};}
   const parent=await saveLongformQueue({createdBy:'test',queue:q});
   const a=await (await stitchLongform('test',q,parent.row.id)).json();assert.ok(a.stitch.id);

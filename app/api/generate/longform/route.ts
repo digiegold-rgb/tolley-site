@@ -149,15 +149,23 @@ export async function POST(req: NextRequest) {
         const exporting = action === "export-background";
         if (exporting && !canStitchLongform(queue).ok) return jsonError("Approve every clip before exporting.", 400);
         if (!exporting && !queue.beats.length) return jsonError("Plan clips first.", 400);
+        if (!exporting) {
+          const drafts = queue.beats.filter((beat) => beat.status === "draft");
+          if (drafts.length && drafts.every((beat) => !beat.prompt.trim())) {
+            const index = queue.beats.findIndex((beat) => beat.status === "draft");
+            return jsonError(`Scene ${index + 1} needs an action.`, 400);
+          }
+        }
         const estimate = remainingRenderEstimate(queue);
         if (!exporting && (!body.confirmSpend || !Number.isFinite(Number(body.budgetUsd)) || Number(body.budgetUsd) + 0.001 < estimate)) {
           return jsonError(`Approve the estimated $${estimate.toFixed(2)} for the remaining clips.`, 402, { needs_confirm: true, budgetUsd: estimate });
         }
         if (!exporting && queue.provider === "spark") {
           if (!(queue.video_model === LTX25_MODEL ? await ltx25Ready() : await sparkVideoWorkerHealthy())) return jsonError("Spark renderer is offline. Choose another renderer or wait for Spark to reconnect.", 503);
-          const invalid = queue.beats.filter(b => b.status === "draft").map(queue.video_model === LTX25_MODEL ? (b) => ltx25Validation(ltxSceneCard(b)) : sparkVideoValidation).find(Boolean);
+          const drafts = queue.beats.filter(b => b.status === "draft" && b.prompt.trim());
+          const invalid = drafts.map(queue.video_model === LTX25_MODEL ? (b) => ltx25Validation(ltxSceneCard(b)) : sparkVideoValidation).find(Boolean);
           if (invalid) return jsonError(invalid, 400);
-          if (queue.video_model === LTX25_MODEL) for (const beat of queue.beats.filter(b=>b.status === "draft")) {
+          if (queue.video_model === LTX25_MODEL) for (const beat of drafts) {
             if (!await ltx25Ready({resolution:ltxSceneCard(beat).resolution,seconds:beat.seconds})) return jsonError("A selected LTX resolution/duration has not passed local validation.",400);
           }
         }

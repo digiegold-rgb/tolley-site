@@ -9,9 +9,10 @@ for (const [renderer,ltx,seconds] of [['Spark LTX-2.5',true,5],['Spark LTX-2.5',
     const request=scenePlannerRequest({target:seconds*3,fixedSeconds:seconds,renderer,ltx,message:'Continue walking through the garden.',inference:'A prior scene.',history:[{role:'user',content:'Start by the gate.'},{role:'assistant',content:'Three scenes.'}]});
     assert.equal(request.messages[0].role,'system');
     assert.equal(request.messages.filter(m=>m.role==='system').length,1);
-    assert.match(request.messages[0].content,/Return exactly 3 scenes/);
+    assert.match(request.messages[0].content,/Do not add filler scenes/);
+    assert.match(request.messages[0].content,/at most 3 scenes/);
     const schema=request.responseFormat.json_schema.schema as any;
-    assert.equal(schema.properties.scenes.minItems,3);
+    assert.equal(schema.properties.scenes.minItems,1);
     assert.equal(schema.properties.scenes.maxItems,3);
     assert.deepEqual(schema.properties.scenes.items.properties.seconds.enum,[seconds]);
     const result=await qwenChatCompletion(request.messages,{

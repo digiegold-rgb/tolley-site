@@ -6,11 +6,14 @@ export function parseScenePlan(raw: unknown, target: number): ScenePlan {
   const scenes = (raw as ScenePlan).scenes;
   if (!scenes.length || scenes.length > LONGFORM_MAX_SCENES) throw new Error(`The plan must contain 1–${LONGFORM_MAX_SCENES} scenes.`);
   for (const scene of scenes) if (!scene || typeof scene.prompt !== 'string' || !scene.prompt.trim() || scene.prompt.length > 4000 || !Number.isInteger(scene.seconds) || scene.seconds < 2 || scene.seconds > 30) throw new Error('Each scene needs a prompt and a whole-second duration from 2 to 30.');
-  if (scenes.reduce((sum,s) => sum+s.seconds,0) !== target) throw new Error('Scene durations must add up to the target. Adjust the plan or draft again.');
+  const total = scenes.reduce((sum, s) => sum + s.seconds, 0);
+  if (total > target) throw new Error('Scene durations must not exceed the target. Adjust the plan or draft again.');
   return { scenes: scenes.map(s => ({prompt:s.prompt.trim(),seconds:s.seconds})) };
 }
 export function queueFromScenePlan(queue: LongformQueue, plan: ScenePlan, audio: boolean): LongformQueue {
-  return {...queue, script:plan.scenes.map(s=>s.prompt).join('\n'), stitch_job_id:'',stitch_error:'',continuity_error:'', beats:plan.scenes.map((s,i)=>emptyLongformBeat({...s,ltx_resolution:queue.ltx_resolution,aspect:queue.aspect,audio,source_image_url:i===0?queue.source_image_url:'',from_prev_last:i>0}))};
+  const prior = queue.beats[0];
+  const total = plan.scenes.reduce((sum, scene) => sum + scene.seconds, 0);
+  return {...queue, target_seconds: total, script:plan.scenes.map(s=>s.prompt).join('\n'), stitch_job_id:'',stitch_error:'',continuity_error:'', beats:plan.scenes.map((s,i)=>emptyLongformBeat({...s,ltx_resolution:prior?.ltx_resolution || queue.ltx_resolution,aspect:queue.aspect,audio,ltx_lora_strength:prior?.ltx_lora_strength,ltx_image_strength:prior?.ltx_image_strength,ltx_smooth_motion:prior?.ltx_smooth_motion,source_image_url:i===0?queue.source_image_url:'',from_prev_last:i>0}))};
 }
 
 /** Manual lines define the scene count; the target follows the resulting clips. */

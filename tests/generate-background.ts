@@ -9,7 +9,7 @@ import { LONGFORM_RUN_RECIPE, runId, type LongformRunState } from "../lib/genera
 async function main() {
   if (!process.env.DATABASE_URL?.includes("tolley_generate_test")) throw new Error("Isolated generate test database required");
   await prisma.generateJob.deleteMany();
-  const parent = await saveLongformQueue({ createdBy: "test", queue: planLongformQueue({ targetSeconds: 45, beatSeconds: 15, sourceImageUrl: "https://example.com/test.png", script: "A slow camera pan across a garden." }) });
+  const parent = await saveLongformQueue({ createdBy: "test", queue: planLongformQueue({ targetSeconds: 45, beatSeconds: 15, sourceImageUrl: "https://example.com/test.png", script: "A slow camera pan across a garden.\nShe stops by the gate.\nShe looks back." }) });
   const state: LongformRunState = { queue_id: parent.row.id, mode: "render", budget_usd: 4.5, reserved_usd: 0, attempted_beats: [] };
   await prisma.generateJob.create({ data: { id: runId(parent.row.id), createdBy: "test", recipe: LONGFORM_RUN_RECIPE, status: "queued", cardJson: state } });
   let submissions = 0;
