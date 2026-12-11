@@ -568,6 +568,7 @@ model ListingEnrichment {
 }
 
 model LeadSubscriber {
+  investorPortfolio InvestorPortfolio?
   propertyLinks LeadPropertyLink[]
   propertyCriteria PropertyResearchCriteria[]
   propertyEvents PropertyResearchEvent[]
@@ -7535,4 +7536,12 @@ model PropertyResearchJob {
  state String @default("waiting")
  detail Json @default("{}")
  subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+}
+
+model InvestorPortfolio {
+ subscriberId String @id
+ subscriber LeadSubscriber @relation(fields:[subscriberId],references:[id],onDelete:Cascade)
+ revision Int @default(1)
+ data Json
+ updatedAt DateTime @default(now()) @db.Timestamptz
 }

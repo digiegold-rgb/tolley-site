@@ -111,3 +111,10 @@ CREATE INDEX IF NOT EXISTS geography_postal ON intelligence.property_geography(p
 CREATE INDEX IF NOT EXISTS geography_city ON intelligence.property_geography(lower(city),property_id);
 
 CREATE INDEX IF NOT EXISTS property_priority_page ON intelligence.property(tax_priority DESC,id);
+
+CREATE TABLE IF NOT EXISTS intelligence.market_checkpoint (
+ checked_at timestamptz PRIMARY KEY,
+ gap_hours double precision
+);
+
+ALTER TABLE intelligence.listing_transition ADD COLUMN IF NOT EXISTS listed_on date;

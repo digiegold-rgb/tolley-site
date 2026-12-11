@@ -20,7 +20,7 @@ import { customerLeads } from "@/lib/customer-leads";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { chatCompletion } from "@/lib/llm";
+import {tagentCompletion as chatCompletion} from "@/lib/leads/copilot-model";
 
 interface IncomingMessage {
   role: "user" | "assistant";
@@ -210,10 +210,9 @@ ${hotLeadsSummary}
       tokensUsed: response.tokensUsed,
       latencyMs: response.latencyMs,
     });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "LLM error";
+  } catch {
     return NextResponse.json(
-      { error: "Co-pilot unreachable", detail: message },
+      { error: "Co-pilot is temporarily unavailable. Property search and your saved work remain available." },
       { status: 502 }
     );
   }

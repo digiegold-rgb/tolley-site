@@ -42,7 +42,7 @@ export default async function FirstWeekPage() {
       <p className="mt-3 text-sm leading-6 text-white/70">Bring a requested quote, an estate walkthrough, a customer check-in, or a referral you promised to return. Add a person once; use their next follow-up to keep the relationship moving. Existing contacts suggested on Today have an “Add follow-up” button.</p>
       <div className="mt-4 flex flex-wrap gap-5 text-sm">
         <Link href="/leads/clients" className="text-teal-200 underline">Review your contacts</Link>
-        {owner && <Link href="/hq?tab=inbound" className="text-teal-200 underline">Review website requests in HQ</Link>}
+        {owner && <Link href="/leads/inquiries" className="text-teal-200 underline">Review website requests</Link>}
       </div>
       {owner && <p className="mt-3 text-sm text-white/60">On Today, “Requests from your sites” lets you add a new inquiry to your follow-ups. If your workspace is not active yet, open Today and choose “Open my owner workspace.”</p>}
     </section>
