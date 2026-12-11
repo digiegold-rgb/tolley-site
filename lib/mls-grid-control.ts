@@ -12,7 +12,7 @@ export const mlsRuntimeSchema = z.object({
   localPaused: z.boolean(),
   units: z.record(z.string().max(80), unitSchema),
   protocol: z.number().int().min(1).max(2).default(1),
-  phase: z.enum(["stopped", "starting", "running"]).default("stopped"),
+  phase: z.enum(["stopped", "starting", "running", "waiting"]).default("stopped"),
 }).strict();
 type Control = {
   id: string; paused: boolean; revision: number; reason: string;
@@ -43,7 +43,8 @@ export function mlsControlView(control: Control, now = Date.now()) {
     requestedAt: control.requestedAt, acknowledgedAt: control.acknowledgedAt,
     lastSeenAt: control.lastSeenAt, connected, confirmed,
     canStart: control.paused && confirmed && control.runtime?.protocol === 2,
-    status: control.paused ? confirmed ? "stopped" : "pending" : confirmed ? "running" : "starting",
+    status: control.paused ? confirmed ? "stopped" : "pending" : confirmed ? "running"
+      : !connected || (control.runtime?.revision === control.revision && control.runtime.phase === "waiting") ? "waiting" : "starting",
   };
 }
 

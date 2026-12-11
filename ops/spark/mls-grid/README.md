@@ -82,6 +82,22 @@ Missing fields continue to produce labeled assumptions.
 
 Validation (offline, with fake responses and temporary databases):
 
+Website connection interruptions use a separate `state/CONTROL-WAIT.json`, not
+the durable API hold. Transport failures and retryable website HTTP responses
+block provider requests immediately and stop the managed schedules. The controller
+continues checking the website every five seconds. After a 30-second cooldown and
+fresh confirmation of the same authorized Start revision, it runs one controlled
+sync; only success restores replica/research timers. This also works across a
+controller restart. Stop during the interruption always wins. A provider hold is
+never removed by reconnection, even if it occurs during an outage.
+
+Website authentication failures, invalid control responses, unknown failures,
+failed syncs, and provider 401/403/429 or oversized responses remain durable holds.
+The website's retryable 429 is distinct from a provider 429: only the former can
+reconnect. The Admin status uses “Paused · reconnecting automatically” for an
+unconfirmed connection or a reported temporary pause. Install the website update
+before this controller so its new `waiting` heartbeat phase is accepted.
+
 ```
 python3 -m unittest discover -s ops/spark/mls-grid -p 'test_*.py' -v
 python3 tests/investor-no-grid.py

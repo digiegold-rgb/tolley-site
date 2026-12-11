@@ -33,12 +33,12 @@ export default function MlsGridStop() {
   }
   const label = !state ? "Status unavailable" : state.paused
     ? state.confirmed ? "Locked · Spark confirmed stopped" : "Locked on website · waiting for Spark"
-    : state.confirmed ? "Running · Spark confirmed" : "Starting · waiting for a successful MLS sync";
+    : state.confirmed ? "Running · Spark confirmed" : state.status === "waiting" ? "Paused · reconnecting automatically" : "Starting · waiting for a successful MLS sync";
   return <section aria-labelledby="mls-stop-heading" className="rounded-2xl border border-red-400/35 bg-red-950/20 p-5 sm:p-6">
     <div className="flex flex-wrap items-start justify-between gap-5">
       <div className="max-w-2xl">
         <h2 id="mls-stop-heading" className="text-lg font-semibold text-white">MLS Grid controls</h2>
-        <p className="mt-2 text-sm text-white/70">Stop locks MLS access and disables its jobs. Start restores the controlled MLS feed and investor research after a successful sync.</p>
+        <p className="mt-2 text-sm text-white/70">Stop locks MLS access and disables its jobs. Start restores the feed after a successful sync. Temporary control-connection failures pause requests and recover automatically.</p>
       </div>
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={() => { setConfirming(true); setRestored(false); setConfirmationRevision(state?.revision ?? null); }} disabled={Boolean(busy) || !state?.canStart}
@@ -62,9 +62,9 @@ export default function MlsGridStop() {
       {!state && <p className="mt-1 text-white/60">Cannot verify the controller. Start is unavailable; you can still request Stop.</p>}
       {state?.paused && !state.confirmed && <p className="mt-1 text-white/60">{state.connected ? "Spark has not yet confirmed all jobs stopped." : "Spark has not checked in recently. The website lock is saved; the local stop is not confirmed."}</p>}
       {state?.paused && state.confirmed && <p className="mt-1 text-white/60">The local lock is active and MLS timers are disabled. Only start after provider access is restored.</p>}
-      {state && !state.paused && !state.confirmed && <p className="mt-1 text-white/60">{state.connected ? "Checking the first sync before enabling regular updates. Stop remains available." : "Spark is offline. Start has not been confirmed; Stop remains available."}</p>}
+      {state && !state.paused && !state.confirmed && <p className="mt-1 text-white/60">{state.status === "waiting" ? "Waiting for a healthy control connection. Requests stay blocked while it is unavailable; recovery retries automatically with a 30-second cooldown. Stop remains available." : "Checking the sync before enabling regular updates. Stop remains available."}</p>}
       {state && !state.paused && state.confirmed && <p className="mt-1 text-white/60">MLS updates and investor research are scheduled. Listing-video jobs and legacy syncs remain disabled.</p>}
-      {state?.paused && state.reason === "Spark safety hold" && <p className="mt-2 text-amber-200">A start or sync failed. Access is locked again; check provider status before retrying.</p>}
+      {state?.paused && state.reason === "Spark safety hold" && <p className="mt-2 text-amber-200">A safety check stopped MLS access. Review the controller failure before restarting; this message alone does not mean MLS Grid revoked access.</p>}
       {state?.acknowledgedAt && <p className="mt-1 text-xs text-white/45">Last confirmed {new Date(state.acknowledgedAt).toLocaleString()}</p>}
     </div>
     {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
