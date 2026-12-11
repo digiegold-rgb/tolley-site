@@ -33,6 +33,11 @@ import {
   nextGeneratableLongformBeat,
   parseLongformQueue,
   parseScriptLines,
+  emptyLongformBeat,
+  emptyLongformQueue,
+  longformSceneNeedsAction,
+  longformShortPromptWarning,
+  newLongformScene,
   planLongformQueue,
   promptsForPlan,
   rippleContinuityAfter,
@@ -43,7 +48,7 @@ const FRAME = "/api/generate/jobs/child1/image?i=1";
 
 describe("changing a planned video's source or duration", () => {
   it("replaces a failed source and discards stale continuity without rebinding old jobs", () => {
-    const old = planLongformQueue({ targetSeconds: 10, beatSeconds: 5, sourceImageUrl: STILL });
+    const old = planLongformQueue({ targetSeconds: 10, beatSeconds: 5, sourceImageUrl: STILL, script: "First shot.\nSecond shot." });
     old.beats[0] = { ...old.beats[0], status: "rejected", job_id: "missing-child", error: "Spark still not found (404).", last_frame_url: FRAME };
     old.beats[1] = { ...old.beats[1], source_image_url: FRAME, last_frame_url: FRAME };
     const url = "https://example.com/new.jpg";
@@ -59,7 +64,7 @@ describe("changing a planned video's source or duration", () => {
   });
 
   it("applies the selected duration to every clip and the actual spend estimate", () => {
-    const old = planLongformQueue({ targetSeconds: 60, beatSeconds: 30, sourceImageUrl: STILL });
+    const old = planLongformQueue({ targetSeconds: 60, beatSeconds: 30, sourceImageUrl: STILL, script: "First shot.\nSecond shot." });
     const defaults = applyLongformSettings(old, { ...old, beat_seconds: 5 });
     assert.equal(defaults.beats[0].seconds, 30);
     const next = reconcileSceneEdits(old, { ...defaults, beats: defaults.beats.map(b=>({...b,seconds:5})) });
@@ -68,7 +73,7 @@ describe("changing a planned video's source or duration", () => {
   });
 
   it("leaves ordinary edits and independent source overrides intact", () => {
-    const old = planLongformQueue({ targetSeconds: 10, beatSeconds: 5, sourceImageUrl: STILL });
+    const old = planLongformQueue({ targetSeconds: 10, beatSeconds: 5, sourceImageUrl: STILL, script: "First shot.\nSecond shot." });
     const edit = { ...old, title: "Edited title" };
     assert.equal(applyLongformSettings(old, edit), edit);
     old.beats[1] = { ...old.beats[1], from_prev_last: false, source_image_url: "https://example.com/custom.jpg" };
@@ -76,7 +81,7 @@ describe("changing a planned video's source or duration", () => {
   });
 
   it("does not detach an active paid clip", () => {
-    const old = planLongformQueue({ targetSeconds: 5, beatSeconds: 5, sourceImageUrl: STILL });
+    const old = planLongformQueue({ targetSeconds: 5, beatSeconds: 5, sourceImageUrl: STILL, script: "Hold." });
     old.beats[0].status = "generating";
     assert.throws(() => applyLongformSettings(old, { ...old, source_image_url: "https://example.com/new.jpg" }), /active clip/);
   });
@@ -137,17 +142,24 @@ describe("longform scene plan", () => {
     assert.equal(q.beats[2].prompt, "same adult woman, soft walk");
   });
 
-  it("fills one prompt per non-empty script line and pads the rest", () => {
+  it("keeps one written line as one scene instead of padding the target", () => {
     assert.deepEqual(parseScriptLines("a\n\n# comment\nb\n"), ["a", "b"]);
-    const prompts = promptsForPlan("turn\nwalk", 4, "hold");
-    assert.deepEqual(prompts, ["turn", "walk", "walk", "walk"]);
+    assert.deepEqual(promptsForPlan("turn\nwalk", 4, "hold"), ["turn", "walk"]);
+    assert.deepEqual(promptsForPlan("", 12, ""), []);
     const q = planLongformQueue({
+      targetSeconds: 180,
+      sourceImageUrl: STILL,
+      script: "she turns to camera",
+    });
+    assert.equal(q.beats.length, 1);
+    assert.match(q.beats[0].prompt, /turns to camera/);
+    const several = planLongformQueue({
       targetSeconds: 45,
       sourceImageUrl: STILL,
       script: "she turns to camera\nshe walks to the stairs\nshe looks back",
     });
-    assert.equal(q.beats.length, 3);
-    assert.match(q.beats[1].prompt, /walks to the stairs/);
+    assert.equal(several.beats.length, 3);
+    assert.match(several.beats[1].prompt, /walks to the stairs/);
   });
 });
 
@@ -430,6 +442,29 @@ describe("saved clip review", () => {
       assert.equal(canStitchLongform(restored).ok, status === "approved");
     }
   });
+});
+
+it("a blank scene is not filled with the canned prompt and cannot render", () => {
+  const queue = emptyLongformQueue({
+    provider: "spark",
+    video_model: "ltx-2.5-distilled",
+    source_image_url: STILL,
+    beats: [emptyLongformBeat({ prompt: "She turns, then smiles, then looks back.", ltx_lora_strength: 0.65, ltx_image_strength: 0.9, ltx_smooth_motion: true, source_image_url: STILL })],
+  });
+  const second = newLongformScene(queue, 1);
+  assert.equal(second.prompt, queue.beats[0].prompt);
+  assert.equal(second.ltx_lora_strength, 0.65);
+  assert.equal(second.ltx_image_strength, 0.9);
+  assert.equal(second.ltx_smooth_motion, true);
+  const blank = emptyLongformBeat({ prompt: "  ", source_image_url: STILL });
+  assert.equal(blank.prompt, "");
+  assert.notEqual(blank.prompt, DEFAULT_MOTION_PROMPT);
+  const blocked = { ...queue, beats: [queue.beats[0], blank] };
+  assert.equal(canGenerateLongformBeat(blocked, blank.id).reason, "Scene 2 needs an action.");
+  assert.equal(nextGeneratableLongformBeat({ ...blocked, beats: [{ ...queue.beats[0], status: "approved", job_id: "done" }, blank] }), null);
+  assert.match(longformSceneNeedsAction({ ...blocked, beats: [{ ...queue.beats[0], status: "approved", job_id: "done" }, blank] }) || "", /Scene 2 needs an action/);
+  assert.match(longformShortPromptWarning({ prompt: "She turns once.", hasImage: true, imageStrength: 0.9 }) || "", /strong photo lock/);
+  assert.equal(longformShortPromptWarning({ prompt: "She turns once, then steps forward, looks back over her shoulder, and smiles at the camera.", hasImage: true, imageStrength: 0.9 }), null);
 });
 
 it("does not replace the reviewed take with an older completed generation", () => {
