@@ -11,7 +11,7 @@ import {searchProperties,propertyDetail,mapCells,readSummary} from '../../lib/pr
 async function main(){
  const url=new URL(process.env.PROPERTY_RESEARCH_DATABASE_URL!);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'55492');assert.equal(url.pathname,'/intelligence');
  const db=researchDB(),dir=await mkdtemp(join(tmpdir(),'bob-intelligence-'));process.env.PROPERTY_RESEARCH_ARCHIVE=dir;process.env.PROPERTY_INTELLIGENCE_ENABLED='1';
- await db.$executeRawUnsafe('TRUNCATE intelligence.source CASCADE');await db.$executeRawUnsafe('TRUNCATE intelligence.property,intelligence.dirty,intelligence.summary,intelligence.map_cell,intelligence.listing_exclusion,intelligence.local_sync');
+ await db.$executeRawUnsafe('TRUNCATE intelligence.source CASCADE');await db.$executeRawUnsafe('TRUNCATE intelligence.property,intelligence.dirty,intelligence.summary,intelligence.map_cell,intelligence.listing_exclusion,intelligence.local_sync,intelligence.recent_sale,intelligence.reviewed_market_exclusion,intelligence.replica_listing,intelligence.listing_transition,intelligence.county_enrichment');
  const source={id:'fixture',label:'Synthetic test records',kind:'bundle',counties:['29095'],enabled:true,aggregateAllowed:true,detailsAllowed:true,approvedAt:new Date().toISOString(),licenseNote:'Synthetic fixture, isolated database only'};
  await registerSource(source);
  const base={county:'29095',effectiveAt:'2026-01-01T00:00:00Z',recordedAt:'2026-01-01T00:00:00Z',sourceUrl:'https://example.org/fixture',match:'exact_parcel',deleted:false};

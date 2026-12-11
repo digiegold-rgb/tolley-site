@@ -8,15 +8,20 @@ import {rebuild,queueDaily} from './project';
 import {summarize} from './summary';
 import {downloadSource} from './download';
 import {exportCrosswalk} from './crosswalk';
+import {importEnrichment} from './enrichment';
+import {syncResearch} from './replica-research';
 import {syncExclusions} from './local-exclusions';
 import {seedCatalog} from './seed-catalog';
 async function main(){const [command,...args]=process.argv.slice(2);const db=researchDB();
  switch(command){
  case 'migrate':{const sql=await readFile(fileURLToPath(new URL('./schema.sql',import.meta.url)),'utf8');await db.$transaction(async tx=>{for(const statement of sql.split(';').map(s=>s.trim()).filter(Boolean))await tx.$executeRawUnsafe(statement);},{timeout:60000});return {migrated:true};}
+ case 'health':{if(!/^[a-z-]{1,80}$/.test(args[0]))throw Error('Invalid health job');await db.$executeRaw`INSERT INTO intelligence.local_sync(id,checked_at,receipt) VALUES(${'job-'+args[0]},now(),${JSON.stringify({state:args[1],detail:(args[2]||'').slice(0,1000)})}::jsonb) ON CONFLICT(id) DO UPDATE SET checked_at=excluded.checked_at,receipt=excluded.receipt`;return {recorded:true};}
  case 'catalog':return seedCatalog();
  case 'verify-import':{const hash=createHash('sha256');for await(const chunk of createReadStream(args[1]))hash.update(chunk);const digest=hash.digest('hex');const [run]=await db.$queryRaw<{state:string;rejected:bigint}[]>`SELECT state,rejected FROM intelligence.import_run WHERE source_id=${args[0]} AND file_hash=${digest}`;if(!run||run.state!=='complete'||Number(run.rejected)>0)throw Error('Import incomplete or rejected records require review');return {verified:true};}
  case 'source':return {source:await registerSource(JSON.parse(await readFile(args[0],'utf8')))};
  case 'import':return importFile(args[0],args[1],Infinity,true,2000);
+ case 'enrichment':return importEnrichment(args[0]);
+ case 'research':return syncResearch(args[0]);
  case 'exclusions':return syncExclusions(args[0]);
  case 'crosswalk':return exportCrosswalk(args[0]);
  case 'download':return downloadSource(args[0]);

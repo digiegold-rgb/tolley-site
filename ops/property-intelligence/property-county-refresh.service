@@ -1,0 +1,12 @@
+[Unit]
+Description=County property research refresh (weekly county / monthly MARC)
+After=network-online.target
+[Service]
+Type=oneshot
+WorkingDirectory=/home/jelly/property-intelligence/app
+EnvironmentFile=/home/jelly/.config/property-intelligence/worker.env
+ExecStart=/usr/bin/flock -w 600 /home/jelly/property-intelligence/worker.lock /usr/bin/python3 ops/property-intelligence/county-refresh.py
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=14400
+MemoryMax=3G

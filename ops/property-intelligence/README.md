@@ -244,3 +244,55 @@ python3 tests/property-intelligence/arcgis-capture.py
 python3 tests/property-intelligence/metro-normalize.py
 node --env-file=/private/reader.env --import tsx ops/property-intelligence/inventory-audit.ts
 ```
+
+## Owner research release (December 11)
+
+`/hq/property-intelligence` uses the owner + MFA gate, never ordinary Bob sign-in.
+Its private API has bounded search, county/ownership filters, map bounds, evidence,
+match review, source health and saved research notes. Public Bob queries do not
+read `replica_listing`, `listing_transition` or `county_enrichment`. These internal
+tables must never be serialized through public APIs. `/bob2` adds three-property
+comparisons using only its existing permission-filtered DTOs; `/bob` is unchanged.
+
+Apply `schema.sql` to the research DB using the admin role, then grant SELECT to
+its reader and DML to its worker on new tables. Apply only the additive app
+migration `20261211170000_property_research_workspace` to the application DB and
+record it as applied. Saved lists/notes and documentary matching decisions belong
+to the signed-in owner's app user, with stable parcel IDs. The worker's optional
+`PROPERTY_REVIEW_DATABASE_URL` credential has SELECT **only** on
+`PropertyMatchReview`; never give it general application access.
+
+`replica-research.py` reads the existing SQLite replica, validates visibility and
+matches county/address/unit keys against the reconciled crosswalk. Distinct city
+matches survive ambiguous regional duplicates. No fuzzy matches or purchase
+prices are invented. `research FILE` records a baseline, then observed transitions;
+removed records are not sales. Closing dates screen recent purchases without
+creating deeds, owners, prices or balances. Equal-receipt inventory/review changes
+are processed, with identifier fingerprints invalidating stale manual decisions.
+The closed-sale cutoff is 24 calendar months; tax/probate overrides do not bypass
+marketed exclusions. Private evidence is kept out of public projection fields.
+
+`county-refresh.py` captures county data weekly and MARC monthly, reuses prior
+MARC pages between full captures and checks MARC metadata weekly. Count-reconciled
+raw files and receipts are retained; failed refreshes preserve the last-good
+marker. Normalized hashes import changed records only. Missing records are a
+review list, never retirement/payoff/sale evidence. `county_enrichment` stores
+building age, land use, owner snapshots, assessed/appraised values and source
+assessment years independently of public observations. `county_feed` distinguishes
+last retrieval from the last changed observation and any known source date.
+The combined legacy inventory provenance stays intact; individual source access
+and display limitations are documented in `source-evaluation.json`. All four new
+county feeds are private; enabling a source is not a redistribution grant.
+
+Run the county service manually before enabling its timer. It shares the existing
+worker flock, has a four-hour ceiling and 3 GiB memory limit. The timer requests
+Sunday 02:00 and month-start 03:00 America/Chicago with persistent catch-up.
+A successful capture/import advances `county-refresh.json` and `metro-baseline.json`;
+the next local MLS cycle rechecks newly imported properties. Errors are recorded
+in private `local_sync` health and the system journal. No external notifications.
+
+Validation: isolated PostgreSQL integration and research tests, Python capture /
+normalization / delta / matching tests, model rules, offline MLS safety tests,
+`owner-browser.mjs`, TypeScript build and production route checks. The browser
+fixture uses only app DB port 55491 and research DB port 55492; its owner allowlist
+must be the synthetic `owner-research-test@example.invalid`.

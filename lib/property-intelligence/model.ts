@@ -35,7 +35,7 @@ export function balance(principal:number,annualRate:number,termMonths:number,pai
  const n=Math.max(0,Math.min(termMonths,Math.floor(paidMonths))),r=annualRate/1200;
  return Math.max(0,r===0?principal*(1-n/termMonths):principal*((1+r)**termMonths-(1+r)**n)/((1+r)**termMonths-1));
 }
-export function project(observations:Observation[],now=new Date(),marketCheck?:{checkedAt:string}){
+export function project(observations:Observation[],now=new Date(),marketCheck?:{checkedAt?:string;closedOn?:string}){
  // Corrections replace the same source record, including tombstones; late arrival does not rewrite chronology.
  const versions=new Map<string,Observation>();
  for(const o of observations){const k=(o.sourceId||'')+':'+o.recordId;const prior=versions.get(k);if(!prior||o.recordedAt>prior.recordedAt)versions.set(k,o);}
@@ -45,16 +45,17 @@ export function project(observations:Observation[],now=new Date(),marketCheck?:{
  const loans=new Map<string,Extract<Payload,{kind:'loan'}>>(),taxes=new Map<number,Extract<Payload,{kind:'tax'}>>(),listings=new Map<string,Extract<Payload,{kind:'listing'}>>();
  for(const e of events){const p=e.payload;if(p.kind==='loan'){for(const id of p.replaces)loans.delete(id);loans.set(p.loanId,p);}if(p.kind==='release')loans.delete(p.loanId);if(p.kind==='tax')taxes.set(p.taxYear,p);if(p.kind==='listing')listings.set(p.listingId,p);}
  const marketed=['active','coming_soon','pending','hold'];
- const active=!!marketCheck||[...listings.values()].some(l=>marketed.includes(l.status));
+ const active=!!marketCheck?.checkedAt||[...listings.values()].some(l=>marketed.includes(l.status));
  const checked=marketCheck?.checkedAt||[...listings.values()].map(l=>l.checkedAt).sort().at(-1)||null;
  const unpaid=[...taxes.values()].filter(t=>t.amountDue>0&&t.status!=='paid'&&Date.parse(t.dueOn)<now.getTime());
  const verifiedUnpaid=unpaid.filter(t=>t.status==='unpaid');
  const probate=latest('probate');
  const override=verifiedUnpaid.length>0||(probate?.status==='confirmed'&&!!probate.corroboratingRecord);
- const cutoff=new Date(now);cutoff.setUTCMonth(cutoff.getUTCMonth()-24);
+ const cutoff=new Date(now);const day=cutoff.getUTCDate();cutoff.setUTCDate(1);cutoff.setUTCMonth(cutoff.getUTCMonth()-24);cutoff.setUTCDate(Math.min(day,new Date(Date.UTC(cutoff.getUTCFullYear(),cutoff.getUTCMonth()+1,0)).getUTCDate()));
  // Non-sale deeds don't erase a prior purchase, but a verified estate transfer may override it.
  const purchase=events.filter(e=>e.payload.kind==='ownership'&&e.payload.transferType==='purchase').at(-1)?.payload as Extract<Payload,{kind:'ownership'}>|undefined;
- const recentPurchase=!!purchase&&!!purchase.purchasedOn&&Date.parse(purchase.purchasedOn)>=cutoff.getTime();
+ const saleDate=[marketCheck?.closedOn,purchase?.purchasedOn].filter((d):d is string=>!!d&&Date.parse(d)<=now.getTime()).sort().at(-1);
+ const recentPurchase=!!saleDate&&Date.parse(saleDate)>=Date.parse(cutoff.toISOString().slice(0,10))&&Date.parse(saleDate)<=now.getTime();
  const financingFresh=!!finance&&Date.parse(finance.checkedOn)<=now.getTime()&&now.getTime()-Date.parse(finance.checkedOn)<90*86400000;
  const paidOff=financingFresh&&finance?.status==='paid_off'&&finance.completeLienSearch&&loans.size===0;
  const loanEstimates=[...loans.values()].map(l=>({...l,estimatedBalance:l.fixedRate&&l.annualRate!==null&&l.termMonths!==null&&l.firstPayment!==null?balance(l.principal,l.annualRate,l.termMonths,Math.max(0,monthDiff(now,new Date(l.firstPayment))+1)):null}));
@@ -65,7 +66,7 @@ export function project(observations:Observation[],now=new Date(),marketCheck?:{
  const initialLoans=events.filter(e=>e.payload.kind==='loan'&&e.payload.purpose==='purchase'&&purchase?.purchasedOn&&Math.abs(Date.parse(e.effectiveAt)-Date.parse(purchase.purchasedOn))<=7*86400000);
  const initialById=new Map(initialLoans.map(e=>[(e.payload as Extract<Payload,{kind:'loan'}>).loanId,e.payload as Extract<Payload,{kind:'loan'}>]));
  const contribution=purchase?.price!==null&&purchase?.price!==undefined&&initialById.size?purchase.price-[...initialById.values()].reduce((s,l)=>s+l.principal,0):null;
- const inventoryAsOf=events.filter(e=>e.payload.kind==='inventory').at(-1)?.recordedAt||null;
+ const inventoryAsOf=events.filter(e=>e.payload.kind==='inventory').at(-1)?.effectiveAt||null;
  const inventoryStale=!!inventoryAsOf&&now.getTime()-Date.parse(inventoryAsOf)>365*86400000;
  const outOfScope=!inventory||inventory.residential===false||inventory.newConstruction===true||(inventory.units!==null&&(inventory.units<1||inventory.units>4))||!!latest('parcel_change');
  const scopeUnknown=!!inventory&&(inventory.residential===null||inventory.units===null||inventoryStale);

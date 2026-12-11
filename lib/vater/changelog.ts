@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.106.1';
+export const APP_VERSION = '1.107';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.107', date: '2026-12-11', title: 'Private metro research and Bob preview comparisons', items: ['Added an owner-only property inventory map, source evidence, saved research lists and match review.', 'Added local-replica closing-date screening and observed listing history without estimating missing mortgage data.', 'Added county change tracking and side-by-side property comparisons on /bob2. The original Bob workspace is unchanged.'] },
   { version: '1.106.1', date: '2026-12-11', title: 'Recover MLS updates after connection interruptions', items: ['Temporary control-connection failures pause MLS requests and reconnect automatically after a cooldown.', 'Stop and provider safety holds still require an authorized Start. Admin now distinguishes reconnecting from a safety lock.'] },
   { version: '1.106.0', date: '2026-12-11', title: 'Connect the investor preview to real parcel records', items: ['Bob2 now uses the official Kansas City parcel baseline, linked issued-renovation records and local MLS matches to exclude marketed properties.', 'Source coverage and observation dates stay visible; missing mortgage, purchase and unpaid-tax facts remain unknown. The original Bob workspace stays unchanged.'] },
   { version: '1.105.5', date: '2026-12-10', title: 'Render preview timestamps consistently', items: ['Research timestamps now use an explicit UTC display so the server and browser agree when their time zones differ.'] },
