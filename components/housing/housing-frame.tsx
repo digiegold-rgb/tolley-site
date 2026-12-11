@@ -21,7 +21,7 @@ const hqNavigation = [
 ];
 
 export function HousingFrame({ children, workspace }: { children: ReactNode; workspace?: string }) {
-  if(workspace?.startsWith('/leads/'))return <div id="housing-frame" className="property-portal min-w-0 max-w-full break-words [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_pre]:break-all" data-housing-theme="dark"><div className="space-y-4"><nav className="flex flex-wrap gap-4 text-teal-200"><Link href="/leads">Today</Link><Link href="/leads/tools/property-intelligence">Property intelligence</Link><Link href="/leads/inquiries">Inquiries</Link><Link href="/leads/seller-engine/outcomes">Replies & outcomes</Link><Link href="/leads/client-dossiers">Client analyses</Link></nav>{children}</div></div>;
+  if(workspace?.startsWith('/leads/'))return <div id="housing-frame" className="property-portal min-w-0 max-w-full break-words [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_pre]:break-all" data-housing-theme="inherit"><div className="space-y-4"><nav className="flex flex-wrap gap-4 text-teal-200"><Link href="/leads">Today</Link><Link href="/leads/tools/property-intelligence">Property intelligence</Link><Link href="/leads/inquiries">Inquiries</Link><Link href="/leads/seller-engine/outcomes">Replies & outcomes</Link><Link href="/leads/client-dossiers">Client analyses</Link></nav>{children}</div></div>;
   return (
     <div id="housing-frame" className="tolley-site property-portal" data-housing-theme="system" suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: initialTheme }} />

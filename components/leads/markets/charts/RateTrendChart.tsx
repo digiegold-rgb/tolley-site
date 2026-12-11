@@ -71,37 +71,37 @@ export default function RateTrendChart({ snapshots, onPeriodChange }: Props) {
       </div>
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={data} margin={{ top: 5, right: 5, bottom: 5, left: -10 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--ta-line)" />
           <XAxis
             dataKey="date"
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
-            axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
+            axisLine={{ stroke: "var(--ta-line)" }}
             tickLine={false}
           />
           <YAxis
             domain={["auto", "auto"]}
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(v: number) => `${v.toFixed(1)}%`}
           />
           <Tooltip
             contentStyle={{
-              background: "#111",
-              border: "1px solid rgba(255,255,255,0.1)",
+              background: "var(--ta-surface)",
+              border: "1px solid var(--ta-line)",
               borderRadius: 8,
               fontSize: 11,
             }}
-            labelStyle={{ color: "rgba(255,255,255,0.5)" }}
+            labelStyle={{ color: "var(--ta-muted)" }}
             formatter={(value) => value != null ? [`${Number(value).toFixed(3)}%`] : ["—"]}
           />
           <Legend
-            wrapperStyle={{ fontSize: 10, color: "rgba(255,255,255,0.4)" }}
+            wrapperStyle={{ fontSize: 10, color: "var(--ta-muted)" }}
           />
-          <Line type="monotone" dataKey="30yr Mortgage" stroke="#f59e0b" strokeWidth={2} dot={false} connectNulls />
-          <Line type="monotone" dataKey="15yr Mortgage" stroke="#22d3ee" strokeWidth={2} dot={false} connectNulls />
-          <Line type="monotone" dataKey="10yr Treasury" stroke="#a78bfa" strokeWidth={1.5} dot={false} strokeDasharray="4 2" connectNulls />
-          <Line type="monotone" dataKey="30yr Treasury" stroke="#f472b6" strokeWidth={1.5} dot={false} strokeDasharray="4 2" connectNulls />
+          <Line type="monotone" dataKey="30yr Mortgage" stroke="var(--ta-amber)" strokeWidth={2} dot={false} connectNulls />
+          <Line type="monotone" dataKey="15yr Mortgage" stroke="var(--ta-cyan)" strokeWidth={2} dot={false} connectNulls />
+          <Line type="monotone" dataKey="10yr Treasury" stroke="var(--ta-purple)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" connectNulls />
+          <Line type="monotone" dataKey="30yr Treasury" stroke="var(--ta-pink)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" connectNulls />
         </LineChart>
       </ResponsiveContainer>
     </div>

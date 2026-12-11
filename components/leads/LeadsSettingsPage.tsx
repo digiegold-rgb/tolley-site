@@ -36,7 +36,7 @@ export default function LeadsSettingsPage({
 
   return (
     <>
-      <div className="flex items-center justify-between mb-2">
+      <div className="flex flex-wrap gap-3 items-center justify-between mb-2">
         <h1 className="text-2xl font-bold text-white">Settings</h1>
         <div className="flex items-center gap-3">
           <span className="rounded-full bg-purple-500/20 border border-purple-500/30 px-3 py-0.5 text-xs font-medium text-purple-300 capitalize">
@@ -72,7 +72,7 @@ export default function LeadsSettingsPage({
       </div>
 
       {/* Tab bar */}
-      <div className="flex gap-1 border-b border-white/10 mb-6">
+      <div className="flex flex-wrap gap-1 border-b border-white/10 mb-6">
         {TABS.map((tab) => (
           <button
             key={tab.id}

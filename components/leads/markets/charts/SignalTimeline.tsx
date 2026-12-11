@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useSignalHistory, type ArchivedSignal } from "../hooks/useMarketData";
 
 const SIGNAL_COLORS: Record<string, string> = {
-  buy: "#22c55e",
-  sell: "#ef4444",
-  hold: "#eab308",
+  buy: "var(--ta-green)",
+  sell: "var(--ta-red)",
+  hold: "var(--ta-amber)",
 };
 
 export default function SignalTimeline() {
@@ -52,7 +52,7 @@ export default function SignalTimeline() {
             y1={height / 2}
             x2={width - padding}
             y2={height / 2}
-            stroke="rgba(255,255,255,0.1)"
+            stroke="var(--ta-line)"
             strokeWidth="1"
           />
           {/* Date labels */}
@@ -60,7 +60,7 @@ export default function SignalTimeline() {
             const dayOff = (new Date(d).getTime() - minDate.getTime()) / 86400000;
             const x = padding + (dayOff / rangeDays) * (width - padding * 2);
             return (
-              <text key={d} x={x} y={height + 18} textAnchor="middle" fill="rgba(255,255,255,0.2)" fontSize="9">
+              <text key={d} x={x} y={height + 18} textAnchor="middle" fill="var(--ta-muted)" fontSize="9">
                 {new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
               </text>
             );
@@ -73,7 +73,7 @@ export default function SignalTimeline() {
             const sameDay = signals.filter((s) => s.createdAt.slice(0, 10) === sig.createdAt.slice(0, 10));
             const idx = sameDay.indexOf(sig);
             const y = height / 2 + (idx - (sameDay.length - 1) / 2) * 12;
-            const color = SIGNAL_COLORS[sig.signal] || "#6b7280";
+            const color = SIGNAL_COLORS[sig.signal] || "var(--ta-muted)";
             const isSelected = selected?.id === sig.id;
 
             return (
@@ -105,7 +105,7 @@ export default function SignalTimeline() {
           <div className="flex items-center gap-2 mb-1">
             <span
               className="font-bold uppercase"
-              style={{ color: SIGNAL_COLORS[selected.signal] || "#6b7280" }}
+              style={{ color: SIGNAL_COLORS[selected.signal] || "var(--ta-muted)" }}
             >
               {selected.signal}
             </span>

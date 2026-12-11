@@ -39,31 +39,31 @@ export default function ComparativeOverlay({ snapshots }: Props) {
       <span className="text-xs text-white/50 mb-3 block">KC vs National Health (14d)</span>
       <ResponsiveContainer width="100%" height={200}>
         <BarChart data={data} margin={{ top: 5, right: 5, bottom: 5, left: -10 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--ta-line)" />
           <XAxis
             dataKey="date"
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
-            axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
+            axisLine={{ stroke: "var(--ta-line)" }}
             tickLine={false}
           />
           <YAxis
             domain={[0, 100]}
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
             contentStyle={{
-              background: "#111",
-              border: "1px solid rgba(255,255,255,0.1)",
+              background: "var(--ta-surface)",
+              border: "1px solid var(--ta-line)",
               borderRadius: 8,
               fontSize: 11,
             }}
-            labelStyle={{ color: "rgba(255,255,255,0.5)" }}
+            labelStyle={{ color: "var(--ta-muted)" }}
           />
-          <Legend wrapperStyle={{ fontSize: 10, color: "rgba(255,255,255,0.4)" }} />
-          <Bar dataKey="National" fill="#22d3ee" fillOpacity={0.7} radius={[2, 2, 0, 0]} />
-          <Bar dataKey="Kansas City" fill="#a78bfa" fillOpacity={0.7} radius={[2, 2, 0, 0]} />
+          <Legend wrapperStyle={{ fontSize: 10, color: "var(--ta-muted)" }} />
+          <Bar dataKey="National" fill="var(--ta-cyan)" fillOpacity={0.7} radius={[2, 2, 0, 0]} />
+          <Bar dataKey="Kansas City" fill="var(--ta-purple)" fillOpacity={0.7} radius={[2, 2, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

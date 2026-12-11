@@ -153,7 +153,7 @@ export default async function CockpitPage() {
       {/* Fresh pastel mesh — sits behind the cockpit, softens the dark shell */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -inset-x-6 -top-10 -z-10 h-[520px] opacity-70"
+        className="pointer-events-none absolute inset-x-0 -top-10 -z-10 h-[520px] opacity-70"
         style={{
           background:
             "radial-gradient(60% 55% at 8% 10%, rgba(94,234,212,0.22) 0%, transparent 60%), radial-gradient(55% 60% at 92% 0%, rgba(196,181,253,0.22) 0%, transparent 60%), radial-gradient(45% 50% at 50% 80%, rgba(253,186,116,0.18) 0%, transparent 65%), radial-gradient(40% 45% at 30% 100%, rgba(125,211,252,0.18) 0%, transparent 65%)",

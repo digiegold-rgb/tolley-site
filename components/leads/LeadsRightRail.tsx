@@ -47,7 +47,7 @@ export function LeadsRightRailSlot() {
   const { content } = useContextRail();
   if (!content) return null;
   return (
-    <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-72 shrink-0 overflow-y-auto border-l border-white/10 bg-[#06050a] p-4 xl:block">
+    <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-72 shrink-0 overflow-y-auto border-l border-white/10 bg-[#06050a] p-4 xl:block">
       {content}
     </aside>
   );

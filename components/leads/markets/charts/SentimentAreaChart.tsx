@@ -63,30 +63,30 @@ export default function SentimentAreaChart() {
       </div>
       <ResponsiveContainer width="100%" height={200}>
         <AreaChart data={chartData} margin={{ top: 5, right: 5, bottom: 5, left: -10 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--ta-line)" />
           <XAxis
             dataKey="date"
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
-            axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
+            axisLine={{ stroke: "var(--ta-line)" }}
             tickLine={false}
           />
           <YAxis
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
             contentStyle={{
-              background: "#111",
-              border: "1px solid rgba(255,255,255,0.1)",
+              background: "var(--ta-surface)",
+              border: "1px solid var(--ta-line)",
               borderRadius: 8,
               fontSize: 11,
             }}
-            labelStyle={{ color: "rgba(255,255,255,0.5)" }}
+            labelStyle={{ color: "var(--ta-muted)" }}
           />
-          <Area type="monotone" dataKey="Bullish" stackId="1" stroke="#22c55e" fill="#22c55e" fillOpacity={0.6} />
-          <Area type="monotone" dataKey="Neutral" stackId="1" stroke="#6b7280" fill="#6b7280" fillOpacity={0.4} />
-          <Area type="monotone" dataKey="Bearish" stackId="1" stroke="#ef4444" fill="#ef4444" fillOpacity={0.6} />
+          <Area type="monotone" dataKey="Bullish" stackId="1" stroke="var(--ta-green)" fill="var(--ta-green)" fillOpacity={0.6} />
+          <Area type="monotone" dataKey="Neutral" stackId="1" stroke="var(--ta-muted)" fill="var(--ta-muted)" fillOpacity={0.4} />
+          <Area type="monotone" dataKey="Bearish" stackId="1" stroke="var(--ta-red)" fill="var(--ta-red)" fillOpacity={0.6} />
         </AreaChart>
       </ResponsiveContainer>
     </div>

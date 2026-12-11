@@ -96,12 +96,12 @@ export default function UnclaimedClaimTracker({
         <h3 className="text-sm font-semibold text-gray-700 mb-4">
           Claim Progress
         </h3>
-        <div className="flex items-center justify-between">
+        <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
           {STEPS.map((step, i) => {
             const isComplete = i < currentStepIndex;
             const isCurrent = i === currentStepIndex;
             return (
-              <div key={step.key} className="flex items-center">
+              <div key={step.key} className="flex min-w-0 justify-center">
                 <div className="flex flex-col items-center">
                   <div
                     className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${
@@ -120,11 +120,7 @@ export default function UnclaimedClaimTracker({
                     {step.label}
                   </span>
                 </div>
-                {i < STEPS.length - 1 && (
-                  <div
-                    className={`w-12 h-0.5 mx-1 ${isComplete ? "bg-green-500" : "bg-gray-200"}`}
-                  />
-                )}
+
               </div>
             );
           })}

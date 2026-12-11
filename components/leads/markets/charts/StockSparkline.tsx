@@ -24,7 +24,7 @@ export default function StockSparkline({ data, width = 80, height = 24 }: Props)
     .join(" ");
 
   const isUp = data[data.length - 1] >= data[0];
-  const color = isUp ? "#4ade80" : "#f87171";
+  const color = isUp ? "var(--ta-green)" : "var(--ta-red)";
 
   return (
     <svg width={width} height={height} className="inline-block">

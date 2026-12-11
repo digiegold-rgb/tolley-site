@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import {ThemeSwitch} from "@/components/leads/theme/ThemeProvider";
 import { useState } from "react";
 
 type HpNavbarProps = {
@@ -49,6 +50,7 @@ export function HpNavbar({ isAuthenticated }: HpNavbarProps) {
           </Link>
         </div>
 
+        <ThemeSwitch/>
         {/* Desktop CTAs */}
         <div className="hidden items-center gap-3 md:flex">
           {isAuthenticated ? (

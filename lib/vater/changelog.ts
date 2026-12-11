@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.109.3';
+export const APP_VERSION = '1.110';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.110', date: '2026-12-11', title: 'Choose light or dark throughout T-Agent', items: ['Added a persistent top-bar appearance switch across T-Agent, including private research, maps, pricing and the calculator.', 'Unified card, form, navigation and status colors, with visible keyboard focus and consistent control sizing.'] },
   { version: '1.109.3', date: '2026-12-11', title: 'Director plans accept any length cap', items: ['A Spark or Modal length cap is rounded to the scene length instead of stopping the director.', 'The planner cap shows the rounded length and the step it uses.'] },
   { version: '1.109.2', date: '2026-12-11', title: 'A simpler Generate page', items: ['Generate now starts with the working modes: Stills, Text to Image, Text to Video, Image to Video, Long form, and Cinema.', 'Reference, prompt, and the main settings come first. LoRA, seed, audio, and extra notes sit in a closed Advanced section.', 'Long-form scenes are cards with their own prompt, size, and length. Results stay in one strip, and the director chat opens only when you ask for it.'] },
   { version: '1.109.1', date: '2026-12-11', title: 'Generate only the scenes you ask for', items: ['Long form renders a scene only when you press Generate this scene or Render the filled-in scenes. A scene without an action stays unqueued.', 'The length control caps a drafted plan and does not add scenes. Motion asks for an action instead of filling a canned line. Switching generators clears the previous result.'] },

@@ -40,26 +40,26 @@ export default function MomentumGauge({ value }: Props) {
     "Strong Sell";
 
   const labelColor =
-    target > 30 ? "#22c55e" :
-    target > 10 ? "#4ade80" :
-    target > -10 ? "#eab308" :
-    target > -30 ? "#f97316" :
-    "#ef4444";
+    target > 30 ? "var(--ta-green)" :
+    target > 10 ? "var(--ta-green)" :
+    target > -10 ? "var(--ta-amber)" :
+    target > -30 ? "var(--ta-orange)" :
+    "var(--ta-red)";
 
   return (
     <div className="flex flex-col items-center">
       <svg width="200" height="120" viewBox="0 0 200 120">
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#ef4444" />
-            <stop offset="25%" stopColor="#f97316" />
-            <stop offset="50%" stopColor="#eab308" />
-            <stop offset="75%" stopColor="#4ade80" />
-            <stop offset="100%" stopColor="#22c55e" />
+            <stop offset="0%" stopColor="var(--ta-red)" />
+            <stop offset="25%" stopColor="var(--ta-orange)" />
+            <stop offset="50%" stopColor="var(--ta-amber)" />
+            <stop offset="75%" stopColor="var(--ta-green)" />
+            <stop offset="100%" stopColor="var(--ta-green)" />
           </linearGradient>
         </defs>
         {/* Background arc */}
-        <path d={arcPath} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="14" strokeLinecap="round" />
+        <path d={arcPath} fill="none" stroke="var(--ta-line)" strokeWidth="14" strokeLinecap="round" />
         {/* Gradient arc */}
         <path d={arcPath} fill="none" stroke={`url(#${gradientId})`} strokeWidth="14" strokeLinecap="round" />
         {/* Needle */}
@@ -79,9 +79,9 @@ export default function MomentumGauge({ value }: Props) {
           {value !== null ? Math.round(target) : "—"}
         </text>
         {/* Label ticks */}
-        <text x={cx - r + 5} y={cy + 16} textAnchor="start" fill="rgba(255,255,255,0.3)" fontSize="8">-100</text>
-        <text x={cx} y={cy - r + 18} textAnchor="middle" fill="rgba(255,255,255,0.3)" fontSize="8">0</text>
-        <text x={cx + r - 5} y={cy + 16} textAnchor="end" fill="rgba(255,255,255,0.3)" fontSize="8">+100</text>
+        <text x={cx - r + 5} y={cy + 16} textAnchor="start" fill="var(--ta-muted)" fontSize="8">-100</text>
+        <text x={cx} y={cy - r + 18} textAnchor="middle" fill="var(--ta-muted)" fontSize="8">0</text>
+        <text x={cx + r - 5} y={cy + 16} textAnchor="end" fill="var(--ta-muted)" fontSize="8">+100</text>
       </svg>
       <span className="text-[10px] font-medium mt-1" style={{ color: labelColor }}>
         {label}

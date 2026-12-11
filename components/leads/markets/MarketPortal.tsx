@@ -205,13 +205,13 @@ export default function MarketPortal({ initialSnapshot, initialSignals, initialD
                   <MarketHealthGauge
                     label="National"
                     value={snapshot?.nationalHealth ?? null}
-                    color="#22d3ee"
+                    color="var(--ta-cyan)"
                     delta={snapshot?.healthDelta}
                   />
                   <MarketHealthGauge
                     label="Kansas City"
                     value={snapshot?.localKcHealth ?? null}
-                    color="#a78bfa"
+                    color="var(--ta-purple)"
                     delta={snapshot?.kcHealthDelta}
                   />
                 </div>

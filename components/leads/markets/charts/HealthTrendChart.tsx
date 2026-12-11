@@ -38,42 +38,42 @@ export default function HealthTrendChart({ snapshots }: Props) {
         <AreaChart data={data} margin={{ top: 5, right: 5, bottom: 5, left: -10 }}>
           <defs>
             <linearGradient id="gradNational" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#22d3ee" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#22d3ee" stopOpacity={0} />
+              <stop offset="5%" stopColor="var(--ta-cyan)" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="var(--ta-cyan)" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="gradKC" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.3} />
-              <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
+              <stop offset="5%" stopColor="var(--ta-purple)" stopOpacity={0.3} />
+              <stop offset="95%" stopColor="var(--ta-purple)" stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--ta-line)" />
           <XAxis
             dataKey="date"
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
-            axisLine={{ stroke: "rgba(255,255,255,0.1)" }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
+            axisLine={{ stroke: "var(--ta-line)" }}
             tickLine={false}
           />
           <YAxis
             domain={[0, 100]}
-            tick={{ fill: "rgba(255,255,255,0.3)", fontSize: 10 }}
+            tick={{ fill: "var(--ta-muted)", fontSize: 10 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
             contentStyle={{
-              background: "#111",
-              border: "1px solid rgba(255,255,255,0.1)",
+              background: "var(--ta-surface)",
+              border: "1px solid var(--ta-line)",
               borderRadius: 8,
               fontSize: 11,
             }}
-            labelStyle={{ color: "rgba(255,255,255,0.5)" }}
+            labelStyle={{ color: "var(--ta-muted)" }}
           />
-          <ReferenceLine y={50} stroke="rgba(255,255,255,0.15)" strokeDasharray="3 3" />
-          <ReferenceLine y={70} stroke="rgba(34,211,238,0.2)" strokeDasharray="3 3" />
+          <ReferenceLine y={50} stroke="var(--ta-line)" strokeDasharray="3 3" />
+          <ReferenceLine y={70} stroke="var(--ta-cyan)" strokeDasharray="3 3" />
           <Area
             type="monotone"
             dataKey="National"
-            stroke="#22d3ee"
+            stroke="var(--ta-cyan)"
             strokeWidth={2}
             fill="url(#gradNational)"
             connectNulls
@@ -81,7 +81,7 @@ export default function HealthTrendChart({ snapshots }: Props) {
           <Area
             type="monotone"
             dataKey="Kansas City"
-            stroke="#a78bfa"
+            stroke="var(--ta-purple)"
             strokeWidth={2}
             fill="url(#gradKC)"
             connectNulls

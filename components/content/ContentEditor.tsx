@@ -104,7 +104,7 @@ export default function ContentEditor({
       {/* Tone */}
       <div>
         <label className="text-xs text-white/50 block mb-1.5">Tone</label>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {["professional", "casual", "authoritative", "friendly"].map((t) => (
             <button
               key={t}
@@ -190,7 +190,7 @@ export default function ContentEditor({
       </div>
 
       {/* Save Actions */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => onSaveDraft({ platform, body, hashtags, scheduledAt: scheduledAt || undefined })}
           disabled={!body}

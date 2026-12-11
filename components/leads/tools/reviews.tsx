@@ -141,7 +141,7 @@ export default function ReviewsPage() {
       <div className="rounded-lg border border-white/10 bg-white/5 p-4">
         <h2 className="mb-3 text-sm font-semibold text-white/85">Queue a batch</h2>
         <div className="mb-3 flex flex-wrap items-end gap-3">
-          <label className="text-xs text-white/60">
+          <label className="min-w-0 max-w-full text-xs text-white/60">
             <div className="mb-1">Business (GBP)</div>
             <select
               value={gbpKey}
