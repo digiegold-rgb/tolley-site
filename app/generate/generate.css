@@ -1517,3 +1517,98 @@
   outline: 2px solid var(--gen-focus, #75ddff);
   outline-offset: 2px;
 }
+
+.gen-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.gen-mode-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gen-mode-picker .gen-tab {
+  flex: 1 1 140px;
+  border: 1px solid var(--gen-ctl-border);
+  border-radius: 12px;
+  background: var(--gen-ctl-bg);
+}
+
+.gen-chat-drawer {
+  border: 1px solid var(--gen-line);
+  border-radius: 18px;
+  background: var(--gen-card);
+  padding: 8px 12px 12px;
+}
+
+.gen-chat-drawer > .gen-chat {
+  border: 0;
+  background: transparent;
+  min-height: 280px;
+}
+
+.gen-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.gen-scene-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.gen-results {
+  min-width: 0;
+}
+
+.gen-results .gen-gallery .gen-gallery {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.gen-results .gen-gallery .gen-gallery > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+@media (max-width: 720px) {
+  .gen-page {
+    padding: 12px;
+  }
+
+  .gen-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gen-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gen-mode-picker .gen-tab {
+    flex: 1 1 calc(50% - 8px);
+  }
+
+  .gen-row,
+  .gen-scene-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .gen-row .gen-go {
+    width: 100%;
+  }
+}

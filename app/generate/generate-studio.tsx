@@ -120,6 +120,7 @@ import {
   longformGenerateClientError,
   longformRunningNotice,
   longformSceneNeedsAction,
+  longformShortPromptWarning,
   motion2GenerateLocked,
   motion2PrimaryBusy,
   nextGeneratableLongformBeat,
@@ -148,6 +149,15 @@ const MODES = [
   { id: "v2v", label: "Video → Video" },
 ] as const;
 type Mode = (typeof MODES)[number]["id"];
+
+const MODE_PICKER: { id: Mode; label: string }[] = [
+  { id: "modal", label: "Stills" },
+  { id: "t2i", label: "Text to Image" },
+  { id: "t2v", label: "Text to Video" },
+  { id: "i2v", label: "Image to Video" },
+  { id: "motion2", label: "Long form" },
+  { id: "cinema", label: "Cinema" },
+];
 
 type ModalJob = {
   id: string;
@@ -2297,7 +2307,25 @@ export default function GenerateStudio() {
       {modalAuthed && mode === "motion2" && <SavedProjectClips key={`longform-${longformJobId}`} clips={savedLongformClips} title="Motion 2" busy={busy || !longformLoaded || isRunActive(backgroundRun?.status)} onApprove={id => { longformAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
       {modalAuthed && mode === "cinema" && <SavedProjectClips key={`cinema-${cinemaJobId}`} clips={savedCinemaClips} title="Cinema" busy={busy} onApprove={id => { cinemaAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
       {previousLongformId && <p className="gen-banner">Your previously rendered project is preserved. <a href={`/generate?mode=motion2&queue=${encodeURIComponent(previousLongformId)}`}>Open previous saved clips</a></p>}
-      <div id="generate-editor" className={`gen-grid${mode === "motion2" ? " gen-grid-longform" : ""}`}>
+      <div id="generate-editor" className="gen-studio">
+        <div className="gen-mode-picker" role="group" aria-label="Generator">
+          {MODE_PICKER.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`gen-tab ${mode === m.id ? "gen-tab-on" : ""}`}
+              aria-pressed={mode === m.id}
+              onClick={() => chooseMode(m.id)}
+              disabled={busy}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <ControlNote>Pick a working generator. The highlighted one is the one you are editing.</ControlNote>
+        <details className="gen-chat-drawer">
+          <summary>Director chat</summary>
+          <ControlNote>Opens a chat that can fill the prompt. It does not start a render.</ControlNote>
         <section className="gen-panel gen-chat" aria-label="Director chat">
           <div className="gen-panel-head">
             <p className="gen-label">Chat · director</p>
@@ -2358,6 +2386,7 @@ export default function GenerateStudio() {
             <ControlNote>Sends this note to the director. Enter sends it too. Shift+Enter adds a line.</ControlNote>
           </div>
         </section>
+        </details>
 
         <section className="gen-panel gen-right" aria-label="Inference, description, and engines">
           {mode !== "modal" && mode !== "v2v" && modalAuthed === false && (
@@ -2391,28 +2420,59 @@ export default function GenerateStudio() {
             </p>
           )}
 
-          <div className="gen-tabs">
-            {MODES.filter((m) => m.id !== "v2v").map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`gen-tab ${mode === m.id ? "gen-tab-on" : ""}`}
-                aria-pressed={mode === m.id}
-                onClick={() => chooseMode(m.id)}
-                disabled={busy}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <ControlNote>Each tab is a different generator. The highlighted tab is the one you are editing.</ControlNote>
-
           {mode === "modal" ? (
             <>
               <p className="gen-hint">
                 Headless Modal kwargs — edit anything. Recipe: Qwen-Image-Edit-2511 BF16, three identity refs. Confirm/Go
                 {dryRun ? " dry-runs the card." : " spends an A100."}
               </p>
+              <div className="gen-field gen-field-wide">
+                Identity refs (HTTPS — front / left / right)
+                <div className="gen-refs">
+                  {[0, 1, 2].map((i) => (
+                    <input
+                      key={i}
+                      value={card.identity_ref_urls[i] || ""}
+                      disabled={busy}
+                      placeholder={i === 0 ? "front.jpg URL" : i === 1 ? "profile-left.jpg URL" : "profile-right.jpg URL"}
+                      onChange={(e) => {
+                        const next = [...card.identity_ref_urls];
+                        next[i] = e.target.value;
+                        patchCard({ identity_ref_urls: next });
+                      }}
+                    />
+                  ))}
+                </div>
+                <ControlNote>The face references this still should follow. Front, left, then right.</ControlNote>
+              </div>
+              <div className="gen-field gen-field-wide">
+                Extra image URLs (HTTPS, 1–3) — optional body/wardrobe keep-still
+                <p className="gen-hint gen-nsfw-hint">
+                  First extra URL can be a lingerie/nude body keep-still. Clothed grey-shirt identity refs alone will keep covering.
+                </p>
+                <div className="gen-refs">
+                  {[0, 1, 2].map((i) => (
+                    <input
+                      key={`extra-${i}`}
+                      value={(card.extra_image_urls ?? [])[i] || ""}
+                      disabled={busy}
+                      placeholder={
+                        i === 0
+                          ? "https://…/body-or-wardrobe.jpg"
+                          : i === 1
+                            ? "extra ref 2 URL"
+                            : "extra ref 3 URL"
+                      }
+                      onChange={(e) => {
+                        const next = [...(card.extra_image_urls ?? [])];
+                        next[i] = e.target.value;
+                        patchCard({ extra_image_urls: next });
+                      }}
+                    />
+                  ))}
+                </div>
+                <ControlNote>Optional extra pictures, such as a wardrobe the identity photos do not show.</ControlNote>
+              </div>
               <label className="gen-field">
                 Preset
                 <select
@@ -2612,51 +2672,6 @@ export default function GenerateStudio() {
               <p className="gen-hint">
                 No denoise/strength on this recipe — use steps + CFG + negative.
               </p>
-              <div className="gen-field gen-field-wide">
-                Identity refs (HTTPS — front / left / right)
-                <div className="gen-refs">
-                  {[0, 1, 2].map((i) => (
-                    <input
-                      key={i}
-                      value={card.identity_ref_urls[i] || ""}
-                      disabled={busy}
-                      placeholder={i === 0 ? "front.jpg URL" : i === 1 ? "profile-left.jpg URL" : "profile-right.jpg URL"}
-                      onChange={(e) => {
-                        const next = [...card.identity_ref_urls];
-                        next[i] = e.target.value;
-                        patchCard({ identity_ref_urls: next });
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="gen-field gen-field-wide">
-                Extra image URLs (HTTPS, 1–3) — optional body/wardrobe keep-still
-                <p className="gen-hint gen-nsfw-hint">
-                  First extra URL can be a lingerie/nude body keep-still. Clothed grey-shirt identity refs alone will keep covering.
-                </p>
-                <div className="gen-refs">
-                  {[0, 1, 2].map((i) => (
-                    <input
-                      key={`extra-${i}`}
-                      value={(card.extra_image_urls ?? [])[i] || ""}
-                      disabled={busy}
-                      placeholder={
-                        i === 0
-                          ? "https://…/body-or-wardrobe.jpg"
-                          : i === 1
-                            ? "extra ref 2 URL"
-                            : "extra ref 3 URL"
-                      }
-                      onChange={(e) => {
-                        const next = [...(card.extra_image_urls ?? [])];
-                        next[i] = e.target.value;
-                        patchCard({ extra_image_urls: next });
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
               <details className="gen-advanced-json">
                 <summary>Advanced JSON</summary>
                 <label className="gen-field">
@@ -3291,45 +3306,6 @@ export default function GenerateStudio() {
             />
           ) : (
             <>
-              <div>
-                <p className="gen-label gen-label-live">Inference</p>
-                <ControlNote>The words sent to the model. Chat can fill this, and you can edit it before generating.</ControlNote>
-                <textarea
-                  className="gen-box gen-box-inference"
-                  value={inference}
-                  onChange={(e) => setInference(e.target.value)}
-                  disabled={busy}
-                  placeholder={
-                    mode === "t2i"
-                      ? "photoreal identity still, locked face, cinematic 85mm…"
-                      : mode === "t2v"
-                        ? "she turns toward camera, hair in the wind, 4s…"
-                        : mode === "i2v"
-                          ? "Motion for your image: she waves and smiles…"
-                          : "Optional: character/style — or upload an identity image"
-                  }
-                />
-              </div>
-
-              <div>
-                <p className="gen-label">Description</p>
-                <ControlNote>Extra notes for identity, outfit, camera, and limits. Generate reads this together with Inference.</ControlNote>
-                <textarea
-                  className="gen-box gen-box-description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  disabled={busy}
-                  placeholder="Identity, outfit, camera, constraints…"
-                />
-              </div>
-
-              <p className="gen-hint">
-                {mode === "t2i" && "Prompt → fal FLUX.1 [dev] still. Safety checker off. Identity-locked Lady2 stills stay on Modal stills."}
-                {mode === "t2v" && !ltxSelected && "True text → video on fal Wan T2V. No Gemini keyframe. ≤5s, 9:16 default. Optional 0.5× remux after fal."}
-                {mode === "i2v" && !ltxSelected && "Your image + a motion prompt → ≤5s fal Wan I2V clip. The image IS the first frame (same as Motion). Optional 0.5× remux."}
-                {mode === "v2v" && "Not wired — no fal / Animate V2V path in this repo."}
-              </p>
-
               {mode === "i2v" && (
                 <>
                 <label className="gen-file">
@@ -3351,6 +3327,36 @@ export default function GenerateStudio() {
                 </>
               )}
 
+              <div>
+                <p className="gen-label gen-label-live">Prompt</p>
+                <ControlNote>The words sent to the model. Chat can fill this, and you can edit it before generating.</ControlNote>
+                <textarea
+                  className="gen-box gen-box-inference"
+                  value={inference}
+                  onChange={(e) => setInference(e.target.value)}
+                  disabled={busy}
+                  placeholder={
+                    mode === "t2i"
+                      ? "photoreal identity still, locked face, cinematic 85mm…"
+                      : mode === "t2v"
+                        ? "she turns toward camera, hair in the wind, 4s…"
+                        : mode === "i2v"
+                          ? "Motion for your image: she waves and smiles…"
+                          : "Optional: character/style — or upload an identity image"
+                  }
+                />
+                {ltxSelected && (mode === "t2v" || mode === "i2v") && longformShortPromptWarning({ prompt: composeEnginePrompt(inference, description), hasImage: mode === "i2v", imageStrength: ltxImageStrength }) && (
+                  <p className="gen-control-note gen-warn-note">{longformShortPromptWarning({ prompt: composeEnginePrompt(inference, description), hasImage: mode === "i2v", imageStrength: ltxImageStrength })}</p>
+                )}
+              </div>
+
+              <p className="gen-hint">
+                {mode === "t2i" && "Prompt → fal FLUX.1 [dev] still. Safety checker off. Identity-locked Lady2 stills stay on Modal stills."}
+                {mode === "t2v" && !ltxSelected && "True text → video on fal Wan T2V. No Gemini keyframe. ≤5s, 9:16 default. Optional 0.5× remux after fal."}
+                {mode === "i2v" && !ltxSelected && "Your image + a motion prompt → ≤5s fal Wan I2V clip. The image IS the first frame (same as Motion). Optional 0.5× remux."}
+                {mode === "v2v" && "Not wired — no fal / Animate V2V path in this repo."}
+              </p>
+
               {(mode === "i2v" || mode === "t2v") && <>
                 <label>Video model <select value={ltxSelected ? "ltx" : "wan"} disabled={busy} onChange={e => { setLtxSelected(e.target.value === "ltx"); setSeconds(5); setI2vSlowMo(false); if (aspect !== "9:16" && aspect !== "16:9") setAspect("9:16"); }}>
                   <option value="wan">Wan · fal</option>
@@ -3369,6 +3375,9 @@ export default function GenerateStudio() {
                   <p className="gen-hint">{ltxResolution === "4k-upscaled" ? "Renders at 1080p, then resizes to 3840×2160 (portrait: 2160×3840). Upscaling does not create native 4K detail." : `${ltxResolutionLabel(ltxResolution)} · ${seconds} seconds · 24 fps.`} For multiple scenes, open Motion 2.</p>
                   {!ltxProfiles.some(p=>p.startsWith("4k:")) && <p className="gen-hint">Native 4K needs more free GPU memory than this shared setup currently provides. Use the 4K upscale option for a 4K file.</p>}
                   <details><summary>How much detail can I describe?</summary><p>Use 4–8 concrete sentences: character appearance and clothing, one main action, location, light, camera movement, and sound. Use a reference image to help preserve a person&apos;s appearance; consistency is not guaranteed across scenes.</p><p>{composeEnginePrompt(inference,description).length.toLocaleString()} / 8,000 characters. The model reads at most 1,024 tokens (word pieces); oversized prompts are rejected before GPU rendering, rather than silently shortened. Put the most important details first.</p></details>
+                  <details className="gen-advanced">
+                  <summary>Advanced</summary>
+                  <ControlNote>LoRA strength, image lock, smooth motion, seed, and audio. Closed uses the defaults.</ControlNote>
                   <label>LTX add-ons <select aria-label="LTX add-ons" value={ltxAddons} disabled={busy} onChange={e => setLtxAddons(e.target.value as Ltx25AddonMode)}>
                     {LTX25_ADDON_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={option.value !== "off" && !ltxAddonReady}>{option.label}{option.value !== "off" && !ltxAddonReady ? " · needs worker update" : ""}</option>)}
                   </select></label>
@@ -3405,11 +3414,27 @@ export default function GenerateStudio() {
                       </button>
                     </div>
                   </label>
-                  <ControlNote>The number that repeats a composition. Random seed picks a new one. Default is 42.</ControlNote></>}
+                  <ControlNote>The number that repeats a composition. Random seed picks a new one. Default is 42.</ControlNote>
+                  </details></>}
               </>}
-              {(mode === "i2v" || mode === "t2v") && !ltxSelected && (
-                <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />
-              )}
+              <details className="gen-advanced">
+                <summary>Advanced</summary>
+                <ControlNote>Extra prompt notes, and Wan slow motion when you are not on LTX. Closed keeps the current values.</ControlNote>
+                <div>
+                  <p className="gen-label">Extra notes</p>
+                  <ControlNote>Extra notes for identity, outfit, camera, and limits. Generate reads this together with the prompt.</ControlNote>
+                  <textarea
+                    className="gen-box gen-box-description"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    disabled={busy}
+                    placeholder="Identity, outfit, camera, constraints…"
+                  />
+                </div>
+                {(mode === "i2v" || mode === "t2v") && !ltxSelected && (
+                  <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />
+                )}
+              </details>
 
               {mode === "v2v" ? (
                 <p className="gen-hint">
@@ -3459,6 +3484,8 @@ export default function GenerateStudio() {
               )}
             </>
           )}
+        </section>
+        <section className="gen-results" aria-label="Results" key={mode}>
           {((mode === "motion2" ? motion2Stage : mode === "cinema" ? cinemaStage : stage)) && (
             <p className="gen-stage" data-testid={mode === "motion2" ? "motion2-fal-stage" : mode === "cinema" ? "cinema-fal-stage" : undefined}>
               ⏳ {mode === "motion2" ? motion2Stage : mode === "cinema" ? cinemaStage : stage}
@@ -3495,7 +3522,7 @@ export default function GenerateStudio() {
           {resultUrl && modalAuthed && !libraryUnlocked && (
             <p className="gen-hint gen-library-hint">Unlock the library to view this still or clip.</p>
           )}
-          {(mode === "modal" || mode === "motion" || mode === "motion2" || mode === "cinema") && (
+          {mode !== "v2v" && (
             <GenerateLibraryGate
               authed={modalAuthed}
               unlocked={libraryUnlocked}
@@ -3510,51 +3537,24 @@ export default function GenerateStudio() {
                   {galleryDeleteError}
                 </p>
               )}
-              <ModalGallery
-                jobs={modalJobs}
-                onUseStill={
-                  mode === "motion"
-                    ? (url) => patchMotion({ source_image_url: url })
-                    : mode === "motion2"
-                      ? (url) => commitLongformLocal({ ...longformQueueRef.current, source_image_url: url })
-                      : mode === "cinema"
-                        ? (url) =>
-                            commitCinemaLocal({
-                              ...cinemaQueueRef.current,
-                              image_urls: [...cinemaQueueRef.current.image_urls, url].slice(0, 9),
-                            })
-                      : undefined
-                }
-                onDelete={deleteGalleryItem}
-                deleting={galleryDeleting}
-              />
-              <MotionGallery jobs={modalJobs} onDelete={deleteGalleryItem} deleting={galleryDeleting} />
-            </GenerateLibraryGate>
-          )}
-          {(mode === "t2i" || mode === "t2v" || mode === "i2v") && (
-            <GenerateLibraryGate
-              authed={modalAuthed}
-              unlocked={libraryUnlocked}
-              onUnlocked={() => void reloadLibraryJobs()}
-              onLocked={() => {
-                setLibraryUnlocked(false);
-                setModalJobs([]);
-              }}
-            >
-              {galleryDeleteError && (
-                <p className="gen-err gen-delete-error" role="alert">
-                  {galleryDeleteError}
-                </p>
-              )}
-              {mode === "i2v" && (
-                <ModalGallery jobs={modalJobs} onUseStill={(url) => setI2vSourceUrl(url)} onDelete={deleteGalleryItem} deleting={galleryDeleting} />
-              )}
-              <EngineGallery
-                jobs={modalJobs}
-                onUseStill={mode === "i2v" ? (url) => setI2vSourceUrl(url) : undefined}
-                onDelete={deleteGalleryItem}
-                deleting={galleryDeleting}
-              />
+              <div className="gen-gallery">
+                <h2>Results</h2>
+                <ControlNote>Saved results for this generator. Switching generators clears the progress above and shows this generator’s results.</ControlNote>
+                {mode === "modal" && (
+                  <ModalGallery jobs={modalJobs} onDelete={deleteGalleryItem} deleting={galleryDeleting} />
+                )}
+                {(mode === "t2i" || mode === "t2v" || mode === "i2v") && (
+                  <EngineGallery
+                    jobs={modalJobs}
+                    onUseStill={mode === "i2v" ? (url) => setI2vSourceUrl(url) : undefined}
+                    onDelete={deleteGalleryItem}
+                    deleting={galleryDeleting}
+                  />
+                )}
+                {(mode === "motion" || mode === "motion2" || mode === "cinema") && (
+                  <MotionGallery jobs={modalJobs} onDelete={deleteGalleryItem} deleting={galleryDeleting} />
+                )}
+              </div>
             </GenerateLibraryGate>
           )}
         </section>
