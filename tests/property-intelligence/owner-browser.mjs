@@ -5,7 +5,9 @@ import {encode} from 'next-auth/jwt';
 import assert from 'node:assert/strict';
 import {createHash,createHmac} from 'node:crypto';
 const base='http://127.0.0.1:3094',db=new PrismaClient({datasourceUrl:'postgresql://postgres@127.0.0.1:55491/bob'}),browser=await chromium.launch();
+const research=new PrismaClient({datasourceUrl:'postgresql://postgres@127.0.0.1:55492/intelligence'});
 try{
+ await research.$executeRaw`INSERT INTO intelligence.replica_listing(id,county,address,status,property_id,candidates,fingerprint,first_seen,last_seen) SELECT 'pagination-fixture-'||lpad(i::text,3,'0'),'29095','Review pagination fixture '||i,'Active',NULL,'{}'::text[],repeat('e',64),now(),now() FROM generate_series(1,60) i ON CONFLICT(id) DO NOTHING`;
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(90000);
  assert.equal((await context.request.get(base+'/api/hq/property-intelligence')).status(),401);
@@ -27,8 +29,9 @@ try{
  assert.equal((await context.request.post(base+'/api/hq/property-intelligence',{headers:{origin:'https://example.invalid'},data:{propertyId:'29095:2',note:'bad',list:'bad'}})).status(),403);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:'/tmp/bob-owner-mobile.png',fullPage:true});
  await page.setViewportSize({width:1440,height:1000});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:'/tmp/bob-owner-desktop.png'});
+ await page.getByRole('button',{name:'Load unresolved matches'}).click();const review=page.locator('section').filter({has:page.getByRole('heading',{name:'Match review',exact:true})});await page.getByRole('button',{name:'Next 50 unresolved matches →'}).waitFor();assert.equal(await review.locator('details').count(),50);const first=await review.locator('summary').first().innerText();await page.getByRole('button',{name:'Next 50 unresolved matches →'}).click();await page.waitForFunction(first=>Array.from(document.querySelectorAll('section')).find(s=>s.querySelector('h2')?.textContent==='Match review')?.querySelector('summary')?.textContent!==first,first);assert.notEqual(await review.locator('summary').first().innerText(),first);console.log('PASS review cursor advances beyond the first page');
  await page.goto(base+'/bob',{waitUntil:'networkidle'});assert.equal(await page.locator('#bob-intelligence').count(),0);
  await page.goto(base+'/bob2',{waitUntil:'networkidle'});await page.getByRole('heading',{name:'Compare your shortlist.'}).waitFor();await page.getByRole('button',{name:'Explore off-market research'}).click();await page.locator('.bob-intel-property h3').first().waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.deepEqual(errors,[]);console.log('PASS owner/nonowner/anonymous boundaries, same-origin writes, saved notes, mobile/desktop layout, Bob unchanged, Bob2 comparison.');
-}finally{await browser.close();await db.$disconnect();}
+}finally{await research.$executeRaw`DELETE FROM intelligence.replica_listing WHERE id LIKE 'pagination-fixture-%'`;await research.$disconnect();await browser.close();await db.$disconnect();}
