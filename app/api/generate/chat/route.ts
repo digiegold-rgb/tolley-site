@@ -1,3 +1,4 @@
+import { longformPlanClipSeconds, snapLongformPlanTarget } from "@/lib/generate-longform";
 import { parseScenePlan } from "@/lib/generate-scene-plan";
 import { scenePlannerRequest } from "@/lib/generate-scene-planner";
 import { requireGenerateAdmin } from "@/lib/generate-auth";
@@ -118,14 +119,17 @@ export async function POST(req: NextRequest) {
   if (body.scenePlan) {
     const gate = await requireGenerateAdmin();
     if (!gate.ok) return gate.response;
-    const target = Number(body.targetSeconds);
-    if (!Number.isInteger(target) || target < 5 || target > 1200) return Response.json({error:"Target must be 5–1200 seconds."},{status:400});
+    const rawTarget = Number(body.targetSeconds);
+    if (!Number.isFinite(rawTarget) || rawTarget < 5 || rawTarget > 1200) return Response.json({error:"Target must be 5–1200 seconds."},{status:400});
     const ltx = body.provider === "spark" && body.videoModel === "ltx-2.5-distilled";
-    const clipSeconds = ltx && [5,10,15,20].includes(Number(body.beatSeconds)) ? Number(body.beatSeconds) : 5;
+    const clipSeconds = longformPlanClipSeconds({ provider: body.provider, videoModel: body.videoModel, beatSeconds: body.beatSeconds }) || 5;
+    const target = clipSeconds > 1 && (body.provider === "modal" || body.provider === "spark")
+      ? snapLongformPlanTarget(rawTarget, clipSeconds)
+      : Math.round(rawTarget);
+    if (!Number.isInteger(target) || target < 5 || target > 1200) return Response.json({error:"Target must be 5–1200 seconds."},{status:400});
     if (Math.ceil(target/clipSeconds)>120) return Response.json({error:"Use at most 120 scenes per project."},{status:400});
     const modal = body.provider === "modal" || body.provider === "spark";
     const renderer = body.provider === "spark" ? "Spark" : "Modal";
-    if (modal && target % clipSeconds !== 0) return Response.json({error:`${renderer} plans need a target divisible by ${clipSeconds} seconds.`},{status:400});
     let stage = "request";
     try {
       const request = scenePlannerRequest({target,fixedSeconds:modal ? clipSeconds : undefined,renderer:`${renderer} ${ltx ? "LTX-2.5" : "Wan"}`,ltx,message,inference,history:prior});
@@ -135,7 +139,7 @@ export async function POST(req: NextRequest) {
       const plan = parseScenePlan(JSON.parse(result.text.replace(/^```(?:json)?\s*|\s*```$/g,"")),target);
       if (modal && plan.scenes.some(scene => scene.seconds !== clipSeconds)) throw new Error(`${renderer} scenes must be ${clipSeconds} seconds.`);
       if (isBlockedStudioRequest(plan.scenes.map(s=>s.prompt).join("\n")).blocked) return Response.json({error:"The proposed plan cannot be used."},{status:400});
-      return Response.json({scenePlan:plan,model:result.model});
+      return Response.json({scenePlan:plan,model:result.model,targetSeconds:target});
     } catch (error) {
       // Record failure class and settings only; never log the private brief or model output.
       console.warn("[generate-scene-planner]",{stage,target,clipSeconds,renderer,errorType:error instanceof Error ? error.name : "unknown",upstreamStatus:error instanceof QwenVllmHttpError ? error.status : undefined});

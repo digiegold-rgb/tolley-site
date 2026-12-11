@@ -10,7 +10,7 @@
  * Motion 1 (fal-wan-beats filmstrip) can opt into the same last-frame extract.
  */
 
-import { LTX25_IMAGE_STRENGTH_MIN, ltxAddonMode, storedLtxStrength, type Ltx25AddonMode } from "./generate-ltx25";
+import { LTX25_IMAGE_STRENGTH_MIN, LTX25_MODEL, ltxAddonMode, storedLtxStrength, type Ltx25AddonMode } from "./generate-ltx25";
 import { LTX25_RESOLUTIONS, type Ltx25Resolution } from "./generate-ltx25-presets";
 import {
   DEFAULT_MOTION_NEGATIVE,
@@ -106,6 +106,54 @@ export function clampTargetSeconds(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n)) return LONGFORM_TARGET_DEFAULT;
   return Math.min(LONGFORM_TARGET_MAX, Math.max(LONGFORM_TARGET_MIN, Math.round(n)));
+}
+
+const LTX_PLAN_CLIP_SECONDS = [5, 10, 15, 20] as const;
+
+/** Scene length the Spark/Modal planner must use. Fal plans are not locked to a step. */
+export function longformPlanClipSeconds(opts: {
+  provider?: string | null;
+  videoModel?: string | null;
+  beatSeconds?: unknown;
+}): number {
+  if (opts.provider !== "spark" && opts.provider !== "modal") return 0;
+  const beat = Number(opts.beatSeconds);
+  if (
+    opts.provider === "spark" &&
+    opts.videoModel === LTX25_MODEL &&
+    (LTX_PLAN_CLIP_SECONDS as readonly number[]).includes(beat)
+  ) {
+    return beat;
+  }
+  return 5;
+}
+
+export function longformPlanTarget(queue: {
+  provider?: string | null;
+  video_model?: string | null;
+  videoModel?: string | null;
+  beat_seconds?: unknown;
+  beatSeconds?: unknown;
+  target_seconds?: unknown;
+  targetSeconds?: unknown;
+}): number {
+  const clip = longformPlanClipSeconds({
+    provider: queue.provider,
+    videoModel: queue.video_model ?? queue.videoModel,
+    beatSeconds: queue.beat_seconds ?? queue.beatSeconds,
+  });
+  const raw = queue.target_seconds ?? queue.targetSeconds;
+  return clip ? snapLongformPlanTarget(raw, clip) : clampTargetSeconds(raw);
+}
+
+/** Nearest whole clip length inside the planner range. A 175s cap with 10s scenes becomes 180s. */
+export function snapLongformPlanTarget(targetSeconds: unknown, clipSeconds: number): number {
+  const clipped = clampTargetSeconds(targetSeconds);
+  if (!Number.isInteger(clipSeconds) || clipSeconds < 2) return clipped;
+  const min = clipSeconds;
+  const max = Math.floor(LONGFORM_TARGET_MAX / clipSeconds) * clipSeconds;
+  const snapped = Math.round(clipped / clipSeconds) * clipSeconds;
+  return Math.min(max, Math.max(min, snapped || min));
 }
 
 export function beatCountForDuration(
