@@ -21,3 +21,9 @@ test('blank financial assumptions stay incomplete, flip and rental calculations 
 test('insufficient listing history never creates seasonality or daily counts',()=>{assert.equal(activityMetrics([],null,null,now).newToday,null);assert.equal(activityMetrics([],'2026-12-01','2026-12-10',now).dailyAverage,null);assert.equal(activityMetrics([],'2026-12-01','2026-12-10',now).busiestMonth,null);});
 test('Chicago dates, daily denominator, and history-gated seasonality',()=>{const r=activityMetrics([{day:'2026-12-10',first:2,relisted:1},{day:'2026-11-20',first:29,relisted:1}],'2023-01-01','2026-12-10',now);assert.equal(r.newToday,2);assert.equal(r.dailyAverage,1);assert.equal(r.busiestMonth,null);});
 test('source mappings reject prototype pollution and schemas reject unrelated data',()=>{assert.throws(()=>normalize({}, {'__proto__.polluted':{value:true}}));assert.equal(observationSchema.safeParse({...home,sourceId:undefined,county:'00000'}).success,false);});
+test('assessor snapshot does not invent a purchase, and unknown units stay out of candidates',()=>{
+ const snapshot=event({kind:'ownership',owner:'Example LLC',ownerType:'llc',transferType:'snapshot',price:null,purchasedOn:null,rentalVerified:null});
+ const p=project([home,snapshot],now);assert.equal(p.recentPurchase,false);assert.equal(p.initialContribution,null);
+ assert.equal(project([event({...home.payload,units:null,residential:null} as Payload)],now).disposition,'needs_review');
+ assert.equal(project([{...home,recordedAt:'2023-01-01T00:00:00Z',effectiveAt:'2023-01-01T00:00:00Z'}],now).disposition,'needs_review');
+});

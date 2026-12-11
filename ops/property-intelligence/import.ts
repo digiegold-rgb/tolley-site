@@ -22,7 +22,8 @@ export async function registerSource(input:unknown){
  });return s.id;
 }
 async function* lines(file:string){let buffer='',line=0;for await(const chunk of createReadStream(file,{encoding:'utf8',highWaterMark:65536})){buffer+=chunk;let i;while((i=buffer.indexOf('\n'))>=0){const value=buffer.slice(0,i).replace(/\r$/,'');buffer=buffer.slice(i+1);if(value.length>1_000_000)throw Error('Record exceeds 1 MB');yield {line:++line,value};}if(buffer.length>1_000_000)throw Error('Record exceeds 1 MB');}if(buffer)yield {line:++line,value:buffer};}
-export async function importFile(sourceId:string,file:string,stopAfterBatches=Infinity,markFresh=true){
+export async function importFile(sourceId:string,file:string,stopAfterBatches=Infinity,markFresh=true,batchSize=200){
+ if(!Number.isInteger(batchSize)||batchSize<1||batchSize>2000)throw Error('Import batch size must be 1–2000');
  const db=researchDB();const [source]=await db.$queryRaw<{enabled:boolean;counties:string[];kind:string}[]>`SELECT enabled,counties,kind FROM intelligence.source WHERE id=${sourceId}`;
  if(!source?.enabled)throw Error('Source is not enabled');
  const root=resolve(process.env.PROPERTY_RESEARCH_ARCHIVE||'/home/jelly/property-intelligence/archive');await mkdir(root,{recursive:true,mode:0o700});
@@ -60,7 +61,7 @@ export async function importFile(sourceId:string,file:string,stopAfterBatches=In
  await tx.$executeRaw`UPDATE intelligence.import_run SET checkpoint=GREATEST(checkpoint,${batch.at(-1)!.line}),accepted=accepted+${fresh.length-(bad.length-rejected.filter(r=>r.line>Number(current.checkpoint)).length)},rejected=rejected+${bad.length},state='running',error=NULL WHERE id=${id}`;
  },{timeout:60000});batch=[];batches++;
  }
- try{for await(const row of lines(archived)){if(row.line<=Number(run.checkpoint))continue;batch.push(row);if(batch.length===200){await flush();if(batches>=stopAfterBatches)return {id,state:'interrupted'};}}if(batch.length)await flush();
+ try{for await(const row of lines(archived)){if(row.line<=Number(run.checkpoint))continue;batch.push(row);if(batch.length===batchSize){await flush();if(batches>=stopAfterBatches)return {id,state:'interrupted'};}}if(batch.length)await flush();
  await db.$transaction(async tx=>{await tx.$executeRaw`UPDATE intelligence.import_run SET state='complete',completed_at=now() WHERE id=${id}`;if(markFresh)await tx.$executeRaw`UPDATE intelligence.source SET last_success=now(),data_as_of=(SELECT max(coalesce((payload->>'checkedAt')::timestamptz,(payload->>'checkedOn')::timestamptz,recorded_at)) FROM intelligence.observation WHERE source_id=${sourceId}) WHERE id=${sourceId} AND NOT EXISTS(SELECT 1 FROM intelligence.rejection WHERE run_id=${id})`;});
  return {id,state:'complete'};
  }catch(e){await db.$executeRaw`UPDATE intelligence.import_run SET state='failed',error=${e instanceof Error?e.message.slice(0,500):'Import failed'} WHERE id=${id}`;throw e;}
