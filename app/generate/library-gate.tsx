@@ -114,6 +114,7 @@ export function GenerateLibraryGate({
             >
               {busy ? "Checking…" : "Unlock library"}
             </button>
+            <p className="gen-control-note">Unlocks saved clips on this page. It does not render or charge.</p>
           </div>
           {error ? <p className="gen-err">{error}</p> : null}
         </form>

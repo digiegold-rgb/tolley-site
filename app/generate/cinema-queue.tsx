@@ -18,6 +18,7 @@ import {
   type CinemaQueue,
 } from "@/lib/generate-cinema";
 import { GatedClip } from "./beat-queue";
+import { ControlNote } from "./control-note";
 
 function CinemaSecondsChips({
   seconds,
@@ -166,6 +167,7 @@ export function CinemaPanel({
           Load Lady 2 refs
         </button>
       </div>
+      <ControlNote>Load estate fills a sample shot list. Load Lady 2 fills the saved reference photos.</ControlNote>
 
       <label className="gen-field gen-field-wide">
         Identity / ref image URLs (up to 9, one per line). @Image1 full body, @Image2 bust, @Image3
@@ -189,6 +191,7 @@ export function CinemaPanel({
         />
         {uploadingRef && <span className="gen-hint"> uploading…</span>}
       </label>
+      <ControlNote>Reference photos the model should follow. One web address per line, up to nine.</ControlNote>
 
       <div className="gen-card-grid">
         <label className="gen-field">
@@ -199,6 +202,7 @@ export function CinemaPanel({
             placeholder="https://…/voice.mp3"
             onChange={(e) => onAudioUrl(e.target.value)}
           />
+          <ControlNote>Optional voice or music file the model can follow.</ControlNote>
         </label>
         <label className="gen-field">
           Optional prior @Video URL
@@ -208,6 +212,7 @@ export function CinemaPanel({
             placeholder="Previous clip MP4 for continuity"
             onChange={(e) => onPriorVideo(e.target.value)}
           />
+          <ControlNote>Optional earlier clip, used when you want the next shot to continue it.</ControlNote>
         </label>
         <label>
           Model
@@ -220,6 +225,7 @@ export function CinemaPanel({
             <option value="seedance">Seedance 2.0 reference-to-video</option>
             <option value="kling">Kling 3 Pro elements (fallback)</option>
           </select>
+          <ControlNote>Seedance is the main cinema model. Kling is the fallback when Seedance is filtered.</ControlNote>
         </label>
       </div>
       <p className="gen-hint" data-testid="cinema-seconds-limit">
@@ -242,6 +248,7 @@ export function CinemaPanel({
           placeholder={'Welcome to the estate.\nThe approach is the first promise.'}
           onChange={(e) => onScript(e.target.value)}
         />
+        <ControlNote>One line becomes one shot. You can also paste a shot-list JSON.</ControlNote>
       </div>
 
       <div className="gen-longform-estimate" data-testid="cinema-estimate">
@@ -263,6 +270,7 @@ export function CinemaPanel({
           />
           Dry run (no GPU)
         </label>
+        <ControlNote>Checks the plan and does not start a paid render.</ControlNote>
         <label className="gen-check">
           <input
             type="checkbox"
@@ -272,6 +280,7 @@ export function CinemaPanel({
           />
           Native audio
         </label>
+        <ControlNote>Asks the model to generate sound with the picture.</ControlNote>
         <label className="gen-check">
           <input
             type="checkbox"
@@ -281,6 +290,7 @@ export function CinemaPanel({
           />
           Pass previous clip as @Video
         </label>
+        <ControlNote>Sends the previous finished clip into the next shot for continuity.</ControlNote>
         <label className="gen-check">
           <input
             type="checkbox"
@@ -291,9 +301,11 @@ export function CinemaPanel({
           />
           Auto-advance
         </label>
+        <ControlNote>After a shot is ready, the next draft can start without another click.</ControlNote>
         <button type="button" className="gen-seed-random" disabled={primaryBusy} onClick={onPlan}>
           Plan beats
         </button>
+        <ControlNote>Turns the script into shot cards. No video is rendered yet.</ControlNote>
         <button
           type="button"
           className="gen-seed-random"
@@ -303,6 +315,7 @@ export function CinemaPanel({
         >
           Run remaining
         </button>
+        <ControlNote>Renders the shots that are still drafts, one after another.</ControlNote>
         <button
           type="button"
           className="gen-go"
@@ -313,6 +326,7 @@ export function CinemaPanel({
         >
           {primaryBusy ? "Working…" : failedHold.length ? "Failed" : dryRun ? "Dry run" : "Go"}
         </button>
+        <ControlNote>Starts the remaining shots in order. It is not only the first shot.</ControlNote>
       </div>
       <p className="gen-hint">
         Go = run remaining (sequential). Not beat 1 only. Confirm when remaining spend is over ~$5.
@@ -369,6 +383,7 @@ export function CinemaPanel({
                   disabled={primaryBusy || beat.status === "generating"}
                   onPick={(n) => onPatch(beat.id, { seconds: n })}
                 />
+                <ControlNote>How long this shot is. The model has a hard maximum of 15 seconds.</ControlNote>
                 {beat.vo_line ? <p className="gen-hint">VO: {beat.vo_line}</p> : null}
                 <textarea
                   className="gen-longform-prompt"
@@ -377,6 +392,7 @@ export function CinemaPanel({
                   onChange={(e) => onPatch(beat.id, { prompt: e.target.value })}
                   onFocus={() => onSelect(beat.id)}
                 />
+                <ControlNote>What happens in this shot. The selected length buttons set how long it runs.</ControlNote>
                 <label className="gen-check">
                   <input
                     type="checkbox"
@@ -386,6 +402,7 @@ export function CinemaPanel({
                   />
                   generate_audio
                 </label>
+                <ControlNote>Sound for this shot only. Off keeps it silent.</ControlNote>
                 {beat.error ? (
                   <p className="gen-err" data-testid={`cinema-beat-error-${i + 1}`}>
                     {formatCinemaFalError(beat.error)}

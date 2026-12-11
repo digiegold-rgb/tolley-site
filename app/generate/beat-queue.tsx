@@ -16,6 +16,7 @@ import {
   wan30UsdEstimate,
   type GenerateMotionCard,
 } from "@/lib/generate-motion-card";
+import { ControlNote } from "./control-note";
 
 function mediaSrc(jobId: string, index = 0): string {
   return `/api/generate/jobs/${encodeURIComponent(jobId)}/image?i=${index}`;
@@ -74,6 +75,7 @@ export function DurationChips({
   onPick: (seconds: number) => void;
 }) {
   return (
+    <div>
     <div className="gen-nsfw-chips" role="group" aria-label="Segment length">
       {MOTION_SECONDS_CHIPS.map((n) => (
         <button
@@ -87,6 +89,8 @@ export function DurationChips({
           {n}s
         </button>
       ))}
+    </div>
+    <p className="gen-control-note">How long this segment is.</p>
     </div>
   );
 }
@@ -191,8 +195,10 @@ function BeatStillFields({
           placeholder={beat.from_prev_last ? "Filled from the previous clip’s last frame" : undefined}
           onChange={(e) => onPatch(beat.id, { source_image_url: e.target.value, from_prev_last: false })}
         />
+        <ControlNote>The still this beat starts from.</ControlNote>
       </label>
       {index > 0 && (
+        <>
         <label className="gen-check">
           <input
             type="checkbox"
@@ -202,6 +208,8 @@ function BeatStillFields({
           />
           Use previous clip&apos;s last frame
         </label>
+        <ControlNote>Starts this beat from the previous clip’s last picture.</ControlNote>
+        </>
       )}
       <label className="gen-field gen-field-wide">
         End still (optional FLF2V)
@@ -210,6 +218,7 @@ function BeatStillFields({
           disabled={busy || beat.status === "generating"}
           onChange={(e) => onPatch(beat.id, { end_image_url: e.target.value })}
         />
+        <ControlNote>Optional picture this beat should end on.</ControlNote>
       </label>
     </div>
   );
@@ -302,6 +311,7 @@ export function BeatQueuePanel({
             Add empty beat
           </button>
         </div>
+        <ControlNote>Copy makes the next beat from the selected one. Add empty beat starts a blank beat. Neither renders until you generate it.</ControlNote>
       </div>
       {queue.beats.length === 0 ? (
         <p className="gen-hint">Beat 1 seeds from the form above. Add Beat 2+ here.</p>
@@ -384,6 +394,7 @@ export function BeatQueuePanel({
               <button type="button" className="gen-go" disabled={busy || !stitch.ok} onClick={onStitch}>
                 Stitch approved beats
               </button>
+              <ControlNote>Joins the approved beats into one video. It stays off until every beat is approved.</ControlNote>
               {queue.stitch_error ? <p className="gen-err">{queue.stitch_error}</p> : null}
             </li>
           </ol>
@@ -452,11 +463,7 @@ export function SlowMoChip({
       >
         0.5× slow-mo
       </button>
-      <p className="gen-field-hint">
-        After Wan returns (~5s), remux with ffmpeg <code>setpts=2*PTS</code> so the export plays at half
-        speed (~10s). Same frames — not a longer fal call. If remux is unavailable, the in-page player
-        uses <code>playbackRate=0.5</code> and is labeled.
-      </p>
+      <p className="gen-control-note">Plays the finished Wan clip at half speed. It does not ask the model for a longer video.</p>
     </div>
   );
 }

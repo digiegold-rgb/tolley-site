@@ -36,6 +36,12 @@ def main():
                         '-movflags', '+faststart', str(folder / 'output.mp4')], check=True)
         subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(folder / 'output.mp4'), '-f', 'null', '-'], check=True)
         result = {'done': True, 'seconds': card.get('seconds', 5), 'resolution': resolution, 'addons': mode, 'setup': setup}
+        if '--lora' in args:
+            result['lora_strength'] = float(args[args.index('--lora') + 2])
+        if '--image' in args:
+            result['image_strength'] = float(args[args.index('--image') + 3])
+        if card.get('smooth_motion') is True:
+            result['smooth_motion'] = True
     except Exception as error:
         result = {'failed': True, 'error': str(error)[:1000], 'addons': mode, 'setup': setup}
     pending = folder / 'result.json.tmp'

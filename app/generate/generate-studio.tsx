@@ -1,7 +1,9 @@
 "use client";
 import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
-import { LTX25_ADDON_OPTIONS, LTX25_SEED_DEFAULT, isLtx25Recipe, ltx25AddonLabel, ltx25SeedInput, ltx25SubmitCard, ltxAddonMode, type Ltx25AddonMode } from "@/lib/generate-ltx25";
+import { LTX25_ADDON_OPTIONS, LTX25_IMAGE_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_DEFAULT, LTX25_SEED_DEFAULT, isLtx25Recipe, ltx25AddonLabel, ltx25SeedInput, ltx25SubmitCard, ltxAddonMode, ltxAddonUsesLora, type Ltx25AddonMode } from "@/lib/generate-ltx25";
 import { useLtx25Capabilities } from "./use-ltx25-ready";
+import { LtxImageStrengthControl, LtxLoraStrengthControl, LtxSmoothMotionControl } from "./ltx-controls";
+import { ControlNote } from "./control-note";
 import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
 
 
@@ -436,6 +438,9 @@ export default function GenerateStudio() {
   const [ltxSelected, setLtxSelected] = useState(false);
   const [ltxAudio, setLtxAudio] = useState(false);
   const [ltxAddons, setLtxAddons] = useState<Ltx25AddonMode>("off");
+  const [ltxLoraStrength, setLtxLoraStrength] = useState(LTX25_LORA_STRENGTH_DEFAULT);
+  const [ltxImageStrength, setLtxImageStrength] = useState(LTX25_IMAGE_STRENGTH_DEFAULT);
+  const [ltxSmoothMotion, setLtxSmoothMotion] = useState(true);
   const [ltxSeed, setLtxSeed] = useState(LTX25_SEED_DEFAULT);
   const ltxRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const [mode, setMode] = useState<Mode>("modal");
@@ -1966,7 +1971,11 @@ export default function GenerateStudio() {
 
   async function submitLtx(source = "") {
     const built = ltx25SubmitCard({ prompt: composeEnginePrompt(inference, description), aspect, seconds, resolution:ltxResolution,
-      source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo, addons: ltxAddons, seed: ltxSeed });
+      source_image_url: source, audio: ltxAudio, slow_mo: i2vSlowMo, addons: ltxAddons, seed: ltxSeed,
+      smooth_motion: ltxSmoothMotion,
+      ...(ltxAddonUsesLora(ltxAddons) ? { lora_strength: ltxLoraStrength } : {}),
+      ...(source ? { image_strength: ltxImageStrength } : {}),
+    });
     if (!built.card) throw new Error(built.error || "Invalid LTX settings");
     setError(null); setResultUrl(null); setStage(dryRun ? "checking settings…" : "queueing on Spark…");
     const card = built.card;
@@ -2334,6 +2343,7 @@ export default function GenerateStudio() {
             <button className="gen-send" type="button" onClick={sendChat} disabled={chatBusy || !chatInput.trim()}>
               Send
             </button>
+            <ControlNote>Sends this note to the director. Enter sends it too. Shift+Enter adds a line.</ControlNote>
           </div>
         </section>
 
@@ -2388,6 +2398,7 @@ export default function GenerateStudio() {
               </button>
             ))}
           </div>
+          <ControlNote>Each tab is a different generator. The highlighted tab is the one you are editing.</ControlNote>
 
           {mode === "modal" ? (
             <>
@@ -2416,6 +2427,7 @@ export default function GenerateStudio() {
                     </option>
                   ))}
                 </select>
+                <ControlNote>A saved starting recipe. Picking one fills the prompt and settings below.</ControlNote>
               </label>
               <div>
                 <p className="gen-label gen-label-live">Prompt</p>
@@ -2426,6 +2438,7 @@ export default function GenerateStudio() {
                   disabled={busy}
                   placeholder="Identity lock + wardrobe + camera…"
                 />
+                <ControlNote>The still prompt. Location, hair, and camera chips below rewrite parts of this text.</ControlNote>
               </div>
               <div className="gen-prompt-chips">
                 <PromptChipRow
@@ -2489,6 +2502,7 @@ export default function GenerateStudio() {
                   onChange={(e) => patchCard({ negative_prompt: e.target.value })}
                   disabled={busy}
                 />
+                <ControlNote>What the still should avoid. Allow NSFW removes adult blocks. Block NSFW puts them back. Child and minor terms stay.</ControlNote>
               </div>
               <div className="gen-card-grid">
                 <label className="gen-seed-field">
@@ -2509,6 +2523,7 @@ export default function GenerateStudio() {
                       Random seed
                     </button>
                   </div>
+                  <ControlNote>Repeats the same still. Random seed picks a new number.</ControlNote>
                 </label>
                 <label>
                   Steps
@@ -2518,6 +2533,7 @@ export default function GenerateStudio() {
                     disabled={busy}
                     onChange={(e) => patchCard({ num_inference_steps: Number(e.target.value) || 40 })}
                   />
+                  <ControlNote>How many denoising steps. More steps are slower and usually sharper.</ControlNote>
                 </label>
                 <label>
                   Width
@@ -2527,6 +2543,7 @@ export default function GenerateStudio() {
                     disabled={busy}
                     onChange={(e) => patchCard({ width: Number(e.target.value) || 928 })}
                   />
+                  <ControlNote>Still width in pixels.</ControlNote>
                 </label>
                 <label>
                   Height
@@ -2536,10 +2553,11 @@ export default function GenerateStudio() {
                     disabled={busy}
                     onChange={(e) => patchCard({ height: Number(e.target.value) || 1664 })}
                   />
+                  <ControlNote>Still height in pixels.</ControlNote>
                 </label>
                 <label>
                   CFG (true_cfg_scale)
-                  <span className="gen-field-hint">Comfy CFG for this recipe</span>
+                  <span className="gen-field-hint">How hard the prompt is followed. Higher is stricter and can look harsher.</span>
                   <input
                     type="number"
                     step="0.1"
@@ -2550,7 +2568,7 @@ export default function GenerateStudio() {
                 </label>
                 <label>
                   guidance_scale
-                  <span className="gen-field-hint">mostly unused on Qwen-Image-Edit; keep 1</span>
+                  <span className="gen-field-hint">Leave this at 1. This recipe barely uses it.</span>
                   <input
                     type="number"
                     step="0.1"
@@ -2569,6 +2587,7 @@ export default function GenerateStudio() {
                     disabled={busy}
                     onChange={(e) => patchCard({ max_sequence_length: Number(e.target.value) || 512 })}
                   />
+                  <ControlNote>How much of the prompt the model reads, in tokens.</ControlNote>
                 </label>
                 <label>
                   Images
@@ -2580,6 +2599,7 @@ export default function GenerateStudio() {
                     disabled={busy}
                     onChange={(e) => patchCard({ num_images: Number(e.target.value) || 1 })}
                   />
+                  <ControlNote>How many stills to make from this card, up to 4.</ControlNote>
                 </label>
               </div>
               <p className="gen-hint">
@@ -2778,6 +2798,7 @@ export default function GenerateStudio() {
                   />
                   {uploadingStill === "source" && <span> uploading…</span>}
                 </span>
+                <ControlNote>The picture this clip starts from. Paste a link or upload a still.</ControlNote>
               </label>
               {motionCard.source_image_url &&
                 (/^https:\/\//i.test(motionCard.source_image_url) ||
@@ -2807,6 +2828,7 @@ export default function GenerateStudio() {
                   disabled={busy}
                   placeholder="Same face. Soft smile, hair and fabric move…"
                 />
+                <ControlNote>How the person should move. The face stays tied to the source still.</ControlNote>
               </div>
               <div>
                 <p className="gen-label">Negative prompt</p>
@@ -2816,6 +2838,7 @@ export default function GenerateStudio() {
                   onChange={(e) => patchMotion({ negative_prompt: e.target.value })}
                   disabled={busy}
                 />
+                <ControlNote>Motion to avoid, such as blur or extra limbs.</ControlNote>
               </div>
               <label className="gen-field gen-field-wide">
                 Last-frame / pose still (optional — HTTPS image only)
@@ -2838,6 +2861,7 @@ export default function GenerateStudio() {
                   />
                   {uploadingStill === "end" && <span> uploading…</span>}
                 </span>
+                <ControlNote>Optional picture the clip should land on. Empty means the clip only starts from the source still.</ControlNote>
               </label>
               <div className="gen-card-grid">
                 <label>
@@ -2852,6 +2876,7 @@ export default function GenerateStudio() {
                     <option value="1:1">1:1 square</option>
                     <option value="auto">auto from still</option>
                   </select>
+                  <ControlNote>Vertical, wide, square, or match the still.</ControlNote>
                 </label>
                 <label className="gen-seed-field">
                   Seed
@@ -2871,10 +2896,12 @@ export default function GenerateStudio() {
                       Random seed
                     </button>
                   </div>
+                  <ControlNote>Repeats this clip. Random seed picks a new composition.</ControlNote>
                 </label>
                 <label>
                   Duration
                   <input type="text" value="5s (Wan cap)" disabled />
+                  <ControlNote>Wan clips here are 5 seconds. Longer videos are built in Motion 2.</ControlNote>
                 </label>
               </div>
               <SlowMoChip
@@ -3259,7 +3286,7 @@ export default function GenerateStudio() {
             <>
               <div>
                 <p className="gen-label gen-label-live">Inference</p>
-                <p className="gen-hint">Actual prompt sent to the engine. Chat may write this; you can edit it before Generate.</p>
+                <ControlNote>The words sent to the model. Chat can fill this, and you can edit it before generating.</ControlNote>
                 <textarea
                   className="gen-box gen-box-inference"
                   value={inference}
@@ -3279,7 +3306,7 @@ export default function GenerateStudio() {
 
               <div>
                 <p className="gen-label">Description</p>
-                <p className="gen-hint">Scene / character notes — identity, outfit, camera, constraints. Generate reads this with Inference.</p>
+                <ControlNote>Extra notes for identity, outfit, camera, and limits. Generate reads this together with Inference.</ControlNote>
                 <textarea
                   className="gen-box gen-box-description"
                   value={description}
@@ -3297,6 +3324,7 @@ export default function GenerateStudio() {
               </p>
 
               {mode === "i2v" && (
+                <>
                 <label className="gen-file">
                   Image to animate:{" "}
                   <input
@@ -3312,6 +3340,8 @@ export default function GenerateStudio() {
                     </span>
                   )}
                 </label>
+                <ControlNote>The still this clip starts from. The motion follows this picture.</ControlNote>
+                </>
               )}
 
               {(mode === "i2v" || mode === "t2v") && <>
@@ -3319,21 +3349,28 @@ export default function GenerateStudio() {
                   <option value="wan">Wan · fal</option>
                   <option value="ltx" disabled={!ltxReady}>LTX-2.5 · Spark{!ltxReady ? " · unavailable" : ""}</option>
                 </select></label>
+                <ControlNote>Wan renders in the cloud. LTX-2.5 renders on your Spark and can use the local NSFW add-ons.</ControlNote>
                 {ltxSelected && <><p className="gen-hint">Local portrait or landscape clips. Higher resolution and longer clips take more time and memory. Unavailable settings have not passed validation on this Spark.</p>
                   <fieldset disabled={busy}><legend>LTX resolution</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
                     {LTX25_RESOLUTIONS.map(res=><button key={res} type="button" aria-pressed={ltxResolution===res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))} onClick={()=>{setLtxResolution(res);setSeconds(5);}}>{ltxResolutionLabel(res)}</button>)}
                   </div></fieldset>
+                  <ControlNote>Picture size. Greyed-out sizes have not passed a real render on this Spark.</ControlNote>
                   <fieldset disabled={busy}><legend>Clip length</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
                     {LTX25_DURATION_OPTIONS.map(n=><button key={n} type="button" aria-pressed={seconds===n} disabled={!ltxProfiles.includes(ltxProfile(ltxResolution,n))} onClick={()=>setSeconds(n)}>{n} seconds</button>)}
                   </div></fieldset>
+                  <ControlNote>How long the clip is. Longer clips need a size that has been tested for that length.</ControlNote>
                   <p className="gen-hint">{ltxResolution === "4k-upscaled" ? "Renders at 1080p, then resizes to 3840×2160 (portrait: 2160×3840). Upscaling does not create native 4K detail." : `${ltxResolutionLabel(ltxResolution)} · ${seconds} seconds · 24 fps.`} For multiple scenes, open Motion 2.</p>
                   {!ltxProfiles.some(p=>p.startsWith("4k:")) && <p className="gen-hint">Native 4K needs more free GPU memory than this shared setup currently provides. Use the 4K upscale option for a 4K file.</p>}
                   <details><summary>How much detail can I describe?</summary><p>Use 4–8 concrete sentences: character appearance and clothing, one main action, location, light, camera movement, and sound. Use a reference image to help preserve a person&apos;s appearance; consistency is not guaranteed across scenes.</p><p>{composeEnginePrompt(inference,description).length.toLocaleString()} / 8,000 characters. The model reads at most 1,024 tokens (word pieces); oversized prompts are rejected before GPU rendering, rather than silently shortened. Put the most important details first.</p></details>
                   <label>LTX add-ons <select aria-label="LTX add-ons" value={ltxAddons} disabled={busy} onChange={e => setLtxAddons(e.target.value as Ltx25AddonMode)}>
                     {LTX25_ADDON_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={option.value !== "off" && !ltxAddonReady}>{option.label}{option.value !== "off" && !ltxAddonReady ? " · needs worker update" : ""}</option>)}
                   </select></label>
-                  <p className="gen-hint">Stock encoder is the default. Abliterated encoder + NSFW LoRA is the setup that tested best. Each job keeps the setup it starts with. A missing or mismatched add-on file fails that job before rendering.</p>
-                  <label><input type="checkbox" checked={ltxAudio} disabled={busy} onChange={e => setLtxAudio(e.target.checked)} /> Generate audio</label>
+                  <ControlNote>Which local encoder and NSFW LoRA this job uses. Stock is the normal model. A missing add-on file fails the job.</ControlNote>
+                  {ltxAddonUsesLora(ltxAddons) && <LtxLoraStrengthControl value={ltxLoraStrength} disabled={busy} onChange={setLtxLoraStrength} />}
+                  {mode === "i2v" && <LtxImageStrengthControl value={ltxImageStrength} disabled={busy} onChange={setLtxImageStrength} />}
+                  <LtxSmoothMotionControl checked={ltxSmoothMotion} disabled={busy} onChange={setLtxSmoothMotion} />
+                  <label className="gen-check"><input type="checkbox" checked={ltxAudio} disabled={busy} onChange={e => setLtxAudio(e.target.checked)} /> Generate audio</label>
+                  <ControlNote>Asks LTX to create sound with the picture. Off keeps the clip silent.</ControlNote>
                   <label className="gen-seed-field">
                     Seed
                     <div className="gen-seed-row">
@@ -3361,7 +3398,7 @@ export default function GenerateStudio() {
                       </button>
                     </div>
                   </label>
-                  <p className="gen-hint">Default 42. A new seed changes the composition. The same seed repeats it.</p></>}
+                  <ControlNote>The number that repeats a composition. Random seed picks a new one. Default is 42.</ControlNote></>}
               </>}
               {(mode === "i2v" || mode === "t2v") && !ltxSelected && (
                 <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />
@@ -3373,32 +3410,44 @@ export default function GenerateStudio() {
                 </p>
               ) : (
                 <div className="gen-row">
-                  <select className="gen-select" value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={busy}>
+                  <label>Frame shape
+                  <select className="gen-select" aria-label="Frame shape" value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={busy}>
                     <option value="9:16">9:16 vertical</option>
                     <option value="16:9">16:9 wide</option>
                     <option value="1:1" disabled={ltxSelected && (mode === "t2v" || mode === "i2v")}>1:1 square</option>
                   </select>
+                  </label>
+                  <ControlNote>Vertical, wide, or square. LTX only does vertical or wide.</ControlNote>
                   {mode !== "t2i" && !((mode === "t2v" || mode === "i2v") && ltxSelected) && (
-                    <label style={{ fontSize: 13, color: "var(--gen-muted)", display: "flex", alignItems: "center", gap: 8 }}>
+                    <label className="gen-ltx-strength" style={{ fontSize: 13, color: "var(--gen-muted)" }}>
+                      Clip length
                       <input
                         type="range"
                         min={2}
                         max={5}
                         step={0.5}
+                        aria-label="Clip length"
                         value={seconds}
                         disabled={busy}
                         onChange={(e) => setSeconds(+e.target.value)}
                       />
-                      {seconds}s
+                      <output>{seconds}s</output>
+                      <ControlNote>Wan clip length, from 2 to 5 seconds.</ControlNote>
                     </label>
                   )}
-                  <label className="gen-check">
-                    <input type="checkbox" checked={dryRun} disabled={busy} onChange={(e) => setDryRun(e.target.checked)} />
-                    Dry run (no GPU)
-                  </label>
-                  <button className="gen-go" type="button" onClick={go} disabled={!canGo || !ltxControlsValid} style={{ marginLeft: "auto" }}>
-                    {busy ? "Working…" : dryRun ? "Dry run" : "Generate"}
-                  </button>
+                  <div>
+                    <label className="gen-check">
+                      <input type="checkbox" checked={dryRun} disabled={busy} onChange={(e) => setDryRun(e.target.checked)} />
+                      Dry run (no GPU)
+                    </label>
+                    <ControlNote>Checks the settings and does not start a render.</ControlNote>
+                  </div>
+                  <div>
+                    <button className="gen-go" type="button" onClick={go} disabled={!canGo || !ltxControlsValid} style={{ marginLeft: "auto" }}>
+                      {busy ? "Working…" : dryRun ? "Dry run" : "Generate"}
+                    </button>
+                    <ControlNote>Starts the render with the settings on this page.</ControlNote>
+                  </div>
                 </div>
               )}
             </>

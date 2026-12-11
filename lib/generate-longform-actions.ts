@@ -1,6 +1,6 @@
 import { stitchLongformFiles } from "./generate-file-export";
 import { ltxSceneCard } from "./generate-ltx25-presets";
-import { LTX25_ADDON_WORKER_ERROR, LTX25_MODEL, LTX25_MODEL_REVISION, LTX25_RECIPES, ltx25Validation, ltxAddonMode, isLtx25Recipe } from "./generate-ltx25";
+import { LTX25_ADDON_WORKER_ERROR, LTX25_MODEL, LTX25_MODEL_REVISION, LTX25_RECIPES, ltx25Validation, ltxAddonMode, ltxRenderOptionsForScene, isLtx25Recipe } from "./generate-ltx25";
 import { ltx25Capabilities, ltx25Ready } from "./generate-ltx25-ready";
 import { createHash } from "node:crypto";
 import { formatFalError } from "./fal";
@@ -98,6 +98,7 @@ export async function generateLongformBeat(
   const useModal = queue.provider === "modal";
   const useSpark = queue.provider === "spark";
   const useLtx = useSpark && queue.video_model === LTX25_MODEL;
+  const ltxExtras = useLtx ? ltxRenderOptionsForScene(beat, queue.ltx_addons, ready.index ?? 0) : null;
   if (useSpark) {
     const invalid = useLtx ? ltx25Validation(ltxSceneCard(beat)) : sparkVideoValidation(beat);
     if (invalid) return jsonError(invalid, 400);
@@ -150,7 +151,7 @@ export async function generateLongformBeat(
       queue: saved.queue,
       job: serializeJob(saved.row),
       estimate,
-      ...(useSpark ? { spark_input: { model: useLtx ? LTX25_MODEL : "Wan 2.2 LightX2V", seconds: 5, resolution: "720p", audio: useLtx && beat.audio, ...(useLtx ? { addons: ltxAddonMode(queue.ltx_addons) } : {}) } } : useModal ? { modal_input: { model: "Wan 2.2", seconds: 5, resolution: "720p", audio: false } } : { fal_input: spawnInputForLongformCard(parsed).input }),
+      ...(useSpark ? { spark_input: { model: useLtx ? LTX25_MODEL : "Wan 2.2 LightX2V", seconds: 5, resolution: "720p", audio: useLtx && beat.audio, ...(useLtx ? { addons: ltxAddonMode(queue.ltx_addons), ...ltxExtras } : {}) } } : useModal ? { modal_input: { model: "Wan 2.2", seconds: 5, resolution: "720p", audio: false } } : { fal_input: spawnInputForLongformCard(parsed).input }),
       note: estimate.note,
     });
   }
@@ -166,7 +167,7 @@ export async function generateLongformBeat(
     slow_mo: beat.slow_mo,
     provider: queue.provider,
     model: useLtx ? LTX25_MODEL : "wan",
-    ...(useLtx ? { model_revision: LTX25_MODEL_REVISION, resolution:ltxSceneCard(beat).resolution, addons: ltxAddonMode(queue.ltx_addons) } : {}),
+    ...(useLtx ? { model_revision: LTX25_MODEL_REVISION, resolution:ltxSceneCard(beat).resolution, addons: ltxAddonMode(queue.ltx_addons), ...ltxExtras } : {}),
   };
   const child = await prisma.generateJob.create({
     data: {
@@ -180,7 +181,12 @@ export async function generateLongformBeat(
   });
 
   const generating = useLtx
-    ? patchLongformBeat(markLongformBeatGenerating(saved.queue, beat.id, child.id), beat.id, { ltx_addons: ltxAddonMode(queue.ltx_addons) })
+    ? patchLongformBeat(markLongformBeatGenerating(saved.queue, beat.id, child.id), beat.id, {
+        ltx_addons: ltxAddonMode(queue.ltx_addons),
+        ...(ltxExtras?.lora_strength !== undefined ? { ltx_lora_strength: ltxExtras.lora_strength } : {}),
+        ...(ltxExtras?.image_strength !== undefined ? { ltx_image_strength: ltxExtras.image_strength } : {}),
+        ...(ltxExtras ? { ltx_smooth_motion: ltxExtras.smooth_motion } : {}),
+      })
     : markLongformBeatGenerating(saved.queue, beat.id, child.id);
   await prisma.generateJob.update({
     where: { id: saved.row.id },

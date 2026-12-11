@@ -17,9 +17,65 @@ export const LTX25_ADDON_OPTIONS: { value: Ltx25AddonMode; label: string }[] = [
   { value: "lora", label: "NSFW LoRA only" },
 ];
 export const LTX25_ADDON_WORKER_ERROR = "The Spark worker does not have the LTX add-on update yet. Stock encoder jobs still run. Update the Spark worker and wait for it to reconnect before using add-ons.";
+/** New studio jobs. A stored job with no strength keeps the old full-strength render. */
+export const LTX25_LORA_STRENGTH_DEFAULT = 0.4;
+export const LTX25_LORA_STRENGTH_LEGACY = 1;
+export const LTX25_LORA_STRENGTH_STEP = 0.05;
+export const LTX25_IMAGE_STRENGTH_DEFAULT = 0.8;
+export const LTX25_IMAGE_STRENGTH_MIN = 0.5;
+export const LTX25_IMAGE_STRENGTH_STEP = 0.05;
+export const LTX25_LORA_STRENGTH_ERROR = "NSFW LoRA strength must be a number from 0 to 1.";
+export const LTX25_IMAGE_STRENGTH_ERROR = "Image strength must be a number from 0.5 to 1.";
+export const LTX25_LORA_PRESETS = [
+  { label: "Tease", value: 0.4 },
+  { label: "Spicy", value: 0.7 },
+  { label: "Full", value: 1 },
+] as const;
+export const LTX25_SMOOTH_MOTION_SUFFIX = "Slow, smooth movement. Static camera.";
 export function isLtx25Recipe(recipe: string) { return LTX25_RECIPES.includes(recipe); }
 export function ltxAddonMode(value: unknown): Ltx25AddonMode {
   return value === "both" || value === "encoder" || value === "lora" ? value : "off";
+}
+export function ltxAddonUsesLora(value: unknown): boolean {
+  const mode = ltxAddonMode(value);
+  return mode === "lora" || mode === "both";
+}
+function readStrength(value: unknown): number | "invalid" | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value === "number") return Number.isFinite(value) ? value : "invalid";
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(text)) return "invalid";
+    const parsed = Number(text);
+    return Number.isFinite(parsed) ? parsed : "invalid";
+  }
+  return "invalid";
+}
+function round2(value: number) {
+  return Math.round(value * 100) / 100;
+}
+/** Absent stays absent so an older queued job is not given a new default. Numbers clamp into range. */
+function optionalClampedStrength(min: number, max: number) {
+  return z.preprocess((value) => {
+    const read = readStrength(value);
+    if (read === undefined) return undefined;
+    if (read === "invalid") return value;
+    return round2(Math.min(max, Math.max(min, read)));
+  }, z.number().min(min).max(max).optional());
+}
+export function storedLtxStrength(value: unknown, min: number, max: number): number | undefined {
+  const read = readStrength(value);
+  if (read === undefined || read === "invalid") return undefined;
+  return round2(Math.min(max, Math.max(min, read)));
+}
+export function formatLtxStrength(value: number): string {
+  const rounded = round2(value);
+  if (Number.isInteger(rounded)) return rounded.toFixed(1);
+  return rounded.toFixed(2).replace(/0$/, "");
+}
+export function snapLtxStrength(value: number, min: number, max: number, step: number): number {
+  const snapped = Math.round(value / step) * step;
+  return round2(Math.min(max, Math.max(min, snapped)));
 }
 export function ltx25AddonLabel(value: unknown): string {
   return LTX25_ADDON_OPTIONS.find((option) => option.value === ltxAddonMode(value))?.label ?? "Stock encoder";
@@ -38,6 +94,12 @@ export const ltx25CardSchema = z.object({
   slow_mo: z.literal(false).default(false),
   seed: z.number().int().min(0).max(LTX25_SEED_MAX).default(LTX25_SEED_DEFAULT),
   addons: z.enum(LTX25_ADDON_MODES).default("off"),
+  /** Omitted on jobs queued before the slider. The worker then uses strength 1.0. */
+  lora_strength: optionalClampedStrength(0, 1),
+  /** Omitted on older image jobs. The worker then keeps image strength 0.8. */
+  image_strength: optionalClampedStrength(LTX25_IMAGE_STRENGTH_MIN, 1),
+  /** Omitted or false leaves the prompt unchanged. True asks the worker to append the smooth-motion line. */
+  smooth_motion: z.boolean().optional(),
 });
 export type Ltx25Card = z.infer<typeof ltx25CardSchema>;
 /** Seed field text. An empty field becomes 0, matching the other studio seed inputs. Leading zeros are kept as the integer so a field showing 0 can be edited. */
@@ -65,5 +127,48 @@ export function ltx25Validation(value: unknown): string | null {
   if (parsed.error.issues.some((issue) => issue.path[0] === "seed")) {
     return LTX25_SEED_ERROR;
   }
+  if (parsed.error.issues.some((issue) => issue.path[0] === "lora_strength")) return LTX25_LORA_STRENGTH_ERROR;
+  if (parsed.error.issues.some((issue) => issue.path[0] === "image_strength")) return LTX25_IMAGE_STRENGTH_ERROR;
+  if (parsed.error.issues.some((issue) => issue.path[0] === "smooth_motion")) return "Smooth motion must be on or off.";
   return "LTX-2.5 needs a prompt, a supported resolution and 5/10/15/20-second duration, portrait or landscape, with no end image or slow motion.";
+}
+
+export type LtxSceneControls = {
+  ltx_lora_strength?: number;
+  ltx_image_strength?: number;
+  ltx_smooth_motion?: boolean;
+  job_id?: string;
+  source_image_url?: string;
+  from_prev_last?: boolean;
+};
+
+/** Draft scenes use 0.4. A clip already rendered with no stored strength keeps the old 1.0. */
+export function ltxLoraStrengthForScene(scene: LtxSceneControls): number {
+  if (typeof scene.ltx_lora_strength === "number" && Number.isFinite(scene.ltx_lora_strength)) {
+    return round2(Math.min(1, Math.max(0, scene.ltx_lora_strength)));
+  }
+  return scene.job_id ? LTX25_LORA_STRENGTH_LEGACY : LTX25_LORA_STRENGTH_DEFAULT;
+}
+export function ltxImageStrengthForScene(scene: LtxSceneControls): number {
+  if (typeof scene.ltx_image_strength === "number" && Number.isFinite(scene.ltx_image_strength)) {
+    return round2(Math.min(1, Math.max(LTX25_IMAGE_STRENGTH_MIN, scene.ltx_image_strength)));
+  }
+  return LTX25_IMAGE_STRENGTH_DEFAULT;
+}
+/** New scenes default on. A clip rendered before this flag existed stays off so a retry does not change its prompt. */
+export function ltxSmoothMotionForScene(scene: LtxSceneControls): boolean {
+  if (typeof scene.ltx_smooth_motion === "boolean") return scene.ltx_smooth_motion;
+  return !scene.job_id;
+}
+export function ltxSceneHasImage(scene: LtxSceneControls, index: number): boolean {
+  if (index <= 0) return true;
+  if ((scene.source_image_url || "").trim()) return true;
+  return scene.from_prev_last === true;
+}
+export function ltxRenderOptionsForScene(scene: LtxSceneControls, addons: unknown, index = 0) {
+  return {
+    smooth_motion: ltxSmoothMotionForScene(scene),
+    ...(ltxSceneHasImage(scene, index) ? { image_strength: ltxImageStrengthForScene(scene) } : {}),
+    ...(ltxAddonUsesLora(addons) ? { lora_strength: ltxLoraStrengthForScene(scene) } : {}),
+  };
 }
