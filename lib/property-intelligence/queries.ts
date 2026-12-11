@@ -2,12 +2,12 @@ import {Prisma} from '@prisma/client';
 import {z} from 'zod';
 import {researchDB,enabled} from './db';
 import {COUNTIES,type Projection} from './model';
-export type Coverage={county:string;label:string;sources:{kind:string;label:string;fresh:boolean;complete:boolean;lastSuccess:string|null}[]};
+export type Coverage={county:string;label:string;sources:{kind:string;label:string;fresh:boolean;complete:boolean;lastSuccess:string|null;dataAsOf:string|null}[]};
 export type MarketSummary={available:boolean;computedAt:string|null;coverage:Coverage[];inventory:number|null;buildings:number|null;units:number|null;funnel:Record<string,number>;overrides:number;unknownFinancing:number;metrics:{newToday:number|null;relistedToday:number|null;dailyAverage:number|null;busiestWeekday:string|null;busiestMonth:string|null;historyFrom:string|null;historyThrough:string|null};breakdown:{construction:Record<string,number>;ownership:Record<string,number>;financing:Record<string,number>};message:string};
 export function emptySummary():MarketSummary{return {available:false,computedAt:null,coverage:COUNTIES.map(([county,label])=>({county,label,sources:[]})),inventory:null,buildings:null,units:null,funnel:{},overrides:0,unknownFinancing:0,metrics:{newToday:null,relistedToday:null,dailyAverage:null,busiestWeekday:null,busiestMonth:null,historyFrom:null,historyThrough:null},breakdown:{construction:{},ownership:{},financing:{}},message:'Property inventory and historical feeds are awaiting verified source coverage. Existing renovation research remains available below.'};}
 export async function coverage():Promise<Coverage[]>{
- const rows=await researchDB().$queryRaw<{kind:string;label:string;counties:string[];fresh:boolean;complete:boolean;last:Date|null}[]>`SELECT kind,label,counties,(last_success IS NOT NULL AND last_success>now()-expected_hours*interval '1 hour' AND data_as_of>now()-expected_hours*interval '1 hour') AS fresh,inventory_complete AS complete,last_success AS last FROM intelligence.source WHERE enabled AND aggregate_allowed`;
- return COUNTIES.map(([county,label])=>({county,label,sources:rows.filter(s=>s.counties.includes(county)).map(s=>({kind:s.kind,label:s.label,fresh:s.fresh,complete:s.complete,lastSuccess:s.last?.toISOString()||null}))}));
+ const rows=await researchDB().$queryRaw<{kind:string;label:string;counties:string[];fresh:boolean;complete:boolean;last:Date|null;data_as_of:Date|null}[]>`SELECT kind,label,counties,(last_success IS NOT NULL AND last_success>now()-expected_hours*interval '1 hour' AND data_as_of>now()-expected_hours*interval '1 hour') AS fresh,inventory_complete AS complete,last_success AS last,data_as_of FROM intelligence.source WHERE enabled AND aggregate_allowed`;
+ return COUNTIES.map(([county,label])=>({county,label,sources:rows.filter(s=>s.counties.includes(county)).map(s=>({kind:s.kind,label:s.label,fresh:s.fresh,complete:s.complete,lastSuccess:s.last?.toISOString()||null,dataAsOf:s.data_as_of?.toISOString()||null}))}));
 }
 export async function readSummary(county?:string):Promise<MarketSummary>{
  if(!enabled())return emptySummary();

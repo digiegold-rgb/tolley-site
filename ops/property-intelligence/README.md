@@ -158,3 +158,36 @@ desktop browser checks, and the existing Bob portfolio/permit regression suite
 passed. Five million synthetic properties plus five million observations yielded
 30 warm query samples at ten concurrent requests: maximum 124.4 ms, p95 88.9 ms
 on this Spark. This is not a hosting capacity commitment.
+
+## Live public-file worker (December 11)
+
+`sync-public.py`, under the existing worker flock, checks the official KCMO parcel
+baseline weekly, issued residential renovation records daily and the existing
+local MLS receipt every cycle. The city maintains parcels quarterly; checking is
+not an upstream-change promise. No MLS token or provider HTTP call is added.
+`public-sync.json` tracks the successful baseline and replica receipt. Credentials
+stay in the original worker environment file. Raw pages, metadata, canonical files,
+checksums, quarantine counts and reconciliation receipts live under private
+`~/property-intelligence/deliveries/`.
+
+The city collector uses bounded pages, 1.3-second request spacing, unique paging
+IDs and before/after counts. Conflicting parcel shapes and missing county/parcel/
+address are retained in originals but not guessed into current inventory. Land
+use comes from the city's coded-value definitions. Assessor owners are snapshots
+with unknown purchase dates; LLC/trust names are classifications, not verified
+rental status. Unknown unit counts stay out of default candidates. Parcel
+snapshots older than a year require review. No balance or unpaid-tax value is
+invented; the UI displays Unknown when there is no tax evidence.
+
+`replica-exclusions.py` reads SQLite read-only and matches unique county/address
+keys. `listing_exclusion` stores only matched property IDs and the successful
+replica timestamp, never listing payloads or marketing contacts. This is internal
+suppression, following the existing Bob exclusion behavior; it does not republish
+MLS records. Removed matches become unknown, not verified off-market. The website
+still requires source rights for every displayed public-record detail.
+
+CLI file imports use bounded 2,000-record batches; checkpoint resumption remains
+atomic. `verify-import SOURCE FILE` fails on any rejected row. The initial 200-row
+import was resumed with 2,000-row batches after its persisted checkpoint; all
+395,675 baseline observations were accepted. The original `/bob` read path and
+portfolio storage remain unchanged.

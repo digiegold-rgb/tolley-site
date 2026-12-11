@@ -63,3 +63,10 @@ CREATE TABLE IF NOT EXISTS intelligence.policy_revision(id int PRIMARY KEY CHECK
 INSERT INTO intelligence.policy_revision(id) VALUES(1) ON CONFLICT DO NOTHING;
 ALTER TABLE intelligence.summary ADD COLUMN IF NOT EXISTS policy_revision bigint NOT NULL DEFAULT 0;
 ALTER TABLE intelligence.map_cell ADD COLUMN IF NOT EXISTS policy_revision bigint NOT NULL DEFAULT 0;
+-- Suppression-only local replica join. No MLS listing payloads or identity retained.
+CREATE TABLE IF NOT EXISTS intelligence.listing_exclusion (
+ property_id text PRIMARY KEY, checked_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS intelligence.local_sync (
+ id text PRIMARY KEY, checked_at timestamptz NOT NULL, receipt jsonb NOT NULL
+);

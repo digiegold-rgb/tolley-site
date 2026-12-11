@@ -5,12 +5,13 @@ import {join} from 'node:path';
 import {researchDB} from '../../lib/property-intelligence/db';
 import {registerSource,importFile} from '../../ops/property-intelligence/import';
 import {rebuild} from '../../ops/property-intelligence/project';
+import {syncExclusions} from '../../ops/property-intelligence/local-exclusions';
 import {summarize} from '../../ops/property-intelligence/summary';
 import {searchProperties,propertyDetail,mapCells,readSummary} from '../../lib/property-intelligence/queries';
 async function main(){
  const url=new URL(process.env.PROPERTY_RESEARCH_DATABASE_URL!);assert.equal(url.hostname,'127.0.0.1');assert.equal(url.port,'55492');assert.equal(url.pathname,'/intelligence');
  const db=researchDB(),dir=await mkdtemp(join(tmpdir(),'bob-intelligence-'));process.env.PROPERTY_RESEARCH_ARCHIVE=dir;process.env.PROPERTY_INTELLIGENCE_ENABLED='1';
- await db.$executeRawUnsafe('TRUNCATE intelligence.source CASCADE');await db.$executeRawUnsafe('TRUNCATE intelligence.property,intelligence.dirty,intelligence.summary,intelligence.map_cell');
+ await db.$executeRawUnsafe('TRUNCATE intelligence.source CASCADE');await db.$executeRawUnsafe('TRUNCATE intelligence.property,intelligence.dirty,intelligence.summary,intelligence.map_cell,intelligence.listing_exclusion,intelligence.local_sync');
  const source={id:'fixture',label:'Synthetic test records',kind:'bundle',counties:['29095'],enabled:true,aggregateAllowed:true,detailsAllowed:true,approvedAt:new Date().toISOString(),licenseNote:'Synthetic fixture, isolated database only'};
  await registerSource(source);
  const base={county:'29095',effectiveAt:'2026-01-01T00:00:00Z',recordedAt:'2026-01-01T00:00:00Z',sourceUrl:'https://example.org/fixture',match:'exact_parcel',deleted:false};
@@ -32,6 +33,12 @@ async function main(){
  await importFile('fixture',invalid);const [run]=await db.$queryRaw<{rejected:bigint}[]>`SELECT rejected FROM intelligence.import_run WHERE archive_path IS NOT NULL ORDER BY started_at DESC LIMIT 1`;assert.equal(Number(run.rejected),2);
  const split=join(dir,'split.jsonl');await writeFile(split,JSON.stringify({...base,parcel:'1',recordId:'split-1',payload:{kind:'parcel_change',reason:'split',successors:['new-a','new-b']}}));
  await importFile('fixture',split);await rebuild(1000);await summarize();assert.equal((await readSummary()).inventory,209);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40}))[0].count,209);assert.equal((await propertyDetail('29095:1'))?.projection.retired,true);
+ const suppressed=join(dir,'exclusions.json');const checkedAt=new Date(Date.now()-1000).toISOString();
+ await writeFile(suppressed,JSON.stringify({checkedAt,propertyIds:['29095:2'],review:1,replicaRows:3}));await syncExclusions(suppressed);await rebuild(1000);
+ assert.equal((await propertyDetail('29095:2'))?.projection.disposition,'marketed');
+ assert.equal((await propertyDetail('29095:2'))?.events.some(e=>(e.payload as {kind:string}).kind==='listing'),false);
+ await writeFile(suppressed,JSON.stringify({checkedAt:new Date().toISOString(),propertyIds:[],review:2,replicaRows:3}));await syncExclusions(suppressed);await rebuild(1000);
+ assert.equal((await propertyDetail('29095:2'))?.projection.listing.checkedAt,null);assert.equal((await propertyDetail('29095:2'))?.projection.disposition,'research');
  await registerSource({...source,detailsAllowed:false});assert.equal((await searchProperties({})).items.length,0);assert.equal(await propertyDetail('29095:reassigned'),null);assert.equal((await mapCells({west:-95,east:-93,south:38,north:40})).length,0);
  await registerSource(source);await rebuild(1000);await summarize();
  console.log('PASS: resumable/idempotent import, correction reassignment, unknowns, paging, funnel, immutable conflicts, source permissions, and public aggregation.');
