@@ -1,4 +1,4 @@
-import {readdirSync,writeFileSync} from 'node:fs';
+import {readdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {PrismaClient} from '@prisma/client';
 import {chromium} from 'playwright';
@@ -25,7 +25,7 @@ try {
  routes.push('/leads/theme-lead','/leads/dossier/theme-dossier','/leads/mls/theme-mls','/leads/snap/theme-snap','/leads/unclaimed/scan/theme-scan','/leads/unclaimed/claim/theme-claim','/leads/dossier/property/test-address');
 
  const sessionCookies=await c.cookies();
- await Promise.all([390,1440].flatMap(width=>['light','dark'].map(async theme=>{
+ await Promise.all((process.env.THEME_WIDTHS?.split(',').map(Number)||[390,1440]).flatMap(width=>['light','dark'].map(async theme=>{
  const auditContext=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
  await auditContext.addCookies(sessionCookies);
  await auditContext.addCookies([{name:'tagent-theme',value:theme,domain:'127.0.0.1',path:'/'}]);
@@ -38,6 +38,7 @@ try {
  const response=await p.goto(base+route,{waitUntil:'domcontentloaded',timeout:120000});
  // Polling tools may never become network-idle; allow hydration without waiting on their polling loop.
  await p.waitForLoadState('networkidle',{timeout:3000}).catch(()=>{});await p.waitForTimeout(300);
+ if(process.env.THEME_TABLET_CSS==='1')await p.addStyleTag({content:readFileSync('components/leads/theme/theme.css','utf8').split('/* Keep all top-bar controls inside the narrower workspace at tablet widths. */')[1]});
  const data=await p.evaluate(()=>({theme:document.querySelector('.tagent-theme')?.getAttribute('data-tagent-theme'),overflow:document.documentElement.scrollWidth>innerWidth+1,switches:document.querySelectorAll('[aria-label="T-Agent appearance"]').length,overflows:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+2&&getComputedStyle(e).position!=='fixed'&&!e.closest('[class*="overflow"]');}).slice(0,6).map(e=>e.tagName+'.'+e.className)}));
  results.push({route,width,errors:pageErrors,expectedTheme:theme,status:response.status(),final:new URL(p.url()).pathname,...data});console.log(JSON.stringify(results.at(-1)));
  }catch(e){results.push({route,theme,error:e.message});console.log('ERROR '+route+': '+e.message);}

@@ -101,3 +101,6 @@ body:has(.tagent-theme) .company-contact-footer a {color:inherit}
 }
 html:has(.tagent-theme) {color-scheme:dark}
 html:has(.tagent-theme[data-tagent-theme=light]) {color-scheme:light}
+/* Keep all top-bar controls inside the narrower workspace at tablet widths. */
+.ta-topbar > button {min-width:100px}
+.ta-topbar > div:last-child {min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end;flex-shrink:1}

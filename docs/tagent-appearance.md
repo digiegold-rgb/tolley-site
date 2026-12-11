@@ -15,3 +15,11 @@ Existing Tailwind color utilities are mapped by `scripts/tagent-theme-colors.mjs
 Browser tests are deliberately fixed to the isolated databases on ports 55491 and 55492 and the local server on port 3094. They do not authenticate against production or acquire MLS records. The local server uses the synthetic `bob-test-only` auth secret and `owner-research-test@example.invalid` admin allowlist. Start it with the production build before running browser verification.
 
 The unpublished `/agent/billma` share returns an expected 404 in the isolated database. The test records that state rather than treating it as a populated study. Real signed-in production records require a separate live session; the local fixtures verify the same compiled page components.
+
+## Release verification — 2026-12-11
+
+The local production build and TypeScript check passed. The route matrix completed 308 checks: 304 rendered-page checks across 77 route patterns/two themes/two widths, plus four expected unpublished-share 404 checks. No remaining page overflow or browser errors were recorded. The shifted-browser-clock hydration check and the native research/portfolio/access regression suite passed.
+
+The final top-bar wrapping CSS was additionally applied to compiled screens for 16 focused checks at 768px and 1024px, all passing. `THEME_WIDTHS` and `THEME_PATHS` select those checks; `THEME_TABLET_CSS=1` is an explicit development-only option for applying that small pending stylesheet patch. Normal runs use only compiled assets. The production deployment recompiles the final stylesheet.
+
+New theme modules and the top-bar/layout changes pass lint. A broader lint run also found pre-existing issues in older changed files (including explicit `any`, plain internal anchors and legacy React-hook rules); those were not represented as a clean repository-wide lint result.
