@@ -21,11 +21,12 @@ export async function syncResearch(file:string){
   for(let i=0;i<input.listings.length;i+=1000){const chunk=input.listings.slice(i,i+1000);await tx.$executeRaw`INSERT INTO research_incoming(id,county,address,status,closed_on,listed_on,property_id,candidates,fingerprint,first_seen,last_seen)
    SELECT id,county,address,status,"closedOn","listedOn","propertyId",candidates,fingerprint,${input.checkedAt}::timestamptz,${input.checkedAt}::timestamptz
    FROM jsonb_to_recordset(${JSON.stringify(chunk)}::jsonb) AS r(id text,county text,address text,status text,"closedOn" date,"listedOn" date,"propertyId" text,candidates text[],fingerprint text)`;}
+  await tx.$executeRaw`INSERT INTO intelligence.market_checkpoint(checked_at,gap_hours) VALUES(${input.checkedAt}::timestamptz,${previous?(Date.parse(input.checkedAt)-+previous.checked_at)/3600000:null}::float) ON CONFLICT DO NOTHING`;
   // First snapshot is a baseline. New observations after gaps are explicitly labeled.
-  await tx.$executeRaw`INSERT INTO intelligence.listing_transition(listing_id,observed_at,from_status,to_status,kind,gap_hours)
+  await tx.$executeRaw`INSERT INTO intelligence.listing_transition(listing_id,observed_at,from_status,to_status,kind,gap_hours,listed_on)
    SELECT n.id,${input.checkedAt}::timestamptz,o.status,n.status,
     CASE WHEN ${!previous} THEN 'baseline' WHEN o.id IS NULL THEN 'first_observed' WHEN NOT o.present THEN 'reappeared' ELSE 'status_changed' END,
-    ${previous?(Date.parse(input.checkedAt)-+previous.checked_at)/3600000:null}::float
+    ${previous?(Date.parse(input.checkedAt)-+previous.checked_at)/3600000:null}::float,n.listed_on
    FROM research_incoming n LEFT JOIN intelligence.replica_listing o USING(id)
    WHERE o.id IS NULL OR NOT o.present OR o.status<>n.status ON CONFLICT DO NOTHING`;
   await tx.$executeRaw`INSERT INTO intelligence.listing_transition(listing_id,observed_at,from_status,to_status,kind,gap_hours)

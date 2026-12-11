@@ -14,7 +14,7 @@ export default function SellerCampaignEditor({campaigns,audience,enabled}:{campa
  const router=useRouter();const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
  const [editing,setEditing]=useState<Campaign|null>(null);const [config,setConfig]=useState<Config>(initial);
  async function command(value:unknown){setBusy(true);setMessage('');try{
- const r=await fetch('/api/hq/seller-campaigns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});const v=await r.json();if(!r.ok)throw new Error(v.error||'Could not save');setMessage('Saved.');router.refresh();
+ const r=await fetch('/api/leads/seller-campaigns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});const v=await r.json();if(!r.ok)throw new Error(v.error||'Could not save');setMessage('Saved.');router.refresh();
  }catch(e){setMessage(e instanceof Error?e.message:'Could not save');}finally{setBusy(false);}}
  return <section className="space-y-5 rounded-2xl border border-white/15 p-5 sm:p-6"><h2 className="text-xl font-semibold">Your seller campaigns</h2>
  <p className="text-white/65">{enabled?'Delivery is enabled for approved campaigns and enrolled contacts.':'Live delivery is disabled. You can prepare and review campaigns.'} Weekdays, 9 am–5 pm Central. Replies, opt-outs and appointments stop follow-ups.</p>
