@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync,statSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+import {createRequire} from 'node:module';
+import {randomUUID} from 'node:crypto';
+import ts from 'typescript';
+const require=createRequire(import.meta.url),root=resolve(import.meta.dirname,'..');
+if(process.env.DATABASE_URL!=='postgresql://postgres@127.0.0.1:55449/tagent_connect_test')throw new Error('Use the isolated tagent_test database on port 55449');
+const {PrismaClient}=require('@prisma/client');const prisma=new PrismaClient();
+let session=null;
+const stubs={'@/lib/prisma':{prisma},'@/auth':{auth:async()=>session},'@/lib/admin-auth':{isAdminEmail:email=>email==='owner@test.invalid'},'@/lib/rate-limit':{consumeRateLimit:async()=>({allowed:true})},'@/lib/leads/license-verify':{verifyLicense:async()=>({status:'verified',licenseeName:'Test Person'})}};
+const cache=new Map();
+function load(path){path=resolve(root,path);if(cache.has(path))return cache.get(path).exports;const mod={exports:{}};cache.set(path,mod);const source=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;new Function('require','module','exports',source)(name=>{if(name in stubs)return stubs[name];if(name.startsWith('@/')||name.startsWith('.')){const base=name.startsWith('@/')?resolve(root,name.slice(2)):resolve(dirname(path),name);for(const ext of ['', '.ts','.tsx'])if(existsSync(base+ext)&&statSync(base+ext).isFile())return load(base+ext);}return require(name);},mod,mod.exports);return mod.exports;}
+const {saveEntry,listEntries,readEntry,deleteEntry}=load('lib/tagent/entries.ts');
+const {account,readBody}=load('lib/tagent/access.ts');
+const review=load('app/api/hq/tagent-reviews/route.ts');
+const apply=load('app/api/tagent/verification/route.ts');
+const keys=load('app/api/tagent/keys/route.ts');
+const mcp=load('app/api/tagent/mcp/route.ts');
+const req=(path,method='GET',body,origin='https://test.invalid')=>new Request(`https://test.invalid${path}`,{method,headers:{origin,'content-type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+const a=randomUUID(),b=randomUUID(),owner=randomUUID();
+function as(id,email='user@test.invalid'){session={user:{id,email}};}
+try{
+ for(const id of [a,b,owner])await prisma.user.create({data:{id,email:`${id}@test.invalid`}});
+ await assert.rejects(()=>account(),e=>e.status===401);
+ as(a);session.mfaRequired=true;await assert.rejects(()=>account(),e=>e.status===401);as(a);
+ await assert.rejects(()=>account(req('/api/tagent/entries','POST',{},'https://attacker.invalid')),e=>e.status===403);
+ session.impersonatedBy=owner;await assert.rejects(()=>account(req('/api/tagent/entries','POST',{})),e=>e.status===403);as(a);
+ await Promise.all(Array.from({length:8},()=>account()));assert.equal(await prisma.tagentWorkspace.count({where:{userId:a}}),1,'Concurrent first visits create exactly one private workspace');
+ const folder=await saveEntry(a,{name:'Private',kind:'folder'});const note=await saveEntry(a,{name:'Secret',kind:'note',text:'only A',parentId:folder.id});
+ assert.equal((await listEntries(b)).length,0);
+ await assert.rejects(()=>readEntry(b,note.id),e=>e.status===404);
+ await assert.rejects(()=>saveEntry(b,{name:'attack',kind:'note',parentId:folder.id}),e=>e.status===404);
+ await assert.rejects(()=>prisma.tagentEntry.create({data:{userId:b,name:'attack',kind:'note',parentId:folder.id}}),e=>e.code==='P2003');
+ await assert.rejects(()=>deleteEntry(b,note.id),e=>e.status===404);
+ await assert.rejects(()=>deleteEntry(a,folder.id),e=>e.status===409);
+ assert.equal(Buffer.from((await readEntry(a,note.id)).content).toString(),'only A');
+ await assert.rejects(()=>saveEntry(a,{name:'large',kind:'file',base64:Buffer.alloc(1024*1024+1).toString('base64')}),e=>e.status===413);
+ await assert.rejects(()=>readBody(new Request('https://test.invalid',{method:'POST',body:'123456'}),5),e=>e.status===413);
+ let r=await apply.POST(req('/api/tagent/verification','POST',{legalName:'Test Person',agentEmail:'agent@test.invalid',licenseState:'MO',licenseNumber:'123456'}));assert.equal(r.status,200);let row=await r.json();assert.equal(row.status,'pending');assert.equal(row.registryEvidence.status,'verified');
+ const decision={userId:a,revision:row.revision,status:'approved',identityConfirmed:true,emailConfirmed:true,licenseConfirmed:true,heartlandConfirmed:true,notes:'Verified independently'};
+ assert.equal((await review.PATCH(req('/api/hq/tagent-reviews','PATCH',decision))).status,403);
+ as(owner,'owner@test.invalid');assert.equal((await review.PATCH(req('/api/hq/tagent-reviews','PATCH',{...decision,identityConfirmed:false}))).status,400);
+ assert.equal((await review.PATCH(req('/api/hq/tagent-reviews','PATCH',decision))).status,200);
+ assert.equal((await review.PATCH(req('/api/hq/tagent-reviews','PATCH',decision))).status,409);
+ as(a);r=await apply.POST(req('/api/tagent/verification','POST',{legalName:'Changed Person',agentEmail:'other@test.invalid',licenseState:'MO',licenseNumber:'123456'}));row=await r.json();assert.equal(row.status,'pending');assert.equal(row.identityConfirmed,false);
+ r=await keys.POST(req('/api/tagent/keys','POST',{name:'Test connector'}));const key=await r.json();assert.ok(key.token.startsWith('ta_'));const connector=new Request('https://test.invalid/api/tagent/mcp',{headers:{authorization:`Bearer ${key.token}`}});assert.equal((await account(connector,true)).write,false);
+ as(b);await keys.DELETE(req('/api/tagent/keys','DELETE',{id:key.id}));assert.equal((await account(connector,true)).userId,a);
+ as(a);await keys.DELETE(req('/api/tagent/keys','DELETE',{id:key.id}));await assert.rejects(()=>account(connector,true),e=>e.status===401);
+ r=await keys.POST(req('/api/tagent/keys','POST',{name:'MCP read-only'}));const mcpKey=await r.json();
+ const rpc=async(method,params)=>mcp.POST(new Request('https://test.invalid/api/tagent/mcp',{method:'POST',headers:{authorization:`Bearer ${mcpKey.token}`,'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}));
+ r=await rpc('tools/list',{});assert.equal(r.status,200);const advertised=await r.json();assert.deepEqual(advertised.result.tools.map(t=>t.name).sort(),['list_files','read_file']);
+ const foreign=await saveEntry(b,{name:'B only',kind:'note',text:'B secret'});
+ r=await rpc('tools/call',{name:'read_file',arguments:{id:foreign.id}});const foreignResult=await r.json();assert.equal(foreignResult.result.isError,true);assert.ok(!JSON.stringify(foreignResult).includes('B secret'));
+ await deleteEntry(b,foreign.id);
+ await keys.DELETE(req('/api/tagent/keys','DELETE',{id:mcpKey.id}));assert.equal((await rpc('tools/list',{})).status,401);
+ await deleteEntry(a,note.id);await deleteEntry(a,folder.id);
+ assert.equal(await prisma.tagentAudit.count({where:{userId:a}}),3);
+ console.log('PASS: PostgreSQL account isolation, parent ownership, private downloads/deletion, quotas, request limits, MFA/CSRF, manual approval, stale reviews, re-verification and connector revocation');
+}finally{
+ await prisma.tagentEntry.deleteMany({where:{userId:{in:[a,b,owner]}}});
+ await prisma.tagentAudit.deleteMany({where:{userId:{in:[a,b,owner]}}});
+ await prisma.tagentLicenseClaim.deleteMany({where:{userId:{in:[a,b,owner]}}});
+ await prisma.user.deleteMany({where:{id:{in:[a,b,owner]}}});await prisma.$disconnect();
+}

@@ -20,7 +20,7 @@ type SignupPageProps = {
 
 function resolveCallbackUrl(value: string | undefined) {
   if (!value || !value.startsWith("/") || value.startsWith("//")) {
-    return "/leads/dashboard";
+    return "/leads/account";
   }
   return value;
 }
@@ -73,7 +73,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
         ? "Invite-only beta for licensed agents. No subscription — your first staging is covered by a starter credit. You pay per listing."
         : isStudio
           ? "Public beta. No subscription — a $10 starter credit lands when you put a card on file. Nothing is charged until you spend it. You pay per video."
-          : "Set up your credentials to unlock paid T-Agent search.";
+          : "Create a free private workspace. Agent verification checks your Heartland membership, email and state license.";
 
   const loginHref = claimSlug
     ? `/login?callbackUrl=${encodeURIComponent(`/sales/portal?claim=${claimSlug}`)}`

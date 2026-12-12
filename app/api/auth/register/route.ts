@@ -1,3 +1,6 @@
+export const maxDuration = 60;
+import { beginVerification } from "@/lib/tagent/auto-verification";
+import { verificationInput } from "@/lib/tagent/verification";
 import { NextResponse } from "next/server";
 
 import { hashPassword } from "@/lib/password";
@@ -25,6 +28,8 @@ import { setAccountOrigin } from "@/lib/vater/listing/agent-profile";
 export const runtime = "nodejs";
 
 type RegisterPayload = {
+  heartlandAgent?: boolean;
+  agentVerification?: unknown;
   email?: string;
   password?: string;
   /** Click-wrap stamp from the Jelly Studio signup (lib/legal-animate TOS_VERSION). */
@@ -130,6 +135,8 @@ export async function POST(request: Request) {
       );
     }
 
+    const application = payload.heartlandAgent === true ? verificationInput.safeParse(payload.agentVerification) : null;
+    if (application && !application.success) return NextResponse.json({error:"Enter your legal name, agent email, state and license number."},{status:400});
     const passwordHash = await hashPassword(password);
 
     /* Explicit discriminated union. Without it TS infers a union of three
@@ -176,6 +183,13 @@ export async function POST(request: Request) {
         },
       });
 
+      if (typeof payload.callbackUrl === "string" && /^\/leads(?:\/|$)/.test(payload.callbackUrl)) {
+        await tx.tagentWorkspace.create({data:{userId:user.id}});
+        if(application?.success) {
+          await tx.tagentVerification.create({data:{userId:user.id,...application.data}});
+          await tx.tagentAudit.create({data:{userId:user.id,actorId:user.id,action:"verification.submitted",evidence:{revision:1,...application.data}}});
+        }
+      }
       await tx.credentialAuth.create({
         data: {
           userId: user.id,
@@ -238,6 +252,10 @@ export async function POST(request: Request) {
       await provisionStudioAccount(outcome.userId, outcome.inviteId, origin);
     }
 
+    if (application?.success && typeof payload.callbackUrl === "string" && /^\/leads(?:\/|$)/.test(payload.callbackUrl)) {
+      try { await beginVerification(outcome.userId); }
+      catch { console.warn("register: agent verification remains pending for HQ review"); }
+    }
     queueVaterEvent({
       userId: outcome.userId,
       kind: "account.created",

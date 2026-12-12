@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.115.1';
+export const APP_VERSION = '1.116';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.116',date:'2026-12-12',title:'Connect agent verification to the private Heartland directory',items:['Agent signup now checks the daily private directory, confirms the listed mailbox and independently checks the state license.','Added private saved workspaces, account-scoped MCP keys and an owner review queue for ambiguous or unavailable checks.','MLS Stop, stale directory records, membership removals and owner revocation block automatic eligibility.'] },
   { version: '1.115.1', date: '2026-12-12', title: 'Consistent directory dates', items: ['Agent update dates display consistently in Central time while filtering.'] },
   { version: '1.115', date: '2026-12-12', title: 'Search agents and properties as you type', items: ['Agent and property results narrow automatically while typing, with no Search click required.', 'Property exploration starts with the full inventory, while saved searches retain their filters.', 'Older searches are cancelled so the latest text always controls the results.'] },
   { version: '1.114.1', date: '2026-12-12', title: 'Agent directory theme coverage', items: ['The agent directory uses the shared T-Agent theme in light and dark modes.'] },

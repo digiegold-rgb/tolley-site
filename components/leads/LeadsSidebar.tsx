@@ -179,6 +179,7 @@ export default function LeadsSidebar({
       </SidebarSection>
 
       <SidebarFooter>
+        <Link href="/leads/account" className="flex items-center gap-2 text-sm text-white/65 hover:text-white">My account & verification</Link>
         <Link
           href="/leads/guide"
           className="flex items-center gap-2 text-sm text-white/65 hover:text-white"

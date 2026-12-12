@@ -1395,5 +1395,16 @@
   {"file":"app/shop/manage/analytics/page.tsx","path":"/shop/manage/analytics","audience":"private"},
   {"file":"app/shop/manage/arbitrage/page.tsx","path":"/shop/manage/arbitrage","audience":"private"},
   {"file":"app/shop/manage/amazon-subtags/page.tsx","path":"/shop/manage/amazon-subtags","audience":"private"},
-  {"file":"app/shop/manage/revenue/page.tsx","path":"/shop/manage/revenue","audience":"private"}
+  {"file":"app/shop/manage/revenue/page.tsx","path":"/shop/manage/revenue","audience":"private"},
+  {"file":"app/api/hq/tagent-reviews/route.ts","path":"/api/hq/tagent-reviews","audience":"private"},
+  {"file":"app/api/hq/tagent-roster/route.ts","path":"/api/hq/tagent-roster","audience":"private"},
+  {"file":"app/api/tagent/entries/[id]/route.ts","path":"/api/tagent/entries/[id]","audience":"private"},
+  {"file":"app/api/tagent/entries/route.ts","path":"/api/tagent/entries","audience":"private"},
+  {"file":"app/api/tagent/keys/route.ts","path":"/api/tagent/keys","audience":"private"},
+  {"file":"app/api/tagent/mcp/route.ts","path":"/api/tagent/mcp","audience":"private"},
+  {"file":"app/api/tagent/verification/confirm/route.ts","path":"/api/tagent/verification/confirm","audience":"private"},
+  {"file":"app/api/tagent/verification/email/route.ts","path":"/api/tagent/verification/email","audience":"private"},
+  {"file":"app/api/tagent/verification/route.ts","path":"/api/tagent/verification","audience":"private"},
+  {"file":"app/hq/tagent-reviews/page.tsx","path":"/hq/tagent-reviews","audience":"private"},
+  {"file":"app/leads/account/page.tsx","path":"/leads/account","audience":"private"}
 ]

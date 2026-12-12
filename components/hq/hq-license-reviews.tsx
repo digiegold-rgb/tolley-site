@@ -43,6 +43,7 @@ export function HqLicenseReviews({
 }: Props) {
   return (
     <div className="panel" style={{ marginBottom: 12 }}>
+      <a href="/hq/tagent-reviews" style={{display:"block",marginBottom:12}}>Review T-Agent identities and Heartland memberships →</a>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
         <div style={{ fontWeight: 700, fontSize: 14 }}>
           License reviews{" "}
