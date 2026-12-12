@@ -1,11 +1,25 @@
 #!/usr/bin/env python3
 """Execute one private staged job. Caller owns admission and GPU scheduling."""
 import json
+import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
-from runtime import addon_label, job_arguments, preflight
+import threading
+from runtime import addon_label, crop_dimensions, job_arguments, memory_too_low, preflight
 from prompt_check import validate_prompt
+
+
+def _watch_memory(stop, floor):
+    while not stop.wait(5):
+        try:
+            meminfo = Path("/proc/meminfo").read_text()
+        except OSError:
+            continue
+        if memory_too_low(meminfo, floor):
+            os.kill(os.getpid(), signal.SIGTERM)
+            return
 
 
 def main():
@@ -23,12 +37,19 @@ def main():
     try:
         validate_prompt(card['prompt'], models)
         args = job_arguments(runtime, models, folder, card)
-        subprocess.run(args, check=True)
+        floor = os.environ.get("LTX25_MEM_FLOOR_KIB", "").strip()
+        stop = threading.Event()
+        watchdog = None
+        if floor.isdigit():
+            watchdog = threading.Thread(target=_watch_memory, args=(stop, int(floor)), daemon=True)
+            watchdog.start()
+        try:
+            subprocess.run(args, check=True)
+        finally:
+            stop.set()
         resolution = card.get('resolution', '720p')
-        width, height = (1280, 720) if resolution == '720p' else (3840, 2160) if resolution == '4k' else (1920, 1080)
-        if card['aspect'] == '9:16': width, height = height, width
+        width, height = crop_dimensions(resolution, card['aspect'])
         filters = f'crop={width}:{height}'
-        if resolution == '4k-upscaled': filters += f',scale={width*2}:{height*2}:flags=lanczos'
 
         subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', str(folder / 'raw.mp4'),
                         '-t', str(card.get('seconds', 5)), '-vf', filters, '-c:v', 'libx264', '-preset', 'fast', '-crf', '18', '-threads', '4',

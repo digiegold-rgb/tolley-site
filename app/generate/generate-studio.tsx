@@ -1,9 +1,10 @@
 "use client";
-import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
+import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxDurationAllowed, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
 import { LTX25_ADDON_OPTIONS, LTX25_IMAGE_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_DEFAULT, LTX25_SEED_DEFAULT, isLtx25Recipe, ltx25AddonLabel, ltx25SeedInput, ltx25SubmitCard, ltxAddonMode, ltxAddonUsesLora, type Ltx25AddonMode } from "@/lib/generate-ltx25";
 import { useLtx25Capabilities } from "./use-ltx25-ready";
 import { LtxImageStrengthControl, LtxLoraStrengthControl, LtxSmoothMotionControl } from "./ltx-controls";
 import { ControlNote } from "./control-note";
+import { LtxTestResults } from "./ltx-test-results";
 import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
 
 
@@ -2219,7 +2220,7 @@ export default function GenerateStudio() {
     mode !== "v2v" &&
     promptReady &&
     (!needImage || i2vReady);
-  const ltxControlsValid = !((mode === "t2v" || mode === "i2v") && ltxSelected) || (ltxProfiles.includes(ltxProfile(ltxResolution,seconds)) && composeEnginePrompt(inference,description).length<=8000);
+  const ltxControlsValid = !((mode === "t2v" || mode === "i2v") && ltxSelected) || (ltxDurationAllowed(ltxResolution, seconds) && ltxProfiles.includes(ltxProfile(ltxResolution,seconds)) && composeEnginePrompt(inference,description).length<=8000);
   const nsfwState = nsfwChipState(card);
 
   const previousLongformId = longformQueue.previous_project_id;
@@ -3370,13 +3371,12 @@ export default function GenerateStudio() {
                   <fieldset disabled={busy}><legend>LTX resolution</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
                     {LTX25_RESOLUTIONS.map(res=><button key={res} type="button" aria-pressed={ltxResolution===res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))} onClick={()=>{setLtxResolution(res);setSeconds(5);}}>{ltxResolutionLabel(res)}</button>)}
                   </div></fieldset>
-                  <ControlNote>Picture size. Greyed-out sizes have not passed a real render on this Spark.</ControlNote>
+                  <ControlNote>Picture size. Greyed-out sizes are not enabled on this Spark. 2K renders 1472×2560 and crops to 1440×2560.</ControlNote>
                   <fieldset disabled={busy}><legend>Clip length</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
-                    {LTX25_DURATION_OPTIONS.map(n=><button key={n} type="button" aria-pressed={seconds===n} disabled={!ltxProfiles.includes(ltxProfile(ltxResolution,n))} onClick={()=>setSeconds(n)}>{n} seconds</button>)}
+                    {LTX25_DURATION_OPTIONS.map(n=><button key={n} type="button" aria-pressed={seconds===n} disabled={!ltxDurationAllowed(ltxResolution,n) || !ltxProfiles.includes(ltxProfile(ltxResolution,n))} onClick={()=>setSeconds(n)}>{n} seconds</button>)}
                   </div></fieldset>
-                  <ControlNote>How long the clip is. Longer clips need a size that has been tested for that length.</ControlNote>
-                  <p className="gen-hint">{ltxResolution === "4k-upscaled" ? "Renders at 1080p, then resizes to 3840×2160 (portrait: 2160×3840). Upscaling does not create native 4K detail." : `${ltxResolutionLabel(ltxResolution)} · ${seconds} seconds · 24 fps.`} For multiple scenes, open Motion 2.</p>
-                  {!ltxProfiles.some(p=>p.startsWith("4k:")) && <p className="gen-hint">Native 4K needs more free GPU memory than this shared setup currently provides. Use the 4K upscale option for a 4K file.</p>}
+                  <ControlNote>How long the clip is. Lengths this size cannot render stay locked.</ControlNote>
+                  <p className="gen-hint">{ltxResolutionLabel(ltxResolution)} · {seconds} seconds · 24 fps. 720p can be 5–20s. 1080p and 2K can be 5 or 10s. For multiple scenes, open Long form.</p>
                   <details><summary>How much detail can I describe?</summary><p>Use 4–8 concrete sentences: character appearance and clothing, one main action, location, light, camera movement, and sound. Use a reference image to help preserve a person&apos;s appearance; consistency is not guaranteed across scenes.</p><p>{composeEnginePrompt(inference,description).length.toLocaleString()} / 8,000 characters. The model reads at most 1,024 tokens (word pieces); oversized prompts are rejected before GPU rendering, rather than silently shortened. Put the most important details first.</p></details>
                   <details className="gen-advanced">
                   <summary>Advanced</summary>
@@ -3438,6 +3438,7 @@ export default function GenerateStudio() {
                   <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />
                 )}
               </details>
+              {(mode === "t2v" || mode === "i2v") && <LtxTestResults />}
 
               {mode === "v2v" ? (
                 <p className="gen-hint">

@@ -1,10 +1,11 @@
 "use client";
 
 import { useLtx25Capabilities } from "./use-ltx25-ready";
-import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxResolutionLabel, ltxSceneCard, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
+import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxDurationAllowed, ltxResolutionLabel, ltxSceneCard, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
 import { LTX25_ADDON_OPTIONS, LTX25_MODEL, formatLtxStrength, ltx25AddonLabel, ltx25SeedInput, ltx25Validation, ltxAddonMode, ltxAddonUsesLora, ltxImageStrengthForScene, ltxLoraStrengthForScene, ltxSceneHasImage, ltxSmoothMotionForScene } from "@/lib/generate-ltx25";
 import { LtxImageStrengthControl, LtxLoraStrengthControl, LtxSmoothMotionControl } from "./ltx-controls";
 import { ControlNote } from "./control-note";
+import { LtxTestResults } from "./ltx-test-results";
 import { randomSeed } from "@/lib/generate-job-card";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
@@ -227,6 +228,7 @@ export function LongformPanel({
             {LTX25_ADDON_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={option.value !== "off" && !ltxAddonReady}>{option.label}{option.value !== "off" && !ltxAddonReady ? " · needs worker update" : ""}</option>)}
           </select></label>
           <ControlNote>Which local encoder and NSFW LoRA new clips use. Each clip keeps the setup it starts with.</ControlNote>
+          <LtxTestResults />
           <p className="gen-hint">LTX-2.5 supports portrait or landscape clips with optional audio. Only locally validated resolution and duration combinations can render. A missing add-on file fails that clip.</p>
         </>}
         <p className="gen-hint">Wan on Spark and Modal supports 5-second, 720p silent clips from a starting image. Spark uses your local machine and electricity. Chained scenes render in order.</p>
@@ -247,7 +249,7 @@ export function LongformPanel({
         </select></label>
         <ControlNote>Size used for scenes you add after this. Each scene card has its own size.</ControlNote>
         <p className="gen-hint">Each scene has its own seed. New scenes start at 0. Change a scene seed to render a different composition.</p>
-        <p className="gen-hint">4K upscaled renders at 1080p then resizes; it does not add native 4K detail. Mixed-resolution exports use the largest clip size, resizing smaller clips to fit.</p></>}
+        <p className="gen-hint">2K is 1440×2560 after a crop from 1472×2560. Mixed-resolution exports use the largest clip size, resizing smaller clips to fit.</p></>}
       </fieldset>
       <button
         type="button"
@@ -294,7 +296,7 @@ export function LongformPanel({
         <label>
           Default segment length for new scenes
           <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy || isLtx} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
-          {isLtx && <div className="gen-row">{LTX25_DURATION_OPTIONS.map(n=><button type="button" key={n} aria-pressed={queue.beat_seconds===n} disabled={busy || !ltxProfiles.includes(ltxProfile(queue.ltx_resolution || "720p",n))} onClick={()=>onBeatSeconds(n)}>{n}s</button>)}</div>}
+          {isLtx && <div className="gen-row">{LTX25_DURATION_OPTIONS.map(n=><button type="button" key={n} aria-pressed={queue.beat_seconds===n} disabled={busy || !ltxDurationAllowed(queue.ltx_resolution || "720p", n) || !ltxProfiles.includes(ltxProfile(queue.ltx_resolution || "720p",n))} onClick={()=>onBeatSeconds(n)}>{n}s</button>)}</div>}
           <ControlNote>Default length for new scenes. Each scene card has its own length.</ControlNote>
           <span className="gen-hint">{queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5 · optional audio · $0 cloud render fee" : "Spark: 5s · 720p · silent · $0 cloud render fee") : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
         </label>
@@ -471,9 +473,9 @@ export function LongformPanel({
                 <div className="gen-scene-controls">
                   <label>Seconds <input aria-label={`Clip ${i+1} seconds`} type="number" min={2} max={30} step={1} value={beat.seconds} disabled={primaryBusy || isLtx} onChange={e=>onPatch(beat.id,{seconds:Number(e.target.value)})}/></label>
                   <ControlNote>Length of this scene. LTX uses the buttons, not the number box.</ControlNote>
-                  {(isLtx ? LTX25_DURATION_OPTIONS : [2,3,5,10,15,30]).map(n=><button type="button" key={n} aria-pressed={beat.seconds===n} disabled={primaryBusy || (isLtx && !ltxProfiles.includes(ltxProfile(ltxSceneCard(beat).resolution,n)))} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
+                  {(isLtx ? LTX25_DURATION_OPTIONS : [2,3,5,10,15,30]).map(n=><button type="button" key={n} aria-pressed={beat.seconds===n} disabled={primaryBusy || (isLtx && (!ltxDurationAllowed(ltxSceneCard(beat).resolution, n) || !ltxProfiles.includes(ltxProfile(ltxSceneCard(beat).resolution,n))))} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
                   <ControlNote>Pick a tested length. Greyed-out lengths are not available for this size.</ControlNote>
-                  {isLtx ? <label>Resolution <select aria-label={`Clip ${i+1} LTX resolution`} disabled={primaryBusy} value={ltxSceneCard(beat).resolution} onChange={e=>onPatch(beat.id,{ltx_resolution:e.target.value as Ltx25Resolution,seconds:5})}>{LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}</option>)}</select></label> : <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>}
+                  {isLtx ? <label>Resolution <select aria-label={`Clip ${i+1} LTX resolution`} disabled={primaryBusy} value={ltxSceneCard(beat).resolution} onChange={e=>{ const resolution=e.target.value as Ltx25Resolution; onPatch(beat.id,{ltx_resolution:resolution, seconds: ltxDurationAllowed(resolution, beat.seconds) ? beat.seconds : 5}); }}>{LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}</option>)}</select></label> : <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>}
                   <ControlNote>Picture size for this scene. Larger sizes take longer and more memory.</ControlNote>
                   <details className="gen-advanced">
                     <summary>Advanced</summary>

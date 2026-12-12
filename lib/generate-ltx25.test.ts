@@ -1,9 +1,63 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ltx25CardSchema, ltx25Validation, ltx25AddonLabel, ltxAddonMode, ltxAddonUsesLora, ltxHeartbeatSupportsAddons, isLtx25Recipe, ltx25SeedInput, ltx25SubmitCard, ltxLoraStrengthForScene, ltxImageStrengthForScene, ltxSmoothMotionForScene, ltxRenderOptionsForScene, ltxSceneHasImage, LTX25_SEED_DEFAULT, LTX25_SEED_ERROR, LTX25_SEED_MAX, LTX25_LORA_STRENGTH_ERROR, LTX25_IMAGE_STRENGTH_ERROR, LTX25_LORA_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_LEGACY } from "./generate-ltx25";
-import { ltxSceneCard } from "./generate-ltx25-presets";
+import { ltx25BigJob, ltxDurationAllowed, ltxSceneCard } from "./generate-ltx25-presets";
+import { beginLtxBigJob, ltx25SystemdArgs, LTX25_BIG_FREE_KIB, LTX25_WATCHDOG_FREE_KIB } from "./generate-ltx25-worker";
 import { emptyLongformBeat, emptyLongformQueue, parseLongformBeat, parseLongformQueue, estimateLongformQueue, reconcileSceneEdits, motionCardFromLongformBeat } from "./generate-longform";
 import { generateOutputMediaType } from "./generate-output-media";
+
+test("LTX offers only the tested size and length pairs", () => {
+  for (const seconds of [5, 10, 15, 20]) assert.equal(ltxDurationAllowed("720p", seconds), true);
+  for (const seconds of [5, 10]) {
+    assert.equal(ltxDurationAllowed("1080p", seconds), true);
+    assert.equal(ltxDurationAllowed("2k", seconds), true);
+    assert.equal(ltx25Validation({ prompt: "test", resolution: "2k", seconds }), null);
+  }
+  for (const change of [{ resolution: "1080p", seconds: 15 }, { resolution: "1080p", seconds: 20 }, { resolution: "2k", seconds: 20 }, { resolution: "4k", seconds: 5 }]) {
+    assert.match(ltx25Validation({ prompt: "test", ...change }) || "", /not offered/);
+  }
+  assert.equal(ltx25BigJob("2k", 5), true);
+  assert.equal(ltx25BigJob("2k", 10), true);
+  assert.equal(ltx25BigJob("1080p", 10), true);
+  assert.equal(ltx25BigJob("720p", 15), true);
+  assert.equal(ltx25BigJob("720p", 20), true);
+  assert.equal(ltx25BigJob("720p", 10), false);
+  assert.equal(ltx25BigJob("1080p", 5), false);
+  const big = ltx25SystemdArgs("job", "/python", "/render.py", "/folder", true).join(" ");
+  assert.match(big, /MemoryMax=110G/);
+  assert.match(big, /MemorySwapMax=0/);
+  assert.match(big, /RuntimeMaxSec=3600/);
+  assert.match(big, new RegExp(`LTX25_MEM_FLOOR_KIB=${LTX25_WATCHDOG_FREE_KIB}`));
+  const small = ltx25SystemdArgs("job", "/python", "/render.py", "/folder", false).join(" ");
+  assert.match(small, /MemoryMax=20G/);
+  assert.match(small, /RuntimeMaxSec=1800/);
+  assert.doesNotMatch(small, /LTX25_MEM_FLOOR_KIB/);
+});
+
+test("a big LTX job stops Qwen only when nothing else is rendering and memory is free", async () => {
+  const calls: string[] = [];
+  const deps = {
+    anyUnitActive: async () => false,
+    timerActive: async () => true,
+    pauseTimer: async () => { calls.push("pause"); },
+    resumeTimer: async () => { calls.push("resume"); },
+    qwenRunning: async () => true,
+    stopQwen: async () => { calls.push("stop"); },
+    startQwen: async () => { calls.push("start"); },
+    memAvailableKib: async () => LTX25_BIG_FREE_KIB,
+  };
+  const ready = await beginLtxBigJob(deps);
+  assert.equal(ready.ready, true);
+  assert.deepEqual(calls, ["pause", "stop"]);
+  calls.length = 0;
+  const busy = await beginLtxBigJob({ ...deps, anyUnitActive: async () => true });
+  assert.equal(busy.ready, false);
+  assert.deepEqual(calls, []);
+  const low = await beginLtxBigJob({ ...deps, anyUnitActive: async () => false, memAvailableKib: async () => LTX25_BIG_FREE_KIB - 1 });
+  assert.equal(low.ready, false);
+  assert.equal(low.hold?.stoppedQwen, true);
+  assert.deepEqual(calls, ["pause", "stop"]);
+});
 
 test("LTX rejects unsupported settings instead of silently altering clips", () => {
   const valid = { prompt: "A boat on water", aspect: "16:9", seconds: 5, audio: true };

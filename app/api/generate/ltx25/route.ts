@@ -24,6 +24,8 @@ export async function POST(request: Request) {
     return Response.json({ error: parsed.success ? "Invalid LTX settings" : (ltx25Validation(body.card) || "Invalid LTX settings") }, { status: 400 });
   }
   const card = parsed.data;
+  const lineup = ltx25Validation(card);
+  if (lineup) return Response.json({ error: lineup }, { status: 400 });
   if (body.kind === "i2v" && !card.source_image_url) return Response.json({ error: "A starting image is required" }, { status: 400 });
   if (body.kind === "t2v" && card.source_image_url) return Response.json({ error: "Use Image → Video for an image source" }, { status: 400 });
   const safety = isBlockedStudioRequest(card.prompt);

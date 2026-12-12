@@ -473,7 +473,7 @@
 }
 
 .gen-field-hint,
-.gen-control-note {
+.gen-warn-note {
   text-transform: none;
   letter-spacing: 0;
   font-size: 11px;
@@ -483,10 +483,47 @@
   opacity: 0.9;
 }
 
-.gen-control-note {
+.gen-warn-note {
   display: block;
   margin: 2px 0 8px;
   max-width: 46rem;
+}
+
+/* Explanations sit on the previous control and do not take a line of their own. */
+.gen-tip {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: top;
+}
+
+.gen-tip-bubble {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  width: max-content;
+  max-width: min(18rem, 72vw);
+  padding: 6px 8px;
+  border: 1px solid var(--gen-ctl-border, rgba(179, 166, 255, 0.55));
+  border-radius: 8px;
+  background: #16142a;
+  color: var(--gen-text, #f0eef8);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.gen-tip:hover > .gen-tip-bubble,
+.gen-tip:focus-within > .gen-tip-bubble,
+:is(button, a, label, summary, select, .gen-check):is(:hover, :focus, :focus-visible, :focus-within, :active) + .gen-tip > .gen-tip-bubble {
+  display: block;
 }
 
 .gen-warn-note {
@@ -1582,6 +1619,24 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+.gen-ltx-results-grid {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.gen-ltx-results-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--gen-line);
+  border-radius: 10px;
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 @media (max-width: 720px) {

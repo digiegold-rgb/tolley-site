@@ -17,10 +17,32 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index('--num-frames') + 1], '9')
 
     def test_resolution_and_frame_count(self):
-        for resolution, dims in [('720p', ('1280','768')), ('1080p', ('1920','1088')), ('4k', ('3840','2176')), ('4k-upscaled', ('1920','1088'))]:
+        for resolution, dims in [('720p', ('1280','768')), ('1080p', ('1920','1088')), ('2k', ('2560','1472'))]:
             cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o'), resolution=resolution, seconds=10)
             self.assertEqual((cmd[cmd.index('--width')+1],cmd[cmd.index('--height')+1]),dims)
             self.assertEqual(cmd[cmd.index('--num-frames')+1], '241')
+
+    def test_portrait_2k_renders_wide_enough_to_crop(self):
+        from runtime import crop_dimensions, render_dimensions
+        self.assertEqual(render_dimensions('2k', '9:16'), (1472, 2560))
+        self.assertEqual(crop_dimensions('2k', '9:16'), (1440, 2560))
+        self.assertEqual(render_dimensions('1080p', '9:16'), (1088, 1920))
+        self.assertEqual(crop_dimensions('1080p', '9:16'), (1080, 1920))
+        cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o'), resolution='2k', aspect='9:16', seconds=5)
+        self.assertEqual((cmd[cmd.index('--width')+1], cmd[cmd.index('--height')+1]), ('1472', '2560'))
+
+    def test_rejects_untested_lineup(self):
+        for override in ({'resolution': '1080p', 'seconds': 15}, {'resolution': '1080p', 'seconds': 20},
+                         {'resolution': '2k', 'seconds': 15}, {'resolution': '4k', 'seconds': 5},
+                         {'resolution': '4k-upscaled', 'seconds': 5}):
+            with self.assertRaises(ValueError):
+                command(Path('/r'), Path('/m'), prompt='test', output=Path('/o'), **override)
+
+    def test_memory_floor_is_10_gib(self):
+        from runtime import MEM_FLOOR_KIB, memory_too_low
+        self.assertEqual(MEM_FLOOR_KIB, 10 * 1024 * 1024)
+        self.assertTrue(memory_too_low("MemAvailable: %d kB\n" % (MEM_FLOOR_KIB - 1)))
+        self.assertFalse(memory_too_low("MemAvailable: %d kB\n" % MEM_FLOOR_KIB))
 
     def test_seed_reaches_the_pipeline(self):
         default = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o.mp4'))

@@ -90,7 +90,7 @@ export function DurationChips({
         </button>
       ))}
     </div>
-    <p className="gen-control-note">How long this segment is.</p>
+    <ControlNote>How long this segment is.</ControlNote>
     </div>
   );
 }
@@ -463,7 +463,7 @@ export function SlowMoChip({
       >
         0.5× slow-mo
       </button>
-      <p className="gen-control-note">Plays the finished Wan clip at half speed. It does not ask the model for a longer video.</p>
+      <ControlNote>Plays the finished Wan clip at half speed. It does not ask the model for a longer video.</ControlNote>
     </div>
   );
 }
