@@ -158,10 +158,23 @@ The worker heartbeat publishes validated `resolution:seconds` profiles from
 `~/ltx25-validation/enabled.json`. The API rejects other profiles and the UI
 shows them as unavailable. This is a local capability list, not the hosted LTX
 API's maximum. Never enable a profile solely from the hosted support matrix.
-Native 1080p renders at 1920×1088 then crops to 1920×1080. Native 4K uses
-3840×2176 then crops; `4k-upscaled` renders at the 1080p dimensions and applies
-Lanczos resizing to 3840×2160. Portrait swaps the dimensions. Frame count is
-`24 * seconds + 1`; the final file trims to the requested duration.
+Offered pairs are 720p at 5, 10, 15, or 20 seconds, and 1080p or 2K at 5 or 10
+seconds. Anything else is locked in the UI and rejected by the API and the
+worker. Native 1080p renders at 1920×1088 then crops to 1920×1080. 2K renders
+at 2560×1472 then crops to 2560×1440; portrait swaps those, so a vertical 2K
+file is 1472×2560 cropped to 1440×2560. The old 4K and 4K-upscale options are
+gone. Portrait swaps the dimensions. Frame count is `24 * seconds + 1`; the
+final file trims to the requested duration.
+
+Big jobs are 2K at either length, 1080p at 10 seconds, and 720p at 15 or 20
+seconds. The worker pauses `generate-longform.timer`, stops the `vllm_qwen38`
+container when it is running, and requires 80 GiB of available memory. The
+render unit uses MemoryMax=110G, no swap, and a 3600 second runtime cap. A
+watchdog stops that render if free memory falls below 10 GiB. Qwen and the
+timer are restored when the job finishes or cannot start. Small jobs keep the
+20G / 1800 second path and leave Qwen running. Update
+`~/ltx25-validation/enabled.json` to the new profiles before those sizes can
+run. Do that while no `ltx25-*` unit is active.
 
 The pinned Gemma tokenizer reads at most 1,024 tokens. `prompt_check.py` counts
 with the embedded tokenizer without loading the weights. Oversized prompts

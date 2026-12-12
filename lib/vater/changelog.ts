@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.110';
+export const APP_VERSION = '1.111';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.111', date: '2026-12-12', title: 'LTX sizes match what the Spark actually rendered', items: ['720p can be 5 to 20 seconds. 1080p and 2K can be 5 or 10 seconds. Other sizes, including 4K upscale, are locked.', 'Bigger jobs pause the chat model, keep more memory free, and run one at a time. A short test-results note lists today’s Spark times.', 'Control explanations show when you hover, focus, or tap a button, so the buttons stay in line.'] },
   { version: '1.110', date: '2026-12-11', title: 'Choose light or dark throughout T-Agent', items: ['Added a persistent top-bar appearance switch across T-Agent, including private research, maps, pricing and the calculator.', 'Unified card, form, navigation and status colors, with visible keyboard focus and consistent control sizing.'] },
   { version: '1.109.3', date: '2026-12-11', title: 'Director plans accept any length cap', items: ['A Spark or Modal length cap is rounded to the scene length instead of stopping the director.', 'The planner cap shows the rounded length and the step it uses.'] },
   { version: '1.109.2', date: '2026-12-11', title: 'A simpler Generate page', items: ['Generate now starts with the working modes: Stills, Text to Image, Text to Video, Image to Video, Long form, and Cinema.', 'Reference, prompt, and the main settings come first. LoRA, seed, audio, and extra notes sit in a closed Advanced section.', 'Long-form scenes are cards with their own prompt, size, and length. Results stay in one strip, and the director chat opens only when you ask for it.'] },

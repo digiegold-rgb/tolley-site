@@ -1,4 +1,4 @@
-import { LTX25_RESOLUTIONS } from "./generate-ltx25-presets";
+import { LTX25_RESOLUTIONS, ltxDurationAllowed } from "./generate-ltx25-presets";
 import { z } from "zod";
 
 export const LTX25_MODEL = "ltx-2.5-distilled";
@@ -115,12 +115,19 @@ export function ltx25SeedInput(raw: string): number | null {
 export function ltx25SubmitCard(value: unknown): { card: Ltx25Card | null; error: string | null } {
   const parsed = ltx25CardSchema.safeParse(value);
   if (!parsed.success) return { card: null, error: ltx25Validation(value) };
+  const lineup = ltx25Validation(parsed.data);
+  if (lineup) return { card: null, error: lineup };
   return { card: parsed.data, error: null };
 }
 
+export const LTX25_LINEUP_ERROR = "That LTX size and length is not offered. Use 720p at 5, 10, 15, or 20 seconds; 1080p at 5 or 10 seconds; or 2K at 5 or 10 seconds.";
+
 export function ltx25Validation(value: unknown): string | null {
   const parsed = ltx25CardSchema.safeParse(value);
-  if (parsed.success) return null;
+  if (parsed.success) {
+    return ltxDurationAllowed(parsed.data.resolution, parsed.data.seconds) ? null : LTX25_LINEUP_ERROR;
+  }
+  if (parsed.error.issues.some((issue) => issue.path[0] === "resolution" || issue.path[0] === "seconds")) return LTX25_LINEUP_ERROR;
   if (parsed.error.issues.some((issue) => issue.path[0] === "addons")) {
     return "LTX add-ons must be stock, the abliterated encoder, the NSFW LoRA, or both together.";
   }

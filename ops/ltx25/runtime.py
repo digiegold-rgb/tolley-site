@@ -216,6 +216,49 @@ def preflight(runtime, models):
             "render_validated": False}
 
 
+# Render sizes are multiples of 64. The file is cropped to the named frame.
+# Landscape is listed; portrait swaps the pair. 2K portrait renders 1472×2560
+# and crops to 1440×2560, the same way 1080p portrait renders 1088×1920.
+RENDER_DIMENSIONS = {"720p": (1280, 768), "1080p": (1920, 1088), "2k": (2560, 1472)}
+CROP_DIMENSIONS = {"720p": (1280, 720), "1080p": (1920, 1080), "2k": (2560, 1440)}
+ALLOWED_SECONDS = {"720p": (5, 10, 15, 20), "1080p": (5, 10), "2k": (5, 10)}
+
+
+def oriented(dimensions, aspect):
+    width, height = dimensions
+    if aspect == "9:16":
+        return height, width
+    return width, height
+
+
+def render_dimensions(resolution, aspect):
+    if resolution not in RENDER_DIMENSIONS:
+        raise ValueError("Unsupported LTX resolution or duration")
+    return oriented(RENDER_DIMENSIONS[resolution], aspect)
+
+
+def crop_dimensions(resolution, aspect):
+    if resolution not in CROP_DIMENSIONS:
+        raise ValueError("Unsupported LTX resolution or duration")
+    return oriented(CROP_DIMENSIONS[resolution], aspect)
+
+
+def lineup_allowed(resolution, seconds):
+    return seconds in ALLOWED_SECONDS.get(resolution, ())
+
+
+MEM_FLOOR_KIB = 10 * 1024 * 1024
+
+
+def memory_available_kib(meminfo):
+    match = re.search(r"^MemAvailable:\s+(\d+)", meminfo, re.MULTILINE)
+    return int(match.group(1)) if match else 0
+
+
+def memory_too_low(meminfo, floor=MEM_FLOOR_KIB):
+    return memory_available_kib(meminfo) < floor
+
+
 def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False, resolution="720p", seconds=5, addons="off", encoder_path=None, lora_path=None, lora_strength=None, image_strength=None):
     if aspect not in ("16:9", "9:16"):
         raise ValueError("LTX supports portrait or landscape presets only")
@@ -223,13 +266,9 @@ def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=No
         raise ValueError("Invalid seed")
     if not prompt.strip() or len(prompt) > 8000:
         raise ValueError("Prompt must contain 1–8000 characters")
-    if resolution not in ("720p", "1080p", "4k", "4k-upscaled") or seconds not in (5, 10, 15, 20):
+    if not lineup_allowed(resolution, seconds):
         raise ValueError("Unsupported LTX resolution or duration")
-    # Native dimensions are multiples of 64; final output crops to exact 16:9.
-    dimensions = {"720p": (1280, 768), "1080p": (1920, 1088), "4k": (3840, 2176), "4k-upscaled": (1920, 1088)}
-    width, height = (768, 512) if smoke else dimensions[resolution]
-    if aspect == "9:16":
-        width, height = height, width
+    width, height = (512, 768) if smoke and aspect == "9:16" else (768, 512) if smoke else render_dimensions(resolution, aspect)
     args = [str(runtime / ".venv/bin/python"), "-m", "ltx_pipelines.distilled"]
     for flag, (name, _) in COMPONENTS.items():
         args.extend([f"--{flag}-path", str(models / name)])

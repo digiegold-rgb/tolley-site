@@ -10,7 +10,7 @@ const queue={recipe:'fal-wan-longform',provider:'fal',title:'Renderer selection'
 try{
  await db.generateJob.create({data:{id,recipe:queue.recipe,status:'queued',backend:'fal',cardJson:queue,createdBy:'shop-admin'}});
  const cookie=createHmac('sha256',process.env.AUTH_SECRET).update(`shop-admin:${process.env.SHOP_ADMIN_PIN}`).digest('base64url');
- await db.generateJob.upsert({where:{id:'generate-ltx25-worker'},create:{id:'generate-ltx25-worker',recipe:'generate-ltx25-worker',status:'done',createdBy:'system',cardJson:{profiles:['720p:5','720p:10','1080p:5','4k-upscaled:5']}},update:{status:'done',cardJson:{profiles:['720p:5','720p:10','1080p:5','4k-upscaled:5']}}});
+ await db.generateJob.upsert({where:{id:'generate-ltx25-worker'},create:{id:'generate-ltx25-worker',recipe:'generate-ltx25-worker',status:'done',createdBy:'system',cardJson:{profiles:['720p:5','720p:10','1080p:5','2k:5']}},update:{status:'done',cardJson:{profiles:['720p:5','720p:10','1080p:5','2k:5']}}});
  const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.context().addCookies([{name:'shop_admin',value:cookie,url:base}]);
  await page.route('https://example.com/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"/>'}));
  await page.goto(`${base}/generate?mode=motion2&queue=${id}`,{waitUntil:'domcontentloaded'});

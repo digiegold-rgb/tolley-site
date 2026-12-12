@@ -22,7 +22,7 @@ try {
   assert.equal((await fetch(base + '/api/generate/ltx25')).status, 401);
   await db.generateJob.deleteMany({ where: { id: heartbeat } });
   assert.equal((await post({ kind: 't2v', card, start: true, requestId: randomUUID() })).status(), 503);
-  await db.generateJob.create({ data: { id: heartbeat, recipe: heartbeat, status: 'done', createdBy: 'system', cardJson: {profiles:['720p:5','720p:10','1080p:5','4k-upscaled:5']} } });
+  await db.generateJob.create({ data: { id: heartbeat, recipe: heartbeat, status: 'done', createdBy: 'system', cardJson: {profiles:['720p:5','720p:10','1080p:5','2k:5']} } });
   assert.equal((await post({ kind: 't2v', card: { ...card, seconds: 7 }, start: true, requestId: randomUUID() })).status(), 400);
   const requestId = randomUUID();
   const responses = await Promise.all([post({ kind: 't2v', card, start: true, requestId }), post({ kind: 't2v', card, start: true, requestId })]);
@@ -51,7 +51,10 @@ try {
   await page.locator('.gen-box-inference').fill('A wooden boat drifts.');
   await page.getByRole('button',{name:'1080p · native',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'10 seconds',exact:true}).isEnabled(),false);
-  assert.equal(await page.getByRole('button',{name:'4K · native',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('button',{name:'15 seconds',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('button',{name:'20 seconds',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('button',{name:'2K · 1440×2560',exact:true}).isEnabled(),true);
+  assert.equal(await page.getByRole('button',{name:'4K · native',exact:true}).count(),0);
   await page.getByRole('button',{name:'5 seconds',exact:true}).click();
   await page.getByLabel('LTX seed').fill('7');
   const submitted = page.waitForResponse(response => response.url().endsWith('/api/generate/ltx25') && response.request().method() === 'POST');

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useId, useState, type FormEvent, type ReactNode } from "react";
+import { ControlNote } from "./control-note";
 
 export const GenerateLibraryAccess = createContext<{ authed: boolean | null; unlocked: boolean; onUnlocked: () => void; onLocked: () => void } | null>(null);
 
@@ -114,7 +115,7 @@ export function GenerateLibraryGate({
             >
               {busy ? "Checking…" : "Unlock library"}
             </button>
-            <p className="gen-control-note">Unlocks saved clips on this page. It does not render or charge.</p>
+            <ControlNote>Unlocks saved clips on this page. It does not render or charge.</ControlNote>
           </div>
           {error ? <p className="gen-err">{error}</p> : null}
         </form>
