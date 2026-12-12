@@ -125,7 +125,7 @@ export function playbackRateForSlowMo(slowMo: boolean, remuxed: boolean): number
 async function run(
   bin: string,
   args: string[],
-  opts?: { timeoutMs?: number },
+  opts?: { timeoutMs?: number; onStdout?: (chunk: string) => void },
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -136,7 +136,9 @@ async function run(
       reject(new Error(`ffmpeg timed out after ${opts?.timeoutMs || 60_000}ms`));
     }, opts?.timeoutMs || 60_000);
     child.stdout.on("data", (d: Buffer) => {
-      stdout += d.toString("utf8");
+      const text = d.toString("utf8");
+      stdout += text;
+      opts?.onStdout?.(text);
     });
     child.stderr.on("data", (d: Buffer) => {
       stderr += d.toString("utf8");
@@ -257,7 +259,49 @@ export type ClipAudioProbe = {
   hasAudio: boolean;
   sampleRate: number;
   channels: number;
+  /** Display size from `ffmpeg -i`, when the banner includes a video stream. */
+  width?: number;
+  height?: number;
 };
+
+function pictureSize(stderr: string): { width?: number; height?: number } {
+  const video = /Video:[^\n]*?(\d{2,5})x(\d{2,5})/.exec(stderr);
+  if (!video) return {};
+  const width = Number(video[1]);
+  const height = Number(video[2]);
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 2) return {};
+  return { width, height };
+}
+
+/** Even H.264 frame size. Odd inputs round down, never below 2. */
+export function evenFrameSize(width: number, height: number): { width: number; height: number } {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 2 || height < 2) {
+    throw new Error("Need a clip size of at least 2×2 to stitch");
+  }
+  return {
+    width: Math.max(2, Math.floor(width / 2) * 2),
+    height: Math.max(2, Math.floor(height / 2) * 2),
+  };
+}
+
+/**
+ * Latest ffmpeg `-progress pipe:1` ratio, 0–1.
+ * `out_time_ms` is microseconds (ffmpeg's historical name).
+ */
+export function ffmpegProgressRatio(text: string, totalSec: number): number | null {
+  if (!(totalSec > 0)) return null;
+  const marks = [...text.matchAll(/out_time_ms=(\d+)/g)];
+  if (marks.length) {
+    const us = Number(marks[marks.length - 1][1]);
+    if (Number.isFinite(us)) return Math.max(0, Math.min(1, us / 1_000_000 / totalSec));
+  }
+  const clocks = [...text.matchAll(/out_time=(\d+):(\d+):(\d+(?:\.\d+)?)/g)];
+  if (!clocks.length) return null;
+  const last = clocks[clocks.length - 1];
+  const sec = Number(last[1]) * 3600 + Number(last[2]) * 60 + Number(last[3]);
+  if (!Number.isFinite(sec)) return null;
+  return Math.max(0, Math.min(1, sec / totalSec));
+}
 
 export const STITCH_AUDIO_FALLBACK = { sampleRate: 48000, channels: 2 } as const;
 
@@ -271,7 +315,7 @@ export function parseFfmpegProbe(stderr: string): ClipAudioProbe | null {
     /Stream\s+#\d+:\d+(?:\[[^\]]+\])?(?:\([^)]+\))?:\s*Audio:\s*[^,\n]+,\s*(\d+)\s*Hz,\s*([^,\n]+)/.exec(
       stderr,
     );
-  if (!audio) return { durationSec, hasAudio: false, sampleRate: 0, channels: 0 };
+  if (!audio) return { durationSec, hasAudio: false, sampleRate: 0, channels: 0, ...pictureSize(stderr) };
   const sampleRate = Number(audio[1]);
   const layout = audio[2].trim().toLowerCase();
   let channels = 2;
@@ -287,6 +331,7 @@ export function parseFfmpegProbe(stderr: string): ClipAudioProbe | null {
     hasAudio: true,
     sampleRate: Number.isFinite(sampleRate) && sampleRate > 0 ? sampleRate : 0,
     channels: Number.isFinite(channels) && channels > 0 ? channels : 2,
+    ...pictureSize(stderr),
   };
 }
 
@@ -359,20 +404,30 @@ export type StitchFilterGraph = {
  * before concat or acrossfade. N clips chain xfade/acrossfade; N=1 is null
  * (the caller returns the single buffer).
  */
+function fittedVideo(index: number, fit?: { width: number; height: number }): string {
+  if (!fit) return `[${index}:v:0]format=yuv420p,setsar=1[v${index}]`;
+  const { width, height } = fit;
+  return `[${index}:v:0]scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p[v${index}]`;
+}
+
 export function buildStitchFilterGraph(
   clips: ClipAudioProbe[],
   requestedFadeSec = 0,
+  fit?: { width: number; height: number },
 ): StitchFilterGraph | null {
   if (clips.length < 2) return null;
   const target = stitchAudioTarget(clips);
   const layout = channelLayoutName(target.channels);
-  const fade = effectiveCrossfadeSec(
-    clips.map((c) => c.durationSec),
-    requestedFadeSec,
-  );
+  // A fitted stitch is hard cuts. Crossfade would fight the shared frame size.
+  const fade = fit
+    ? 0
+    : effectiveCrossfadeSec(
+        clips.map((c) => c.durationSec),
+        requestedFadeSec,
+      );
   const parts: string[] = [];
   for (let i = 0; i < clips.length; i++) {
-    parts.push(`[${i}:v:0]format=yuv420p,setsar=1[v${i}]`);
+    parts.push(fittedVideo(i, fit));
     if (clips[i].hasAudio) {
       parts.push(
         `[${i}:a:0]aformat=sample_rates=${target.sampleRate}:channel_layouts=${layout},asetpts=PTS-STARTPTS[a${i}]`,
@@ -552,7 +607,13 @@ export async function concatMp4sCopy(
  */
 export async function concatMp4s(
   clips: Buffer[],
-  opts?: { crossfadeSec?: number },
+  opts?: {
+    crossfadeSec?: number;
+    /** Scale and pad every clip to the first clip's even frame size. Hard cuts. */
+    fitToFirst?: boolean;
+    timeoutMs?: number;
+    onProgress?: (ratio: number) => void;
+  },
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Buffer> {
   if (clips.length < 1) throw new Error("Need at least one clip to stitch");
@@ -573,10 +634,19 @@ export async function concatMp4s(
     }
     const probes: ClipAudioProbe[] = [];
     for (const p of paths) probes.push(await probeClipFile(avail.bin, p));
-    const graph = buildStitchFilterGraph(probes, requested);
+    let fit: { width: number; height: number } | undefined;
+    if (opts?.fitToFirst) {
+      const width = probes[0]?.width;
+      const height = probes[0]?.height;
+      if (!width || !height) throw new Error("ffmpeg could not read the first clip's picture size");
+      fit = evenFrameSize(width, height);
+    }
+    const graph = buildStitchFilterGraph(probes, fit ? 0 : requested, fit);
     if (!graph) throw new Error("Need at least two clips to stitch");
     const dest = join(dir, "out.mp4");
     const inputs = paths.flatMap((p) => ["-i", p]);
+    const totalSec = probes.reduce((sum, probe) => sum + probe.durationSec, 0);
+    let progressBuf = "";
     const { code, stderr } = await run(
       avail.bin,
       [
@@ -600,9 +670,19 @@ export async function concatMp4s(
         "128k",
         "-movflags",
         "+faststart",
+        ...(opts?.onProgress ? ["-progress", "pipe:1", "-nostats"] : []),
         dest,
       ],
-      { timeoutMs: 120_000 },
+      {
+        timeoutMs: opts?.timeoutMs ?? 120_000,
+        onStdout: opts?.onProgress
+          ? (chunk) => {
+              progressBuf = (progressBuf + chunk).slice(-6000);
+              const ratio = ffmpegProgressRatio(progressBuf, totalSec);
+              if (ratio != null) opts.onProgress!(ratio);
+            }
+          : undefined,
+      },
     );
     if (code !== 0) {
       throw new Error(`ffmpeg stitch failed: ${stderr.slice(-400)}`);

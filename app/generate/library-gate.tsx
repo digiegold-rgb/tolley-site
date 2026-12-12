@@ -90,7 +90,7 @@ export function GenerateLibraryGate({
       ) : (
         <form className="gen-library-unlock" data-testid="generate-library-unlock" onSubmit={(e) => void submit(e)}>
           <p className="gen-hint gen-library-hint">
-            Enter your library passcode to view saved clips and images. Your renders are already saved; unlocking does not generate or charge for anything.
+            Enter your library passcode to view saved clips. Your renders are already saved; unlocking does not generate or charge for anything.
           </p>
           <label className="gen-library-pin-label" htmlFor={pinId}>
             Library passcode

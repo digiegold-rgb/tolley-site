@@ -6,8 +6,10 @@ import {
   concatMp4s,
   concatMp4sCopy,
   effectiveCrossfadeSec,
+  evenFrameSize,
   extractLastFrame,
   ffmpegBin,
+  ffmpegProgressRatio,
   isFfmpegAvailable,
   parseFfmpegProbe,
   playbackRateForSlowMo,
@@ -173,6 +175,8 @@ Input #0, mov,mp4, from 'a.mp4':
     assert.equal(mixed.hasAudio, true);
     assert.equal(mixed.sampleRate, 44100);
     assert.equal(mixed.channels, 2);
+    assert.equal(mixed.width, 720);
+    assert.equal(mixed.height, 1280);
     const silent = parseFfmpegProbe(`
   Duration: 00:01:02.50, start: 0.000000
   Stream #0:0: Video: h264, yuv420p, 64x64
@@ -180,12 +184,88 @@ Input #0, mov,mp4, from 'a.mp4':
     assert.ok(silent);
     assert.equal(silent.hasAudio, false);
     assert.equal(silent.durationSec, 62.5);
+    assert.equal(silent.width, 64);
+    assert.equal(silent.height, 64);
     const mono = parseFfmpegProbe(`
   Duration: 00:00:04.00, start: 0.000000
   Stream #0:1: Audio: aac, 48000 Hz, mono, fltp
 `);
     assert.equal(mono?.channels, 1);
     assert.equal(parseFfmpegProbe("no duration here"), null);
+  });
+});
+
+describe("fitted library stitch", () => {
+  const clip = (partial: Partial<ClipAudioProbe> & Pick<ClipAudioProbe, "durationSec">): ClipAudioProbe => ({
+    hasAudio: true,
+    sampleRate: 48000,
+    channels: 2,
+    ...partial,
+  });
+
+  it("scales and pads to the first frame and hard-cuts with audio", () => {
+    assert.deepEqual(evenFrameSize(1919, 1080), { width: 1918, height: 1080 });
+    assert.equal(ffmpegProgressRatio("out_time_ms=500000\nout_time_ms=1500000\n", 3), 0.5);
+    const graph = buildStitchFilterGraph(
+      [
+        clip({ durationSec: 2, width: 64, height: 64 }),
+        clip({ durationSec: 2, width: 96, height: 54, hasAudio: false, sampleRate: 0, channels: 0 }),
+      ],
+      0.25,
+      { width: 64, height: 64 },
+    );
+    assert.ok(graph);
+    assert.equal(graph.fadeSec, 0);
+    assert.match(graph.filter, /scale=64:64:force_original_aspect_ratio=decrease/);
+    assert.match(graph.filter, /pad=64:64:\(ow-iw\)\/2:\(oh-ih\)\/2:color=black/);
+    assert.match(graph.filter, /concat=n=2:v=1:a=1/);
+    assert.match(graph.filter, /anullsrc=/);
+    assert.doesNotMatch(graph.filter, /xfade=/);
+  });
+
+  it("pads a wider clip to the first clip's size and keeps audio", async (t) => {
+    const avail = await isFfmpegAvailable();
+    if (!avail.ok) {
+      t.skip("ffmpeg binary is not installed in this environment");
+      return;
+    }
+    const dir = await mkdtemp(join(tmpdir(), "gen-ff-fit-"));
+    try {
+      const wide = join(dir, "wide.mp4");
+      const square = join(dir, "square.mp4");
+      await run(avail.bin, [
+        "-y", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=0.4",
+        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=0.4",
+        "-shortest", "-pix_fmt", "yuv420p", square,
+      ]);
+      await run(avail.bin, [
+        "-y", "-f", "lavfi", "-i", "color=c=blue:s=96x54:d=0.4",
+        "-pix_fmt", "yuv420p", wide,
+      ]);
+      const ratios: number[] = [];
+      const stitched = await concatMp4s(
+        [await readFile(square), await readFile(wide)],
+        { fitToFirst: true, onProgress: (ratio) => ratios.push(ratio) },
+      );
+      assert.ok(stitched.length > 100);
+      const probed = join(dir, "fit.mp4");
+      await writeFile(probed, stitched);
+      const info = await new Promise<string>((resolve, reject) => {
+        const child = spawn(avail.bin, ["-hide_banner", "-i", probed], { stdio: ["ignore", "pipe", "pipe"] });
+        let err = "";
+        child.stderr.on("data", (d: Buffer) => { err += d.toString("utf8"); });
+        child.on("error", reject);
+        child.on("close", () => resolve(err));
+      });
+      const size = parseFfmpegProbe(info);
+      assert.equal(size?.width, 64);
+      assert.equal(size?.height, 64);
+      assert.match(info, /Audio:/);
+      assert.ok(size && size.durationSec > 0.6, `duration ${size?.durationSec}`);
+      if (ratios.length) assert.ok(ratios[ratios.length - 1] > 0);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
 
