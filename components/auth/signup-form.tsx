@@ -53,7 +53,7 @@ export function SignupForm({ claimSlug }: SignupFormProps = {}) {
   const inviteFromLink = searchParams.get("invite") ?? "";
 
   const [ready, setReady] = useState(false);
-  useEffect(() => { setReady(true); }, []);
+  useEffect(() => { const frame = requestAnimationFrame(() => setReady(true)); return () => cancelAnimationFrame(frame); }, []);
   const [heartlandAgent, setHeartlandAgent] = useState(false);
   const [legalName, setLegalName] = useState("");
   const [agentEmail, setAgentEmail] = useState("");

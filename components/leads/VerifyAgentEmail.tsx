@@ -3,8 +3,12 @@ import { useEffect,useState } from "react";
 export default function VerifyAgentEmail(){
   const [token,setToken]=useState<string|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
   useEffect(()=>{
-    const params=new URLSearchParams(window.location.hash.slice(1));const value=params.get("verify");
-    if(value&&/^[a-f0-9]{64}$/.test(value)) {setToken(value);window.history.replaceState(null,"",window.location.pathname+window.location.search);}
+    const capture=()=>{
+      const params=new URLSearchParams(window.location.hash.slice(1));const value=params.get("verify");
+      if(value&&/^[a-f0-9]{64}$/.test(value)) {setToken(value);window.history.replaceState(null,"",window.location.pathname+window.location.search);}
+    };
+    capture();window.addEventListener("hashchange",capture);
+    return ()=>window.removeEventListener("hashchange",capture);
   },[]);
   async function act(confirm:boolean){setBusy(true);try{
     const r=await fetch(`/api/tagent/verification/${confirm?"confirm":"email"}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(confirm?{token}:{})});const data=await r.json();if(!r.ok)throw new Error(data.error);setMessage(data.message);if(confirm){setToken(null);window.dispatchEvent(new Event("tagent-verification-changed"));}
