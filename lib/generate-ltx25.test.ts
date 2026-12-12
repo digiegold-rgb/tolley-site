@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ltx25CardSchema, ltx25Validation, ltx25AddonLabel, ltxAddonMode, ltxAddonUsesLora, ltxHeartbeatSupportsAddons, isLtx25Recipe, ltx25SeedInput, ltx25SubmitCard, ltxLoraStrengthForScene, ltxImageStrengthForScene, ltxSmoothMotionForScene, ltxRenderOptionsForScene, ltxSceneHasImage, LTX25_SEED_DEFAULT, LTX25_SEED_ERROR, LTX25_SEED_MAX, LTX25_LORA_STRENGTH_ERROR, LTX25_IMAGE_STRENGTH_ERROR, LTX25_LORA_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_LEGACY } from "./generate-ltx25";
+import { ltx25CardSchema, ltx25Validation, ltx25AddonLabel, ltxAddonMode, ltxAddonUsesLora, ltxHeartbeatSupportsAddons, isLtx25Recipe, ltx25SeedInput, ltx25SubmitCard, ltxLoraStrengthForScene, ltxImageStrengthForScene, ltxSmoothMotionForScene, ltxRenderOptionsForScene, ltxSceneHasImage, formatLtxStrength, LTX25_SEED_DEFAULT, LTX25_SEED_ERROR, LTX25_SEED_MAX, LTX25_LORA_STRENGTH_ERROR, LTX25_IMAGE_STRENGTH_ERROR, LTX25_LORA_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_LEGACY } from "./generate-ltx25";
 import { ltx25BigJob, ltxDurationAllowed, ltxSceneCard } from "./generate-ltx25-presets";
 import { beginLtxBigJob, ltx25SystemdArgs, LTX25_BIG_FREE_KIB, LTX25_WATCHDOG_FREE_KIB } from "./generate-ltx25-worker";
 import { emptyLongformBeat, emptyLongformQueue, parseLongformBeat, parseLongformQueue, estimateLongformQueue, reconcileSceneEdits, motionCardFromLongformBeat } from "./generate-longform";
@@ -168,6 +168,10 @@ test("LTX strength clamps into range and stays absent when a queued job has none
   assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: 0 }).lora_strength, 0);
   assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: 0.45 }).lora_strength, 0.45);
   assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: "0.40" }).lora_strength, 0.4);
+  assert.equal(ltx25CardSchema.parse({ prompt: "test", lora_strength: 0.484 }).lora_strength, 0.484);
+  assert.equal(formatLtxStrength(0.484), "0.484");
+  assert.equal(formatLtxStrength(0.4), "0.4");
+  assert.equal(formatLtxStrength(0.45), "0.45");
   assert.equal(ltx25CardSchema.parse({ prompt: "test", image_strength: 0.2 }).image_strength, 0.5);
   assert.equal(ltx25CardSchema.parse({ prompt: "test", image_strength: 2 }).image_strength, 1);
   assert.equal(ltx25CardSchema.parse({ prompt: "test", image_strength: 0.8 }).image_strength, 0.8);

@@ -10,7 +10,7 @@
  * Motion 1 (fal-wan-beats filmstrip) can opt into the same last-frame extract.
  */
 
-import { LTX25_IMAGE_STRENGTH_MIN, LTX25_MODEL, ltxAddonMode, storedLtxStrength, type Ltx25AddonMode } from "./generate-ltx25";
+import { LTX25_IMAGE_STRENGTH_MIN, LTX25_MODEL, ltxAddonMode, ltxImageStrengthForScene, ltxLoraStrengthForScene, ltxSmoothMotionForScene, storedLtxStrength, type Ltx25AddonMode } from "./generate-ltx25";
 import { LTX25_RESOLUTIONS, type Ltx25Resolution } from "./generate-ltx25-presets";
 import {
   DEFAULT_MOTION_NEGATIVE,
@@ -1010,4 +1010,176 @@ export function reconcileSceneEdits(previous: LongformQueue, next: LongformQueue
   if (previous.beats.some(b=>b.status === 'generating')) throw new Error('Wait for the active clip before editing scenes.');
   const start = first < 0 ? next.beats.length : first;
   return {...next, stitch_job_id:'',stitch_error:'',continuity_error:'',beats:next.beats.map((b,i)=>i<start?b:({...b,id:b.status==='draft' && !b.job_id && !b.last_frame_url?b.id:newLongformBeatId(),status:'draft' as const,job_id:'',last_frame_url:'',error:'',ltx_addons:undefined,source_image_url:i===0?next.source_image_url:b.from_prev_last?(i===start?next.beats[i-1]?.last_frame_url || '':''):b.source_image_url}))};
+}
+
+export type LongformEffectApplyMode = "copy" | "ramp";
+
+export type LongformEffectApply = {
+  queue: LongformQueue;
+  changed: number;
+  summary: string;
+};
+
+const LORA_STRENGTH_MAX = 1;
+const IMAGE_STRENGTH_MAX = 1;
+
+/** One 10% step from the previous scene, rounded to 3 decimals, then clamped. */
+function stepStrength(value: number, min: number, max: number): number {
+  const next = Math.round(value * 1.1 * 1000) / 1000;
+  return Math.min(max, Math.max(min, next));
+}
+
+function formatApplyStrength(value: number): string {
+  const rounded = Math.round(value * 1000) / 1000;
+  const [whole, fraction = ""] = rounded.toFixed(3).replace(/0+$/, "").split(".");
+  const digits = (fraction + "00").slice(0, Math.max(2, fraction.length));
+  return `${whole}.${digits}`;
+}
+
+function strengthChain(values: number[]): string {
+  const text = (list: number[]) => list.map(formatApplyStrength).join(" → ");
+  if (values.length <= 5) return text(values);
+  return `${text(values.slice(0, 3))} → … → ${formatApplyStrength(values[values.length - 1])}`;
+}
+
+function hitCap(values: number[], max: number): boolean {
+  return values.some((value, index) => index > 0 && value === max && values[index - 1] < max);
+}
+
+type SceneStrengths = { lora: number; image: number; smooth: boolean };
+
+function looksMatch(target: LongformBeat, source: LongformBeat, strengths: SceneStrengths): boolean {
+  return target.seconds === source.seconds
+    && target.resolution === source.resolution
+    && target.ltx_resolution === source.ltx_resolution
+    && target.aspect === source.aspect
+    && target.audio === source.audio
+    && target.slow_mo === source.slow_mo
+    && ltxLoraStrengthForScene(target) === strengths.lora
+    && ltxImageStrengthForScene(target) === strengths.image
+    && ltxSmoothMotionForScene(target) === strengths.smooth;
+}
+
+function copySceneLook(target: LongformBeat, source: LongformBeat, strengths: SceneStrengths): LongformBeat {
+  const next: LongformBeat = {
+    ...target,
+    seconds: source.seconds,
+    resolution: source.resolution,
+    aspect: source.aspect,
+    audio: source.audio,
+    slow_mo: source.slow_mo,
+    ltx_lora_strength: strengths.lora,
+    ltx_image_strength: strengths.image,
+    ltx_smooth_motion: strengths.smooth,
+  };
+  if (source.ltx_resolution) next.ltx_resolution = source.ltx_resolution;
+  else delete next.ltx_resolution;
+  return next;
+}
+
+function restoreOptional<K extends "ltx_lora_strength" | "ltx_image_strength" | "ltx_smooth_motion" | "ltx_resolution">(
+  beat: LongformBeat,
+  key: K,
+  value: LongformBeat[K] | undefined,
+) {
+  if (value === undefined) delete beat[key];
+  else beat[key] = value;
+}
+
+function restoreSceneLook(current: LongformBeat, previous: LongformBeat): LongformBeat {
+  const next: LongformBeat = {
+    ...current,
+    seconds: previous.seconds,
+    resolution: previous.resolution,
+    aspect: previous.aspect,
+    audio: previous.audio,
+    slow_mo: previous.slow_mo,
+  };
+  restoreOptional(next, "ltx_lora_strength", previous.ltx_lora_strength);
+  restoreOptional(next, "ltx_image_strength", previous.ltx_image_strength);
+  restoreOptional(next, "ltx_smooth_motion", previous.ltx_smooth_motion);
+  restoreOptional(next, "ltx_resolution", previous.ltx_resolution);
+  return next;
+}
+
+function laterSceneLabel(changed: number, later: number): string {
+  const noun = `${later} later scene${later === 1 ? "" : "s"}`;
+  return changed === later ? noun : `${changed} of ${noun}`;
+}
+
+/**
+ * Copy one scene's effect and look settings onto every scene after it.
+ * Copies LoRA strength, image strength, smooth motion, slow motion, audio,
+ * length, and picture size. Leaves prompts, reference images, and seeds alone.
+ * "ramp" raises each later scene's LoRA and image strength 10% from the scene
+ * before it, compounding, and clamps at that control's maximum.
+ */
+export function applyLongformEffectsToRemaining(
+  queue: LongformQueue,
+  sceneId: string,
+  mode: LongformEffectApplyMode,
+): LongformEffectApply {
+  const index = queue.beats.findIndex((beat) => beat.id === sceneId);
+  if (index < 0) return { queue, changed: 0, summary: "That scene is not in this plan." };
+  const later = queue.beats.length - index - 1;
+  if (later <= 0) return { queue, changed: 0, summary: "No scenes after this one." };
+  const source = queue.beats[index];
+  let lora = ltxLoraStrengthForScene(source);
+  let image = ltxImageStrengthForScene(source);
+  const smooth = ltxSmoothMotionForScene(source);
+  const loraSteps = [lora];
+  const imageSteps = [image];
+  let changed = 0;
+  const beats = queue.beats.map((beat, beatIndex) => {
+    if (beatIndex <= index) return beat;
+    if (mode === "ramp") {
+      lora = stepStrength(lora, 0, LORA_STRENGTH_MAX);
+      image = stepStrength(image, LTX25_IMAGE_STRENGTH_MIN, IMAGE_STRENGTH_MAX);
+    }
+    loraSteps.push(lora);
+    imageSteps.push(image);
+    const strengths = { lora, image, smooth };
+    if (looksMatch(beat, source, strengths)) return beat;
+    changed += 1;
+    return copySceneLook(beat, source, strengths);
+  });
+  const scene = index + 1;
+  if (changed === 0) {
+    return { queue, changed: 0, summary: `Later scenes already match scene ${scene}'s effect settings.` };
+  }
+  const reach = laterSceneLabel(changed, later);
+  if (mode === "copy") {
+    return { queue: { ...queue, beats }, changed, summary: `Copied scene ${scene}'s effect settings to ${reach}.` };
+  }
+  const caps = [
+    hitCap(loraSteps, LORA_STRENGTH_MAX) ? "LoRA stops at 1.00." : "",
+    hitCap(imageSteps, IMAGE_STRENGTH_MAX) ? "Image strength stops at 1.00." : "",
+  ].filter(Boolean);
+  const capNote = caps.length ? ` ${caps.join(" ")}` : "";
+  return {
+    queue: { ...queue, beats },
+    changed,
+    summary: `Copied scene ${scene}'s effect settings to ${reach}, +10% strength each scene. LoRA ${strengthChain(loraSteps)}. Image strength ${strengthChain(imageSteps)}.${capNote}`,
+  };
+}
+
+/** Put effect and look settings back. Matches a scene by id, or by place when a save gave it a new id. */
+export function undoLongformEffectApply(current: LongformQueue, snapshot: LongformQueue, sceneId: string): LongformQueue {
+  const origin = snapshot.beats.findIndex((beat) => beat.id === sceneId);
+  if (origin < 0) return current;
+  return {
+    ...current,
+    beats: current.beats.map((beat, index) => {
+      if (index <= origin) return beat;
+      const byId = snapshot.beats.find((item) => item.id === beat.id);
+      const byIdIndex = byId ? snapshot.beats.indexOf(byId) : -1;
+      const byPlace = snapshot.beats[index];
+      const previous = byId && byIdIndex > origin
+        ? byId
+        : byPlace && byPlace.prompt === beat.prompt && byPlace.seed === beat.seed
+          ? byPlace
+          : undefined;
+      return previous ? restoreSceneLook(beat, previous) : beat;
+    }),
+  };
 }
