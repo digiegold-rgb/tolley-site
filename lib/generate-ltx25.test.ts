@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ltx25CardSchema, ltx25Validation, ltx25AddonLabel, ltxAddonMode, ltxAddonUsesLora, ltxHeartbeatSupportsAddons, isLtx25Recipe, ltx25SeedInput, ltx25SubmitCard, ltxLoraStrengthForScene, ltxImageStrengthForScene, ltxSmoothMotionForScene, ltxRenderOptionsForScene, ltxSceneHasImage, formatLtxStrength, LTX25_SEED_DEFAULT, LTX25_SEED_ERROR, LTX25_SEED_MAX, LTX25_LORA_STRENGTH_ERROR, LTX25_IMAGE_STRENGTH_ERROR, LTX25_LORA_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_LEGACY } from "./generate-ltx25";
 import { ltx25BigJob, ltxDurationAllowed, ltxSceneCard } from "./generate-ltx25-presets";
-import { beginLtxBigJob, ltx25SystemdArgs, LTX25_BIG_FREE_KIB, LTX25_WATCHDOG_FREE_KIB } from "./generate-ltx25-worker";
+import { beginLtxBigJob, ltx25SystemdArgs, LTX25_BIG_FREE_KIB, LTX25_WATCHDOG_FREE_KIB, LTX_COMFY_PORTS, queueBusy, releaseIdleCache } from "./generate-ltx25-worker";
 import { emptyLongformBeat, emptyLongformQueue, parseLongformBeat, parseLongformQueue, estimateLongformQueue, reconcileSceneEdits, motionCardFromLongformBeat } from "./generate-longform";
 import { generateOutputMediaType } from "./generate-output-media";
 
@@ -218,4 +218,33 @@ test("scene quality survives save/reload and only edits unrendered clips", async
   const restored=parseLongformQueue(next);
   assert.equal(restored.ltx_resolution,"1080p");assert.equal(restored.beats[1].ltx_resolution,"1080p");assert.equal(restored.beats[1].seconds,10);
   assert.equal(restored.beats[0].job_id,"saved");assert.equal(restored.beats[0].status,"approved");
+});
+
+function refusedComfy(code = "ECONNREFUSED") {
+  return Object.assign(new TypeError("fetch failed"), {
+    cause: Object.assign(new Error(`connect ${code} 127.0.0.1:8190`), { code, syscall: "connect" }),
+  });
+}
+
+test("a refused or unreachable ComfyUI port counts as idle", async () => {
+  assert.deepEqual(LTX_COMFY_PORTS, [8190]);
+  assert.equal(await queueBusy(8190, async () => { throw refusedComfy(); }), false);
+  assert.equal(await queueBusy(8190, async () => { throw refusedComfy("EHOSTUNREACH"); }), false);
+  assert.equal(await queueBusy(8190, async () => { throw refusedComfy("ENETUNREACH"); }), false);
+  const timeout = new Error("The operation was aborted due to timeout");
+  timeout.name = "TimeoutError";
+  assert.equal(await queueBusy(8190, async () => { throw timeout; }), false);
+  assert.equal(await queueBusy(59991), false, "a closed port is idle");
+  const freed: string[] = [];
+  await releaseIdleCache(async (url) => {
+    freed.push(String(url));
+    throw refusedComfy();
+  });
+  assert.deepEqual(freed, ["http://127.0.0.1:8190/free"]);
+  await releaseIdleCache(async () => fetch("http://127.0.0.1:59991/free", { signal: AbortSignal.timeout(3000) }));
+  assert.equal(await queueBusy(8190, async () => Response.json({ queue_running: [{ prompt_id: "busy" }], queue_pending: [] })), true);
+  assert.equal(await queueBusy(8190, async () => Response.json({ queue_running: [], queue_pending: [] })), false);
+  await assert.rejects(queueBusy(8190, async () => { throw new Error("disk full"); }), /disk full/);
+  await assert.rejects(queueBusy(8190, async () => new Response("", { status: 503 })), /Local GPU queue unavailable/);
+  await assert.rejects(releaseIdleCache(async () => new Response("", { status: 500 })), /Could not release idle ComfyUI model cache/);
 });

@@ -62,11 +62,49 @@ const folderFor = (id: string) => {
   if (!/^[a-zA-Z0-9]+$/.test(id)) throw new Error("Invalid local job id");
   return join(root, id);
 };
-async function queueBusy(port: number) {
-  const response = await fetch(`http://127.0.0.1:${port}/queue`, { signal: AbortSignal.timeout(3000) });
+// Wan ComfyUI. Vater's retired ComfyUI on 8189 is not polled.
+export const LTX_COMFY_PORTS = [8190];
+
+const UNREACHABLE_COMFY = new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT"]);
+
+function comfyUnreachable(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  const walk = (current: unknown): boolean => {
+    if (!current || typeof current !== "object" || seen.has(current)) return false;
+    seen.add(current);
+    const err = current as { name?: string; code?: string; cause?: unknown; errors?: unknown };
+    if (err.name === "TimeoutError" || err.name === "AbortError") return true;
+    if (typeof err.code === "string" && UNREACHABLE_COMFY.has(err.code)) return true;
+    if (Array.isArray(err.errors) && err.errors.some(walk)) return true;
+    return walk(err.cause);
+  };
+  return walk(error);
+}
+
+export async function queueBusy(port: number, fetchImpl: typeof fetch = fetch) {
+  let response: Response;
+  try {
+    response = await fetchImpl(`http://127.0.0.1:${port}/queue`, { signal: AbortSignal.timeout(3000) });
+  } catch (error) {
+    if (comfyUnreachable(error)) return false;
+    throw error;
+  }
   if (!response.ok) throw new Error("Local GPU queue unavailable");
-  const q = await response.json();
+  const q = await response.json() as { queue_running?: unknown[]; queue_pending?: unknown[] };
   return Boolean(q.queue_running?.length || q.queue_pending?.length);
+}
+
+export async function releaseIdleCache(fetchImpl: typeof fetch = fetch) {
+  for (const port of LTX_COMFY_PORTS) {
+    let response: Response;
+    try {
+      response = await fetchImpl(`http://127.0.0.1:${port}/free`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(5000) });
+    } catch (error) {
+      if (comfyUnreachable(error)) continue;
+      throw error;
+    }
+    if (!response.ok) throw new Error("Could not release idle ComfyUI model cache");
+  }
 }
 
 const production = {
@@ -84,12 +122,7 @@ const production = {
     } catch { return false; }
   },
   queueBusy,
-  async releaseIdleCache() {
-    for (const port of [8189,8190]) {
-      const response=await fetch(`http://127.0.0.1:${port}/free`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({unload_models:true,free_memory:true}),signal:AbortSignal.timeout(5000)});
-      if(!response.ok)throw new Error("Could not release idle ComfyUI model cache");
-    }
-  },
+  releaseIdleCache,
   async capacity() {
     return await this.memAvailableKib() >= LTX25_SMALL_FREE_KIB;
   },
@@ -221,7 +254,7 @@ export async function tickLtx25Jobs(overrides: Partial<typeof production> = {}) 
     if (!healthy || await prisma.generateJob.count({ where: { recipe: { in: [...LTX25_RECIPES, SPARK_VIDEO_RECIPE] }, status: "running" } })) return;
     const next = await prisma.generateJob.findFirst({ where: { recipe: { in: LTX25_RECIPES }, status: "queued" }, orderBy: { createdAt: "asc" } });
     if (!next) return;
-    if (await deps.queueBusy(8189) || await deps.queueBusy(8190)) return;
+    for (const port of LTX_COMFY_PORTS) if (await deps.queueBusy(port)) return;
     await deps.releaseIdleCache();
     let card;
     try { card = ltx25CardSchema.parse(next.cardJson); }
