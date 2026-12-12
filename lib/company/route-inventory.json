@@ -1,4 +1,6 @@
 [
+  {"file":"app/api/admin/agent-directory/route.ts","path":"/api/admin/agent-directory","audience":"private","discovery":"unlisted"},
+  {"file":"app/leads/(workspace)/admin/agents/page.tsx","path":"/leads/admin/agents","audience":"private","discovery":"unlisted"},
   {"file":"app/leads/(workspace)/seller-engine/outcomes/page.tsx","path":"/leads/seller-engine/outcomes","audience":"private","discovery":"unlisted"},
   {"file":"app/leads/(workspace)/tools/property-intelligence/systems/page.tsx","path":"/leads/tools/property-intelligence/systems","audience":"private","discovery":"unlisted"},
   {"file":"app/leads/(workspace)/inquiries/page.tsx","path":"/leads/inquiries","audience":"private","discovery":"unlisted"},
