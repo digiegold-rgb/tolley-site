@@ -13,7 +13,7 @@ const cache=new Map();
 function load(path){path=resolve(root,path);if(cache.has(path))return cache.get(path).exports;const mod={exports:{}};cache.set(path,mod);const source=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;new Function('require','module','exports',source)(name=>{if(name in stubs)return stubs[name];if(name.startsWith('@/')||name.startsWith('.')){const base=name.startsWith('@/')?resolve(root,name.slice(2)):resolve(dirname(path),name);for(const ext of ['', '.ts','.tsx'])if(existsSync(base+ext)&&statSync(base+ext).isFile())return load(base+ext);}return require(name);},mod,mod.exports);return mod.exports;}
 const {parseRosterCsv}=load('lib/tagent/roster-csv.ts');
 const {ROSTER_HEADERS,registryMismatch}=load('lib/tagent/roster-policy.ts');
-const {importRoster,previewRoster}=load('lib/tagent/roster-store.ts');
+const {importRoster,previewRoster,lockRoster}=load('lib/tagent/roster-store.ts');
 const {beginVerification,confirmVerification,hasVerifiedAgentAccess}=load('lib/tagent/auto-verification.ts');
 const imports=load('app/api/hq/tagent-roster/route.ts');
 const review=load('app/api/hq/tagent-reviews/route.ts');
@@ -29,6 +29,9 @@ async function install(owner,rows=[row()]){const input=csv(rows);const preview=p
 async function pending(id,data={}){await prisma.tagentVerification.update({where:{userId:id},data:{status:'pending',autoApprovalBlocked:false,revision:{increment:1},...data}});}
 const previousControl=await prisma.tagentRosterControl.findUnique({where:{id:'active'}});
 try{
+ await prisma.tagentRosterControl.deleteMany({where:{id:"active"}});
+ await Promise.all(Array.from({length:8},()=>prisma.$transaction(tx=>lockRoster(tx))));
+ assert.equal(await prisma.tagentRosterControl.count({where:{id:"active"}}),1,"Concurrent first verifications initialize one roster control");
  const owner=await user({licenseNumber:`prefix${prefix}`}),a=await user(),b=await user();
  assert.equal(parseRosterCsv(csv([row({brokerage:'Company, "Team"\nOffice'})])).records[0].brokerage,'Company, "Team"\nOffice');
  assert.throws(()=>parseRosterCsv(csv([row(),row()])),/duplicate/);

@@ -25,7 +25,7 @@ export async function account(request?: Request, allowKey = false) {
     const writing = request && !["GET", "HEAD", "OPTIONS"].includes(request.method);
     if (writing && (session.impersonatedBy || request.headers.get("origin") !== new URL(request.url).origin))
         throw new AccessError(403, "Write not allowed");
-    await prisma.tagentWorkspace.upsert({ where: { userId: session.user.id }, create: { userId: session.user.id }, update: {} });
+    await prisma.tagentWorkspace.createMany({ data: [{ userId: session.user.id }], skipDuplicates: true });
     return { userId: session.user.id, owner: !session.impersonatedBy && isAdminEmail(session.user.email), write: !session.impersonatedBy };
 }
 export async function response(fn: () => Promise<unknown>) {

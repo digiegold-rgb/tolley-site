@@ -5,7 +5,7 @@ import { parseRosterCsv } from "./roster-csv";
 import { normalizeName, ROSTER_MAX_AGE_MS } from "./roster-policy";
 
 export async function lockRoster(tx: Prisma.TransactionClient) {
-  await tx.tagentRosterControl.upsert({where:{id:"active"},create:{id:"active"},update:{}});
+  await tx.tagentRosterControl.createMany({data:[{id:"active"}],skipDuplicates:true});
   const [control] = await tx.$queryRaw<{batchId:string|null}[]>`SELECT "batchId" FROM "TagentRosterControl" WHERE id='active' FOR UPDATE`;
   return control;
 }

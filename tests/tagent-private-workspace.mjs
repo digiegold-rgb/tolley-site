@@ -26,6 +26,7 @@ try{
  as(a);session.mfaRequired=true;await assert.rejects(()=>account(),e=>e.status===401);as(a);
  await assert.rejects(()=>account(req('/api/tagent/entries','POST',{},'https://attacker.invalid')),e=>e.status===403);
  session.impersonatedBy=owner;await assert.rejects(()=>account(req('/api/tagent/entries','POST',{})),e=>e.status===403);as(a);
+ await Promise.all(Array.from({length:8},()=>account()));assert.equal(await prisma.tagentWorkspace.count({where:{userId:a}}),1,'Concurrent first visits create exactly one private workspace');
  const folder=await saveEntry(a,{name:'Private',kind:'folder'});const note=await saveEntry(a,{name:'Secret',kind:'note',text:'only A',parentId:folder.id});
  assert.equal((await listEntries(b)).length,0);
  await assert.rejects(()=>readEntry(b,note.id),e=>e.status===404);

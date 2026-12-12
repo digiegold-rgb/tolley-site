@@ -42,4 +42,8 @@ Use only `postgresql://postgres@127.0.0.1:55449/tagent_connect_test`. The base c
 - `tests/tagent-directory-browser.mjs`: built app at localhost:3091, real signup/sign-in, loopback SMTP at 25491, GET-link non-consumption, signed-in confirmation, Kansas manual review, owner MFA, unauthorized access denial and desktop/mobile layout. State/provider network calls are not made by this test.
 - `scripts/tagent-directory-audit.ts`: read-only production aggregate health and a small in-memory directory match sample. Never prints contact rows, calls MLS Grid, sends email or grants approval.
 
-Record build, browser and live deployment results below after completion.
+December 12 release validation: the isolated database suites, offline MLS safeguards, route coverage, link checks, theme checks and lint passed. Browser signup/sign-in, loopback email, confirmation, Kansas manual review, owner MFA and desktop/mobile isolation passed against the development server. The optimized local build and production-server acceptance are tracked separately; a development test is not proof of deployment.
+
+The three migrations were applied to production at 07:27–07:30 UTC on December 12 and recorded in Prisma history. Each SQL file ran in a bounded transaction. The pooled connection retained the first migration metadata advisory lock; subsequent metadata recording used the direct endpoint, and the original pooled lock was released and confirmed absent. Use a direct connection for future Prisma migration operations. No customer records were changed and no real account was approved during validation.
+
+The post-migration read-only audit confirmed the original fresh 13,181-member directory, the new verification/challenge tables, and unchanged aggregate matching results. No CSV import, provider request, production email or worker restart was performed.
