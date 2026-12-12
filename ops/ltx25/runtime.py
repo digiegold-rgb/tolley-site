@@ -217,8 +217,8 @@ def preflight(runtime, models):
 
 
 # Render sizes are multiples of 64. The file is cropped to the named frame.
-# Landscape is listed; portrait swaps the pair. 2K portrait renders 1472×2560
-# and crops to 1440×2560, the same way 1080p portrait renders 1088×1920.
+# Landscape is listed; portrait swaps the pair. 720p and 1080p offer both.
+# 2K is portrait only: 1472×2560 cropped to 1440×2560. Wide 2K is refused.
 RENDER_DIMENSIONS = {"720p": (1280, 768), "1080p": (1920, 1088), "2k": (2560, 1472)}
 CROP_DIMENSIONS = {"720p": (1280, 720), "1080p": (1920, 1080), "2k": (2560, 1440)}
 ALLOWED_SECONDS = {"720p": (5, 10, 15, 20), "1080p": (5, 10), "2k": (5, 10)}
@@ -231,15 +231,22 @@ def oriented(dimensions, aspect):
     return width, height
 
 
+def aspect_allowed(resolution, aspect):
+    if aspect not in ("16:9", "9:16"):
+        return False
+    # Wide 2K was not accepted on this Spark. Portrait 2K still renders.
+    return not (resolution == "2k" and aspect == "16:9")
+
+
 def render_dimensions(resolution, aspect):
-    if resolution not in RENDER_DIMENSIONS:
-        raise ValueError("Unsupported LTX resolution or duration")
+    if resolution not in RENDER_DIMENSIONS or not aspect_allowed(resolution, aspect):
+        raise ValueError("Unsupported LTX resolution or aspect")
     return oriented(RENDER_DIMENSIONS[resolution], aspect)
 
 
 def crop_dimensions(resolution, aspect):
-    if resolution not in CROP_DIMENSIONS:
-        raise ValueError("Unsupported LTX resolution or duration")
+    if resolution not in CROP_DIMENSIONS or not aspect_allowed(resolution, aspect):
+        raise ValueError("Unsupported LTX resolution or aspect")
     return oriented(CROP_DIMENSIONS[resolution], aspect)
 
 
@@ -260,8 +267,8 @@ def memory_too_low(meminfo, floor=MEM_FLOOR_KIB):
 
 
 def command(runtime, models, *, prompt, output, aspect="16:9", seed=42, image=None, smoke=False, resolution="720p", seconds=5, addons="off", encoder_path=None, lora_path=None, lora_strength=None, image_strength=None):
-    if aspect not in ("16:9", "9:16"):
-        raise ValueError("LTX supports portrait or landscape presets only")
+    if not aspect_allowed(resolution, aspect):
+        raise ValueError("LTX supports portrait or landscape presets only" if aspect not in ("16:9", "9:16") else "2K is portrait only")
     if not isinstance(seed, int) or not 0 <= seed <= 2147483647:
         raise ValueError("Invalid seed")
     if not prompt.strip() or len(prompt) > 8000:

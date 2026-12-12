@@ -1,9 +1,9 @@
 "use client";
 
 import { useLtx25Capabilities } from "./use-ltx25-ready";
-import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxDurationAllowed, ltxResolutionLabel, ltxSceneCard, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
+import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxAspectForResolution, ltxDurationAllowed, ltxResolutionLabel, ltxSceneCard, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
 import { LTX25_ADDON_OPTIONS, LTX25_MODEL, formatLtxStrength, ltx25AddonLabel, ltx25SeedInput, ltx25Validation, ltxAddonMode, ltxAddonUsesLora, ltxImageStrengthForScene, ltxLoraStrengthForScene, ltxSceneHasImage, ltxSmoothMotionForScene } from "@/lib/generate-ltx25";
-import { LtxImageStrengthControl, LtxLoraStrengthControl, LtxSmoothMotionControl } from "./ltx-controls";
+import { LtxAspectControl, LtxImageStrengthControl, LtxLoraStrengthControl, LtxSmoothMotionControl } from "./ltx-controls";
 import { ControlNote } from "./control-note";
 import { LtxTestResults } from "./ltx-test-results";
 import { randomSeed } from "@/lib/generate-job-card";
@@ -11,7 +11,7 @@ import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
 import { LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX, applyLongformEffectsToRemaining, longformPlanClipSeconds, longformShortPromptWarning, newLongformScene, snapLongformPlanTarget, undoLongformEffectApply, type LongformEffectApplyMode } from "@/lib/generate-longform";
 import { useEffect, useRef, useState } from "react";
-import { videoProviderLabel, modalVideoValidation, sparkVideoValidation, type GenerateVideoProvider } from "@/lib/generate-video-provider";
+import { modalVideoValidation, sparkVideoValidation, type GenerateVideoProvider } from "@/lib/generate-video-provider";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
 
 import {
@@ -38,7 +38,7 @@ function applyEffectTip(last: boolean, mode: "copy" | "ramp" | "undo"): string {
   if (mode === "undo") return "Puts these effect settings back to what they were before the apply.";
   if (last) return "This is the last scene, so there is nothing after it to update.";
   if (mode === "ramp") return "Copies those same settings, then raises LoRA and image strength by 10% on each later scene from the one before it. 0.40 becomes 0.44, then 0.484. Each value stops at its maximum, and LoRA strength stops at 1.00.";
-  return "Copies this scene’s LoRA strength, image strength, smooth motion, slow motion, audio, length, and picture size onto every scene after it. Prompts, reference images, and seeds stay on their scenes.";
+  return "Copies this scene’s LoRA strength, image strength, smooth motion, slow motion, audio, length, frame shape, and picture size onto every scene after it. Prompts, reference images, and seeds stay on their scenes.";
 }
 
 function stillLooksUsable(url: string): boolean {
@@ -128,7 +128,12 @@ export function LongformPanel({
   const totalSeconds = queue.beats.reduce((n,b)=>n+b.seconds,0);
   function appendScenes(count:number) {
     if (queue.beats.length+count>LONGFORM_MAX_SCENES || totalSeconds+count*queue.beat_seconds>LONGFORM_TARGET_MAX) return;
-    const added = Array.from({length:count},(_,i)=>newLongformScene(queue, queue.beats.length+i));
+    const added = Array.from({length:count},(_,i)=>{
+      const scene = newLongformScene(queue, queue.beats.length+i);
+      if (!isLtx) return scene;
+      const resolution = queue.ltx_resolution || "720p";
+      return { ...scene, seconds: queue.beat_seconds, ltx_resolution: resolution, aspect: ltxAspectForResolution(resolution, queue.aspect) };
+    });
     void saveScenes({...queue,beats:[...queue.beats,...added],target_seconds:totalSeconds+count*queue.beat_seconds});
   }
   const [planError, setPlanError] = useState<string | null>(null);
@@ -220,16 +225,14 @@ export function LongformPanel({
     <div className="gen-longform" data-testid="motion2-longform">
       <div className="gen-video-heading">
         <h2>Build a longer video</h2>
-        <p>Plan your scenes, generate connected clips, then review and export one video.</p>
       </div>
       <ol className="gen-video-steps" aria-label="Video workflow">
         {["Plan", "Generate", "Review", "Export"].map((label, i) => <li key={label}
           aria-current={(queue.stitch_job_id ? i === 3 : isRunActive(run?.status) ? i === 1 : progress.ready + progress.approved > 0 ? i === 2 : i === 0) ? "step" : undefined}>{label}</li>)}
       </ol>
-      <p className="gen-hint">Animate the person in your starting image. This generates new motion; it is not face replacement or 4K upscaling. Review each clip for identity drift before continuing.</p>
       <div className="gen-video-status" role="status">
         <strong>{isRunActive(run?.status) ? (run?.mode === "export" ? "Exporting on Spark" : "Generating clips · saving and preparing scene continuity") : run?.status === "paused" ? "Rendering paused" : run?.status === "review" ? "Your clips are ready to review" : run?.status === "failed" ? "This run needs attention" : queue.stitch_job_id ? "Video ready" : "Ready to plan"}</strong>
-        <p>{isRunActive(run?.status) ? "You can close this page. Return here to review the results." : "Each clip starts from the previous clip’s last frame. Check every join before exporting."}</p>
+        <p>{isRunActive(run?.status) ? "You can close this page. Return here to review the results." : "Each clip starts from the previous clip’s last frame. This is new motion, not face replacement. Check every join before exporting."}</p>
         {queue.beats.length > 0 && <><progress max={queue.beats.length} value={queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} />
           <span>{queue.beats.filter(b => ["ready", "approved"].includes(b.status)).length} of {queue.beats.length} clips ready · {progress.approved} approved</span></>}
         <p>{workerOnline ? "Background worker connected" : "Background worker unavailable or sign-in required"}</p>
@@ -247,11 +250,11 @@ export function LongformPanel({
             ["fal", "fal · cloud", "Wan 3.0 · paid per clip"],
           ] as const).map(([provider, label, detail]) => <button type="button" role="radio" aria-checked={queue.provider === provider}
             key={provider} data-testid={`renderer-${provider}`} onClick={() => void selectRenderer(provider)}>
-            <strong>{label}</strong><span>{detail}</span>{queue.provider === provider && <span>Selected</span>}
+            <strong>{label}</strong><span>{detail}</span>
           </button>)}
         </div>
-        <ControlNote>Where new clips render. Spark is your machine. Modal and fal are paid cloud.</ControlNote>
-        <p role="status">{rendererSaving ? "Saving renderer…" : `New clips will use ${videoProviderLabel(queue.provider)}.`} Saved clips and approvals stay intact.</p>
+        <ControlNote>{isLtx ? "Where new clips render. Spark is your machine. Each scene keeps its own frame, size, and length." : "Where new clips render. Spark is your machine. Modal and fal are paid cloud. Wan on Spark and Modal renders 5-second, 720p, silent clips."}</ControlNote>
+        {rendererSaving && <p role="status">Saving renderer…</p>}
         {queue.provider === "spark" && <><label>Local model <select aria-label="Local model" disabled={rendererSaving} value={queue.video_model || "wan"} onChange={e => void selectLocalModel(e.target.value)}>
           <option value="wan">Wan 2.2</option><option value={LTX25_MODEL} disabled={!ltxReady}>LTX-2.5{!ltxReady ? " · unavailable" : ""}</option>
         </select></label><ControlNote>Wan 2.2 or LTX-2.5 on the Spark. Saved clips keep the model they used.</ControlNote></>}
@@ -261,9 +264,7 @@ export function LongformPanel({
           </select></label>
           <ControlNote>Which local encoder and NSFW LoRA new clips use. Each clip keeps the setup it starts with.</ControlNote>
           <LtxTestResults />
-          <p className="gen-hint">LTX-2.5 supports portrait or landscape clips with optional audio. Only locally validated resolution and duration combinations can render. A missing add-on file fails that clip.</p>
         </>}
-        <p className="gen-hint">Wan on Spark and Modal supports 5-second, 720p silent clips from a starting image. Spark uses your local machine and electricity. Chained scenes render in order.</p>
         {rendererIssue && <div className="gen-renderer-warning" role="status">
           <p>{rendererIssue}</p>
           <button type="button" onClick={() => { const beats = queue.beats.map(b => b.status === "draft" && !b.job_id ? { ...b, seconds: 5, resolution: "720p" as const, audio: false, end_image_url: "" } : b); void saveScenes({ ...queue, beats, target_seconds: beats.reduce((sum,b) => sum + b.seconds, 0) }); }}>Set unrendered clips to 5s · 720p · silent</button>
@@ -274,14 +275,13 @@ export function LongformPanel({
       <fieldset disabled={primaryBusy || isRunActive(run?.status)}><legend>Scene count and final length</legend>
         <p>{queue.beats.length} scenes · {Math.floor(totalSeconds/60)}m {totalSeconds%60}s when stitched. Up to {LONGFORM_MAX_SCENES} scenes and 20 minutes per project, subject to storage and export capacity.</p>
         <div className="gen-row" style={{flexWrap:"wrap"}}>{[1,5,10].map(n=><button type="button" key={n} disabled={queue.beats.length+n>LONGFORM_MAX_SCENES || totalSeconds+n*queue.beat_seconds>LONGFORM_TARGET_MAX} onClick={()=>appendScenes(n)}>Add {n} {n===1?"scene":"scenes"}</button>)}</div>
-        <ControlNote>Adds empty scenes. They do not render until you generate them.</ControlNote>
-        <p className="gen-hint">Scenes render one at a time and are joined after approval. Longer projects take more render time; character and motion continuity can drift. Continue in a new project when this one reaches its limit.</p>
-        {isLtx && <><label>Resolution for new LTX scenes <select aria-label="New LTX scene resolution" value={queue.ltx_resolution || "720p"} onChange={e=>void saveScenes({...queue,ltx_resolution:e.target.value as Ltx25Resolution,beat_seconds:5})}>
+        <ControlNote>Adds empty scenes using the size, length, and frame chosen here. They do not render until you generate them. Scenes render one at a time and are joined after approval.</ControlNote>
+        {isLtx && <><label>Resolution for new LTX scenes <select aria-label="New LTX scene resolution" value={queue.ltx_resolution || "720p"} onChange={e=>{ const resolution=e.target.value as Ltx25Resolution; void saveScenes({...queue,ltx_resolution:resolution,beat_seconds:5,aspect:ltxAspectForResolution(resolution, queue.aspect)}); }}>
           {LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}{!ltxProfiles.some(p=>p.startsWith(res+":"))?" · unavailable":""}</option>)}
         </select></label>
-        <ControlNote>Size used for scenes you add after this. Each scene card has its own size.</ControlNote>
-        <p className="gen-hint">Each scene has its own seed. New scenes start at 0. Change a scene seed to render a different composition.</p>
-        <p className="gen-hint">2K is 1440×2560 after a crop from 1472×2560. Mixed-resolution exports use the largest clip size, resizing smaller clips to fit.</p></>}
+        <ControlNote>Size for scenes you add after this. 2K is portrait only, 1440×2560 after a crop. Mixed-resolution exports use the largest clip size. Each scene card can still change its own size.</ControlNote>
+        <LtxAspectControl value={queue.aspect} resolution={queue.ltx_resolution || "720p"} disabled={primaryBusy || isRunActive(run?.status)} label="Frame for new scenes" portraitName="New scene 9:16" wideName="New scene 16:9" onChange={aspect => void saveScenes({...queue, aspect})} />
+        </>}
       </fieldset>
       <button
         type="button"
@@ -329,8 +329,7 @@ export function LongformPanel({
           Default segment length for new scenes
           <input aria-label="Default segment seconds" type="number" min={2} max={30} value={queue.beat_seconds} disabled={busy || isLtx} onChange={e=>onBeatSeconds(Number(e.target.value))}/>
           {isLtx && <div className="gen-row">{LTX25_DURATION_OPTIONS.map(n=><button type="button" key={n} aria-pressed={queue.beat_seconds===n} disabled={busy || !ltxDurationAllowed(queue.ltx_resolution || "720p", n) || !ltxProfiles.includes(ltxProfile(queue.ltx_resolution || "720p",n))} onClick={()=>onBeatSeconds(n)}>{n}s</button>)}</div>}
-          <ControlNote>Default length for new scenes. Each scene card has its own length.</ControlNote>
-          <span className="gen-hint">{queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5 · optional audio · $0 cloud render fee" : "Spark: 5s · 720p · silent · $0 cloud render fee") : queue.provider === "modal" ? "Modal: 5s · 720p · silent · ~$0.80 planning allowance per scene" : `${wan30PriceHint(queue.beat_seconds)} per beat`}</span>
+          <ControlNote>Default length for new scenes. Each scene card has its own length. {queue.provider === "spark" ? (queue.video_model === LTX25_MODEL ? "LTX-2.5 can add audio. The cloud render fee is $0." : "Spark Wan is 5s, 720p, and silent. The cloud render fee is $0.") : queue.provider === "modal" ? "Modal is 5s, 720p, and silent, with about $0.80 planning allowance per scene." : `${wan30PriceHint(queue.beat_seconds)} per beat.`}</ControlNote>
         </label>
         <label>
           Planner length cap
@@ -361,9 +360,6 @@ export function LongformPanel({
       <GuidedScenes queue={queue} busy={primaryBusy} onPlan={onDraftPlan}/>
       <div>
         <p className="gen-label gen-label-live">Scene plan (one scene per line)</p>
-        <p className="gen-hint">
-          Optional manual entry. Guided planning and director chat fill Review clips automatically. For manual text, use one line per shot and click Build manual scene plan. Each line becomes one clip at the default segment length; the target duration updates automatically.
-        </p>
         <textarea
           data-testid="motion2-script"
           className="gen-box gen-box-inference"
@@ -373,7 +369,7 @@ export function LongformPanel({
           placeholder={"she turns toward camera, hair moves\nshe walks to the stairs\nshe looks back and smiles"}
           onChange={(e) => onScript(e.target.value)}
         />
-        <ControlNote>One line is one scene. Building the plan does not start a video render.</ControlNote>
+        <ControlNote>One line is one scene. Guided planning and director chat fill Review clips too. Building the plan does not start a video render. Each line uses the default length, and the target duration updates.</ControlNote>
       </div>
 
       <div className="gen-longform-estimate" data-testid="motion2-estimate">
@@ -507,8 +503,9 @@ export function LongformPanel({
                   <ControlNote>Length of this scene. LTX uses the buttons, not the number box.</ControlNote>
                   {(isLtx ? LTX25_DURATION_OPTIONS : [2,3,5,10,15,30]).map(n=><button type="button" key={n} aria-pressed={beat.seconds===n} disabled={primaryBusy || (isLtx && (!ltxDurationAllowed(ltxSceneCard(beat).resolution, n) || !ltxProfiles.includes(ltxProfile(ltxSceneCard(beat).resolution,n))))} onClick={()=>onPatch(beat.id,{seconds:n})}>{n}s</button>)}
                   <ControlNote>Pick a tested length. Greyed-out lengths are not available for this size.</ControlNote>
-                  {isLtx ? <label>Resolution <select aria-label={`Clip ${i+1} LTX resolution`} disabled={primaryBusy} value={ltxSceneCard(beat).resolution} onChange={e=>{ const resolution=e.target.value as Ltx25Resolution; onPatch(beat.id,{ltx_resolution:resolution, seconds: ltxDurationAllowed(resolution, beat.seconds) ? beat.seconds : 5}); }}>{LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}</option>)}</select></label> : <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>}
+                  {isLtx ? <label>Resolution <select aria-label={`Clip ${i+1} LTX resolution`} disabled={primaryBusy} value={ltxSceneCard(beat).resolution} onChange={e=>{ const resolution=e.target.value as Ltx25Resolution; onPatch(beat.id,{ltx_resolution:resolution, seconds: ltxDurationAllowed(resolution, beat.seconds) ? beat.seconds : 5, aspect: ltxAspectForResolution(resolution, beat.aspect)}); }}>{LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}</option>)}</select></label> : <label>Resolution <select disabled={primaryBusy} value={beat.resolution} onChange={e=>onPatch(beat.id,{resolution:e.target.value as LongformBeat['resolution']})}><option>720p</option><option>1080p</option></select></label>}
                   <ControlNote>Picture size for this scene. Larger sizes take longer and more memory.</ControlNote>
+                  {isLtx && <LtxAspectControl value={beat.aspect} resolution={ltxSceneCard(beat).resolution} disabled={primaryBusy} label="Frame" portraitName={`Clip ${i + 1} 9:16`} wideName={`Clip ${i + 1} 16:9`} onChange={aspect => onPatch(beat.id, { aspect })} />}
                   <details className="gen-advanced">
                     <summary>Advanced</summary>
                     <ControlNote>Audio, seed, LoRA strength, image lock, and smooth motion for this scene. Closed uses the current values.</ControlNote>

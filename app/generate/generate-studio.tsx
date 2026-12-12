@@ -1,8 +1,8 @@
 "use client";
-import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxDurationAllowed, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
-import { LTX25_ADDON_OPTIONS, LTX25_IMAGE_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_DEFAULT, LTX25_SEED_DEFAULT, isLtx25Recipe, ltx25AddonLabel, ltx25SeedInput, ltx25SubmitCard, ltxAddonMode, ltxAddonUsesLora, type Ltx25AddonMode } from "@/lib/generate-ltx25";
+import { LTX25_RESOLUTIONS, LTX25_DURATION_OPTIONS, ltxAspectAllowed, ltxAspectForResolution, ltxDurationAllowed, ltxResolutionLabel, ltxProfile, type Ltx25Resolution } from "@/lib/generate-ltx25-presets";
+import { LTX25_ADDON_OPTIONS, LTX25_IMAGE_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_DEFAULT, LTX25_SEED_DEFAULT, isLtx25Recipe, ltx25AddonLabel, ltx25SeedInput, ltx25SubmitCard, ltxAddonUsesLora, type Ltx25AddonMode } from "@/lib/generate-ltx25";
 import { useLtx25Capabilities } from "./use-ltx25-ready";
-import { LtxImageStrengthControl, LtxLoraStrengthControl, LtxSmoothMotionControl } from "./ltx-controls";
+import { LtxAspectControl, LtxImageStrengthControl, LtxLoraStrengthControl, LtxSmoothMotionControl } from "./ltx-controls";
 import { ControlNote } from "./control-note";
 import { LtxTestResults } from "./ltx-test-results";
 import { isRunActive, remainingRenderEstimate, type LongformRunView } from "@/lib/generate-longform-run-state";
@@ -189,10 +189,6 @@ function isEngineJob(job: ModalJob): boolean {
 function isEngineVideoJob(job: ModalJob): boolean {
   if (isLtx25Recipe(job.recipe || "")) return true;
   return job.recipe === ENGINE_RECIPE_T2V || isMotionJob(job) || isStitchJob(job);
-}
-
-function ltxStatusLabel(addons: unknown) {
-  return ltxAddonMode(addons) === "off" ? "Spark · LTX-2.5" : `Spark · LTX-2.5 · ${ltx25AddonLabel(addons)}`;
 }
 
 function ltxSetupSentence(job: ModalJob): string | null {
@@ -2036,7 +2032,7 @@ export default function GenerateStudio() {
     mode !== "v2v" &&
     promptReady &&
     (!needImage || i2vReady);
-  const ltxControlsValid = !((mode === "t2v" || mode === "i2v") && ltxSelected) || (ltxDurationAllowed(ltxResolution, seconds) && ltxProfiles.includes(ltxProfile(ltxResolution,seconds)) && composeEnginePrompt(inference,description).length<=8000);
+  const ltxControlsValid = !((mode === "t2v" || mode === "i2v") && ltxSelected) || (ltxDurationAllowed(ltxResolution, seconds) && ltxAspectAllowed(ltxResolution, aspect) && ltxProfiles.includes(ltxProfile(ltxResolution,seconds)) && composeEnginePrompt(inference,description).length<=8000);
   const nsfwState = nsfwChipState(card);
 
   const previousLongformId = longformQueue.previous_project_id;
@@ -2070,58 +2066,16 @@ export default function GenerateStudio() {
           <h1 className="gen-title">
             Generate <em>Directed by you.</em>
           </h1>
-          <p className="gen-lede">
-            Create stills, animate a starting image, or plan a longer video. Longer clips can render on the Spark with LTX-2.5. Motion 2 also offers Modal Wan 2.2 and fal Wan 3.0 with last-frame continuity. Cinema uses Seedance or Kling on fal. Saved scenes stay available for review and export.
-          </p>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-          <nav className="gen-nav">
-            <a href="/animate">Studio</a>
-            <a href="/persona">Persona</a>
-            <a href="/hq">HQ</a>
-          </nav>
-          <span className="gen-status-pill">
-            {mode === "modal"
-              ? modalStatus?.configured
-                ? "Modal · Qwen-Image-Edit-2511"
-                : "Modal · set MODAL_TOKEN_ID"
-              : mode === "motion"
-                ? falStatus?.configured
-                  ? "fal · Wan 3.0 I2V"
-                  : "fal · set FAL_KEY"
-                : mode === "motion2"
-                  ? longformQueue.provider === "spark" ? (longformQueue.video_model === "ltx-2.5-distilled" ? ltxStatusLabel(longformQueue.ltx_addons) : "Spark · local Wan 2.2") : longformQueue.provider === "modal"
-                    ? modalStatus?.configured ? "Modal · Wan 2.2 · H100" : "Modal video unavailable"
-                    : falStatus?.configured
-                    ? "fal · Wan 3.0 longform"
-                    : "fal · set FAL_KEY"
-                : mode === "cinema"
-                  ? falStatus?.configured
-                    ? "fal · Seedance / Kling cinema"
-                    : "fal · set FAL_KEY"
-                : mode === "t2i"
-                  ? falStatus?.configured
-                    ? "fal · FLUX.1 [dev]"
-                    : "fal · set FAL_KEY"
-                  : mode === "t2v"
-                    ? ltxSelected ? ltxStatusLabel(ltxAddons) : falStatus?.configured
-                      ? "fal · Wan T2V"
-                      : "fal · set FAL_KEY"
-                    : mode === "i2v"
-                      ? ltxSelected ? ltxStatusLabel(ltxAddons) : falStatus?.configured
-                        ? "fal · Wan I2V"
-                        : "fal · set FAL_KEY"
-                      : "V2V · not wired"}
-          </span>
-        </div>
+        <nav className="gen-nav">
+          <a href="/animate">Studio</a>
+          <a href="/persona">Persona</a>
+          <a href="/hq">HQ</a>
+        </nav>
       </header>
 
       {modalAuthed === null && <p role="status">Loading saved projects…</p>}
-      {modalAuthed === false && <p className="gen-banner"><a href="/hq">Sign in to view your saved projects</a>, then return to this link.</p>}
-      {modalAuthed && (savedLongformClips.length > 0 || savedCinemaClips.length > 0) && <nav className="gen-saved-project-tabs" aria-label="Saved video projects">
-        {savedLongformClips.length > 0 && <button type="button" disabled={busy} aria-pressed={mode === "motion2"} onClick={() => chooseMode("motion2")}>Motion 2 · {savedLongformClips.length} saved clips</button>}
-        {savedCinemaClips.length > 0 && <button type="button" disabled={busy} aria-pressed={mode === "cinema"} onClick={() => chooseMode("cinema")}>Cinema · {savedCinemaClips.length} saved clips</button>}
-      </nav>}
+      {modalAuthed === false && <p className="gen-banner"><a href="/hq">Sign in at HQ</a> to generate and to open saved projects, then return here.</p>}
       {modalAuthed && mode === "motion2" && <SavedProjectClips key={`longform-${longformJobId}`} clips={savedLongformClips} title="Motion 2" busy={busy || !longformLoaded || isRunActive(backgroundRun?.status)} onApprove={id => { longformAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
       {modalAuthed && mode === "cinema" && <SavedProjectClips key={`cinema-${cinemaJobId}`} clips={savedCinemaClips} title="Cinema" busy={busy} onApprove={id => { cinemaAction("approve", { beatId: id }).catch(err => setError(String(err))); }} />}
       {previousLongformId && <p className="gen-banner">Your previously rendered project is preserved. <a href={`/generate?mode=motion2&queue=${encodeURIComponent(previousLongformId)}`}>Open previous saved clips</a></p>}
@@ -2140,27 +2094,11 @@ export default function GenerateStudio() {
             </button>
           ))}
         </div>
-        <ControlNote>Pick a working generator. The highlighted one is the one you are editing.</ControlNote>
+        <ControlNote>Pick a working generator. The highlighted one is the one you are editing. Stills use Modal. Text and Image to Video can use fal Wan or Spark LTX-2.5. Long form can use Spark, Modal Wan 2.2, or fal Wan 3.0. Cinema uses Seedance or Kling.</ControlNote>
         <details className="gen-chat-drawer">
           <summary>Director chat</summary>
           <ControlNote>Opens a chat that can fill the prompt. It does not start a render.</ControlNote>
         <section className="gen-panel gen-chat" aria-label="Director chat">
-          <div className="gen-panel-head">
-            <p className="gen-label">Chat · director</p>
-            <p className="gen-hint">
-              {mode === "modal"
-                ? "Chat fills the Modal job card (JSON kwargs). Edit the card, then Confirm/Go."
-                : mode === "motion"
-                  ? "Chat fills the motion card. Source still + motion prompt → 5s Wan I2V. Optional last-frame still = FLF2V."
-                  : mode === "motion2"
-                    ? "Chat writes one prompt per scene. Spark LTX-2.5, Modal Wan 2.2, or fal Wan 3.0 can render it. Nothing starts until you press Generate this scene or Render the filled-in scenes."
-                  : mode === "cinema"
-                    ? "Chat writes cinema beats (one VO / shot line per beat). Seedance 2.0 refs + native audio. Kling is the face-filter fallback."
-                  : mode === "v2v"
-                    ? "Video → Video is not wired. Use Motion or Image → Video."
-                    : "Chat writes Inference + Description. Generate hits fal (FLUX / Wan), HQ-gated."}
-            </p>
-          </div>
           <div className="gen-chat-log">
             {messages.length === 0 && !chatBusy && (
               <div className="gen-empty">
@@ -2207,11 +2145,6 @@ export default function GenerateStudio() {
         </details>
 
         <section className="gen-panel gen-right" aria-label="Inference, description, and engines">
-          {mode !== "modal" && mode !== "v2v" && modalAuthed === false && (
-            <p className="gen-banner gen-banner-warn">
-              Generate jobs are Jared/admin gated. Log in at /hq (or shop dashboard), then come back.
-            </p>
-          )}
           {mode === "modal" && modalStatus && !modalStatus.configured && modalAuthed && (
             <p className="gen-banner gen-banner-warn">
               Modal tokens are not set. Add MODAL_TOKEN_ID + MODAL_TOKEN_SECRET (see docs/generate-modal.md). Dry run still works.
@@ -3179,12 +3112,13 @@ export default function GenerateStudio() {
                 )}
               </div>
 
-              <p className="gen-hint">
-                {mode === "t2i" && "Prompt → fal FLUX.1 [dev] still. Safety checker off. Identity-locked Lady2 stills stay on Modal stills."}
-                {mode === "t2v" && !ltxSelected && "True text → video on fal Wan T2V. No Gemini keyframe. ≤5s, 9:16 default. Optional 0.5× remux after fal."}
-                {mode === "i2v" && !ltxSelected && "Your image + a motion prompt → ≤5s fal Wan I2V clip. The image IS the first frame (same as Motion). Optional 0.5× remux."}
-                {mode === "v2v" && "Not wired — no fal / Animate V2V path in this repo."}
-              </p>
+              {(mode === "t2i" || ((mode === "t2v" || mode === "i2v") && !ltxSelected)) && (
+                <p className="gen-hint">
+                  {mode === "t2i" && "Prompt → fal FLUX.1 [dev] still. Safety checker off. Identity-locked Lady2 stills stay on Modal stills."}
+                  {mode === "t2v" && "True text → video on fal Wan T2V. No Gemini keyframe. ≤5s, 9:16 default. Optional 0.5× remux after fal."}
+                  {mode === "i2v" && "Your image + a motion prompt → ≤5s fal Wan I2V clip. The image IS the first frame (same as Motion). Optional 0.5× remux."}
+                </p>
+              )}
 
               {(mode === "i2v" || mode === "t2v") && <>
                 <label>Video model <select value={ltxSelected ? "ltx" : "wan"} disabled={busy} onChange={e => { setLtxSelected(e.target.value === "ltx"); setSeconds(5); setI2vSlowMo(false); if (aspect !== "9:16" && aspect !== "16:9") setAspect("9:16"); }}>
@@ -3192,20 +3126,23 @@ export default function GenerateStudio() {
                   <option value="ltx" disabled={!ltxReady}>LTX-2.5 · Spark{!ltxReady ? " · unavailable" : ""}</option>
                 </select></label>
                 <ControlNote>Wan renders in the cloud. LTX-2.5 renders on your Spark and can use the local NSFW add-ons.</ControlNote>
-                {ltxSelected && <><p className="gen-hint">Local portrait or landscape clips. Higher resolution and longer clips take more time and memory. Unavailable settings have not passed validation on this Spark.</p>
+                {ltxSelected && <>
                   <fieldset disabled={busy}><legend>LTX resolution</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
-                    {LTX25_RESOLUTIONS.map(res=><button key={res} type="button" aria-pressed={ltxResolution===res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))} onClick={()=>{setLtxResolution(res);setSeconds(5);}}>{ltxResolutionLabel(res)}</button>)}
+                    {LTX25_RESOLUTIONS.map(res=><button key={res} type="button" aria-pressed={ltxResolution===res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))} onClick={()=>{setLtxResolution(res);setSeconds(5);setAspect(ltxAspectForResolution(res, aspect));}}>{ltxResolutionLabel(res)}</button>)}
                   </div></fieldset>
-                  <ControlNote>Picture size. Greyed-out sizes are not enabled on this Spark. 2K renders 1472×2560 and crops to 1440×2560.</ControlNote>
+                  <ControlNote>Picture size. Greyed-out sizes are not enabled on this Spark. 2K is portrait only, 1440×2560 after a crop from 1472×2560.</ControlNote>
+                  <LtxAspectControl value={aspect} resolution={ltxResolution} disabled={busy} label="Frame" onChange={setAspect} />
                   <fieldset disabled={busy}><legend>Clip length</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
                     {LTX25_DURATION_OPTIONS.map(n=><button key={n} type="button" aria-pressed={seconds===n} disabled={!ltxDurationAllowed(ltxResolution,n) || !ltxProfiles.includes(ltxProfile(ltxResolution,n))} onClick={()=>setSeconds(n)}>{n} seconds</button>)}
                   </div></fieldset>
                   <ControlNote>How long the clip is. Lengths this size cannot render stay locked.</ControlNote>
-                  <p className="gen-hint">{ltxResolutionLabel(ltxResolution)} · {seconds} seconds · 24 fps. 720p can be 5–20s. 1080p and 2K can be 5 or 10s. For multiple scenes, open Long form.</p>
                   <details><summary>How much detail can I describe?</summary><p>Use 4–8 concrete sentences: character appearance and clothing, one main action, location, light, camera movement, and sound. Use a reference image to help preserve a person&apos;s appearance; consistency is not guaranteed across scenes.</p><p>{composeEnginePrompt(inference,description).length.toLocaleString()} / 8,000 characters. The model reads at most 1,024 tokens (word pieces); oversized prompts are rejected before GPU rendering, rather than silently shortened. Put the most important details first.</p></details>
-                  <details className="gen-advanced">
-                  <summary>Advanced</summary>
-                  <ControlNote>LoRA strength, image lock, smooth motion, seed, and audio. Closed uses the defaults.</ControlNote>
+                </>}
+              </>}
+              <details className="gen-advanced">
+                <summary>Advanced</summary>
+                <ControlNote>{(mode === "t2v" || mode === "i2v") && ltxSelected ? "LoRA, image lock, smooth motion, audio, seed, and extra notes. Closed uses the defaults." : "Extra prompt notes, and Wan slow motion when you are not on LTX. Closed keeps the current values."}</ControlNote>
+                {(mode === "t2v" || mode === "i2v") && ltxSelected && <>
                   <label>LTX add-ons <select aria-label="LTX add-ons" value={ltxAddons} disabled={busy} onChange={e => setLtxAddons(e.target.value as Ltx25AddonMode)}>
                     {LTX25_ADDON_OPTIONS.map((option) => <option key={option.value} value={option.value} disabled={option.value !== "off" && !ltxAddonReady}>{option.label}{option.value !== "off" && !ltxAddonReady ? " · needs worker update" : ""}</option>)}
                   </select></label>
@@ -3243,11 +3180,7 @@ export default function GenerateStudio() {
                     </div>
                   </label>
                   <ControlNote>The number that repeats a composition. Random seed picks a new one. Default is 42.</ControlNote>
-                  </details></>}
-              </>}
-              <details className="gen-advanced">
-                <summary>Advanced</summary>
-                <ControlNote>Extra prompt notes, and Wan slow motion when you are not on LTX. Closed keeps the current values.</ControlNote>
+                </>}
                 <div>
                   <p className="gen-label">Extra notes</p>
                   <ControlNote>Extra notes for identity, outfit, camera, and limits. Generate reads this together with the prompt.</ControlNote>
@@ -3263,22 +3196,22 @@ export default function GenerateStudio() {
                   <SlowMoChip on={i2vSlowMo} disabled={busy} onToggle={() => setI2vSlowMo((v) => !v)} />
                 )}
               </details>
-              {(mode === "t2v" || mode === "i2v") && <LtxTestResults />}
+              {(mode === "t2v" || mode === "i2v") && ltxSelected && <LtxTestResults />}
 
-              {mode === "v2v" ? (
-                <p className="gen-hint">
-                  Switch to <b>Image → Video</b> or <b>Motion</b>. Generate is disabled on this tab.
-                </p>
-              ) : (
+              {mode === "v2v" ? null : (
                 <div className="gen-row">
-                  <label>Frame shape
-                  <select className="gen-select" aria-label="Frame shape" value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={busy}>
-                    <option value="9:16">9:16 vertical</option>
-                    <option value="16:9">16:9 wide</option>
-                    <option value="1:1" disabled={ltxSelected && (mode === "t2v" || mode === "i2v")}>1:1 square</option>
-                  </select>
-                  </label>
-                  <ControlNote>Vertical, wide, or square. LTX only does vertical or wide.</ControlNote>
+                  {!((mode === "t2v" || mode === "i2v") && ltxSelected) && (
+                    <>
+                      <label>Frame shape
+                      <select className="gen-select" aria-label="Frame shape" value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={busy}>
+                        <option value="9:16">9:16 vertical</option>
+                        <option value="16:9">16:9 wide</option>
+                        <option value="1:1">1:1 square</option>
+                      </select>
+                      </label>
+                      <ControlNote>Vertical, wide, or square.</ControlNote>
+                    </>
+                  )}
                   {mode !== "t2i" && !((mode === "t2v" || mode === "i2v") && ltxSelected) && (
                     <label className="gen-ltx-strength" style={{ fontSize: 13, color: "var(--gen-muted)" }}>
                       Clip length

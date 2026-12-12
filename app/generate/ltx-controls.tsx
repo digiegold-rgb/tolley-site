@@ -9,6 +9,7 @@ import {
   formatLtxStrength,
   snapLtxStrength,
 } from "@/lib/generate-ltx25";
+import { LTX25_2K_WIDE_ERROR, ltxAspectAllowed } from "@/lib/generate-ltx25-presets";
 import { ControlNote } from "./control-note";
 
 function StrengthSlider({
@@ -44,6 +45,43 @@ function StrengthSlider({
         onChange={(event) => onChange(snapLtxStrength(Number(event.target.value), min, max, step))}
       />
     </label>
+  );
+}
+
+export function LtxAspectControl({
+  value,
+  resolution,
+  disabled,
+  label = "Frame",
+  portraitName = "9:16 vertical",
+  wideName = "16:9 wide",
+  onChange,
+}: {
+  value: string;
+  resolution: string;
+  disabled?: boolean;
+  label?: string;
+  portraitName?: string;
+  wideName?: string;
+  onChange: (aspect: "9:16" | "16:9") => void;
+}) {
+  const wideBlocked = !ltxAspectAllowed(resolution, "16:9");
+  return (
+    <div className="gen-aspect" role="group" aria-label={label}>
+      <span className="gen-aspect-label" aria-hidden="true">{label}</span>
+      <button type="button" aria-pressed={value === "9:16"} aria-label={portraitName} disabled={disabled} onClick={() => onChange("9:16")}>9:16</button>
+      <button
+        type="button"
+        aria-pressed={value === "16:9" && !wideBlocked}
+        aria-disabled={wideBlocked || undefined}
+        aria-label={wideName}
+        disabled={disabled}
+        onClick={() => { if (!wideBlocked) onChange("16:9"); }}
+      >16:9</button>
+      <ControlNote>
+        {wideBlocked ? LTX25_2K_WIDE_ERROR : "Portrait 9:16 or wide 16:9. This shape is sent with the job."}
+      </ControlNote>
+    </div>
   );
 }
 

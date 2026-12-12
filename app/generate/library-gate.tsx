@@ -68,9 +68,7 @@ export function GenerateLibraryGate({
   return (
     <div className="gen-library-gate" data-testid="generate-library-gate">
       <div className="gen-library-bar">
-        <p className="gen-library-status">
-          {unlocked ? "Library unlocked" : "Library locked"}
-        </p>
+        {unlocked ? null : <p className="gen-library-status">Library locked</p>}
         {unlocked ? (
           <button
             type="button"

@@ -160,10 +160,12 @@ shows them as unavailable. This is a local capability list, not the hosted LTX
 API's maximum. Never enable a profile solely from the hosted support matrix.
 Offered pairs are 720p at 5, 10, 15, or 20 seconds, and 1080p or 2K at 5 or 10
 seconds. Anything else is locked in the UI and rejected by the API and the
-worker. Native 1080p renders at 1920×1088 then crops to 1920×1080. 2K renders
-at 2560×1472 then crops to 2560×1440; portrait swaps those, so a vertical 2K
-file is 1472×2560 cropped to 1440×2560. The old 4K and 4K-upscale options are
-gone. Portrait swaps the dimensions. Frame count is `24 * seconds + 1`; the
+worker. Native 1080p renders at 1920×1088 then crops to 1920×1080. 720p and
+1080p also offer 16:9, which uses the landscape pair (1280×768 cropped to
+1280×720, and 1920×1088 cropped to 1920×1080). 2K is portrait only: it renders
+1472×2560 and crops to 1440×2560. Wide 2K was not accepted on this Spark, so a
+2K job with aspect 16:9 is rejected before the GPU. The old 4K and 4K-upscale
+options are gone. Frame count is `24 * seconds + 1`; the
 final file trims to the requested duration.
 
 Big jobs are 2K at either length, 1080p at 10 seconds, and 720p at 15 or 20

@@ -1393,8 +1393,10 @@
     color: #fff;
   }
 
-  /* :disabled also covers buttons inside a disabled fieldset. */
-  &:disabled {
+  /* :disabled also covers buttons inside a disabled fieldset.
+     aria-disabled stays focusable so the reason tooltip can open. */
+  &:disabled,
+  &[aria-disabled="true"] {
     opacity: 1;
     color: var(--gen-muted);
     background: #100e1c;
@@ -1402,6 +1404,18 @@
     box-shadow: none;
     cursor: not-allowed;
   }
+}
+
+.gen-aspect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.gen-aspect-label {
+  font-size: 13px;
+  color: var(--gen-muted);
 }
 
 .gen-root :where(button, summary, select, a, input, textarea):focus-visible {
@@ -1573,6 +1587,11 @@
   border: 1px solid var(--gen-ctl-border);
   border-radius: 12px;
   background: var(--gen-ctl-bg);
+}
+
+.gen-mode-picker:hover + .gen-tip > .gen-tip-bubble,
+.gen-mode-picker:focus-within + .gen-tip > .gen-tip-bubble {
+  display: block;
 }
 
 .gen-chat-drawer {

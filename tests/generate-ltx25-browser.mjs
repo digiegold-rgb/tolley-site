@@ -49,12 +49,16 @@ try {
   await page.getByLabel('Video model').selectOption('ltx');
   await page.getByLabel('Generate audio', { exact: true }).check();
   await page.locator('.gen-box-inference').fill('A wooden boat drifts.');
+  await page.getByRole('button',{name:'16:9 wide',exact:true}).click();
+  await page.getByRole('button',{name:'2K · 1440×2560',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'16:9 wide',exact:true}).getAttribute('aria-disabled'),'true');
   await page.getByRole('button',{name:'1080p · native',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'10 seconds',exact:true}).isEnabled(),false);
   assert.equal(await page.getByRole('button',{name:'15 seconds',exact:true}).isEnabled(),false);
   assert.equal(await page.getByRole('button',{name:'20 seconds',exact:true}).isEnabled(),false);
   assert.equal(await page.getByRole('button',{name:'2K · 1440×2560',exact:true}).isEnabled(),true);
   assert.equal(await page.getByRole('button',{name:'4K · native',exact:true}).count(),0);
+  await page.getByRole('button',{name:'16:9 wide',exact:true}).click();
   await page.getByRole('button',{name:'5 seconds',exact:true}).click();
   await page.getByLabel('LTX seed').fill('7');
   const submitted = page.waitForResponse(response => response.url().endsWith('/api/generate/ltx25') && response.request().method() === 'POST');
@@ -63,6 +67,7 @@ try {
   const created = (await response.json()).job; ids.push(created.id);
   const stored = await db.generateJob.findUniqueOrThrow({where:{id:created.id}});
   assert.equal(stored.cardJson.resolution,"1080p");
+  assert.equal(stored.cardJson.aspect,"16:9");
   assert.equal(stored.cardJson.seed, 7);
   const bytes = await readFile('/home/jelly/ltx25-validation/landscape-5s.mp4');
   await page.route(`**/api/generate/jobs/${created.id}/image?*`, route => route.fulfill({ contentType: 'video/mp4', body: bytes }));
