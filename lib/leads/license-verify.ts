@@ -48,6 +48,7 @@ let auraTokens = {
 
 async function refreshAuraTokens(): Promise<boolean> {
   const res = await fetch(MO_SEARCH_PAGE, {
+    signal: AbortSignal.timeout(8000),
     headers: { "User-Agent": UA },
     cache: "no-store",
   });
@@ -103,6 +104,7 @@ async function moApexCall(
     `&aura.token=null`;
 
   const res = await fetch(MO_AURA_URL, {
+    signal: AbortSignal.timeout(8000),
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",

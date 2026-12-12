@@ -8,6 +8,10 @@ datasource db {
 }
 
 model User {
+  tagentWorkspace TagentWorkspace?
+  tagentVerification TagentVerification?
+  tagentEntries TagentEntry[]
+  tagentKeys TagentKey[]
   propertyResearchNotes PropertyResearchNote[]
   propertyMatchReviews PropertyMatchReview[]
   clientDossiers HousingClientDossier[]
@@ -7563,4 +7567,137 @@ model MlsDirectorySync {
   checkedAt DateTime? @db.Timestamptz
   publishedAt DateTime? @db.Timestamptz
   error String?
+}
+
+// Private T-Agent workspace. Ownership never comes from request bodies.
+model TagentWorkspace {
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  userId String @id
+  createdAt DateTime @default(now())
+}
+model TagentVerification {
+  verificationSource String @default("roster")
+  directoryMemberId String?
+  directoryFingerprint String?
+  challenges TagentEmailChallenge[]
+  autoApprovalBlocked Boolean @default(false)
+  approvalMethod String @default("manual")
+  approvedRosterId String?
+  verifiedAt DateTime?
+
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  userId String @id
+  legalName String
+  agentEmail String
+  licenseState String
+  licenseNumber String
+  status String @default("pending")
+  registryEvidence Json?
+  identityConfirmed Boolean @default(false)
+  emailConfirmed Boolean @default(false)
+  heartlandConfirmed Boolean @default(false)
+  licenseConfirmed Boolean @default(false)
+  notes String @default("")
+  reviewedBy String?
+  revision Int @default(1)
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}
+model TagentEntry {
+  parent TagentEntry? @relation("EntryTree",fields:[parentId,userId],references:[id,userId],onDelete:Restrict,onUpdate:Restrict)
+  children TagentEntry[] @relation("EntryTree")
+  @@unique([id,userId])
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  id String @id @default(cuid())
+  userId String
+  parentId String?
+  kind String
+  name String
+  content Bytes?
+  mimeType String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId, parentId])
+}
+model TagentAudit {
+  id String @id @default(cuid())
+  userId String
+  actorId String
+  action String
+  evidence Json
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}
+model TagentKey {
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  id String @id @default(cuid())
+  userId String
+  hash String @unique
+  name String
+  write Boolean @default(false)
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+  @@index([userId])
+}
+
+// Owner-uploaded complete roster snapshots; applicants cannot edit them.
+model TagentRosterBatch {
+  id String @id @default(cuid())
+  source String
+  checksum String
+  importedBy String
+  createdAt DateTime @default(now())
+  records TagentRosterRecord[]
+}
+model TagentRosterControl {
+  id String @id @default("active")
+  batchId String?
+}
+model TagentRosterRecord {
+  id String @id @default(cuid())
+  batch TagentRosterBatch @relation(fields:[batchId], references:[id], onDelete:Cascade)
+  batchId String
+  legalName String
+  normalizedName String
+  agentEmail String
+  licenseState String
+  licenseNumber String
+  brokerage String
+  heartlandMemberId String?
+  membershipStatus String
+  emailType String
+  lastUpdated DateTime
+  @@unique([batchId, licenseState, licenseNumber])
+  @@index([batchId, agentEmail])
+}
+model TagentEmailChallenge {
+  source String @default("roster")
+  fingerprint String?
+  id String @id @default(cuid())
+  verification TagentVerification @relation(fields:[userId], references:[userId], onDelete:Cascade)
+  userId String
+  revision Int
+  rosterRecordId String
+  batchId String
+  tokenHash String @unique
+  expiresAt DateTime
+  deliveredAt DateTime?
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}
+model TagentLicenseClaim {
+  licenseState String
+  licenseNumber String
+  userId String
+  createdAt DateTime @default(now())
+  @@id([licenseState,licenseNumber])
+  @@index([userId])
+}
+
+model TagentDirectoryClaim {
+  memberId String @id
+  userId String
+  createdAt DateTime @default(now())
+  @@index([userId])
 }
