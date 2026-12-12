@@ -8,8 +8,8 @@ import { withLongformLock } from "./generate-longform-lock";
 import { motionSourceBytes } from "./generate-modal-video";
 import { persistJobMp4s } from "./generate-output-persist";
 import { syncLongformFromChild } from "./generate-longform-advance";
-import { LTX25_HEARTBEAT, LTX25_RECIPES, ltx25CardSchema } from "./generate-ltx25";
-import { ltx25BigJob, ltxDurationAllowed } from "./generate-ltx25-presets";
+import { LTX25_HEARTBEAT, LTX25_RECIPES, ltx25CardSchema, ltx25Validation } from "./generate-ltx25";
+import { ltx25BigJob } from "./generate-ltx25-presets";
 import { SPARK_VIDEO_RECIPE } from "./generate-video-provider";
 
 const exec = promisify(execFile);
@@ -262,8 +262,9 @@ export async function tickLtx25Jobs(overrides: Partial<typeof production> = {}) 
       const saved = await prisma.generateJob.update({ where: { id: next.id }, data: { status: "failed", error: String(error).slice(0, 1000), completedAt: new Date() } });
       await deps.sync(saved); return;
     }
-    if (!ltxDurationAllowed(card.resolution, card.seconds)) {
-      const saved = await prisma.generateJob.update({ where: { id: next.id }, data: { status: "failed", error: "That LTX size and length is not offered.", completedAt: new Date() } });
+    const refusal = ltx25Validation(card);
+    if (refusal) {
+      const saved = await prisma.generateJob.update({ where: { id: next.id }, data: { status: "failed", error: refusal, completedAt: new Date() } });
       await deps.sync(saved); return;
     }
     const big = ltx25BigJob(card.resolution, card.seconds);

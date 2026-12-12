@@ -47,6 +47,32 @@ function StrengthSlider({
   );
 }
 
+export function LtxAspectControl({
+  value,
+  disabled,
+  label = "Frame",
+  portraitName = "9:16 vertical",
+  wideName = "16:9 wide",
+  onChange,
+}: {
+  value: string;
+  resolution?: string;
+  disabled?: boolean;
+  label?: string;
+  portraitName?: string;
+  wideName?: string;
+  onChange: (aspect: "9:16" | "16:9") => void;
+}) {
+  return (
+    <div className="gen-aspect" role="group" aria-label={label}>
+      <span className="gen-aspect-label" aria-hidden="true">{label}</span>
+      <button type="button" aria-pressed={value === "9:16"} aria-label={portraitName} disabled={disabled} onClick={() => onChange("9:16")}>9:16</button>
+      <button type="button" aria-pressed={value === "16:9"} aria-label={wideName} disabled={disabled} onClick={() => onChange("16:9")}>16:9</button>
+      <ControlNote>Portrait 9:16 or wide 16:9, including 2K. This shape is sent with the job.</ControlNote>
+    </div>
+  );
+}
+
 export function LtxLoraStrengthControl({
   value,
   disabled,

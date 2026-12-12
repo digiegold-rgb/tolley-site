@@ -28,10 +28,13 @@ try{
  assert.match(await page.getByTestId('motion2-estimate').textContent(),/\$0\.00 cloud render fee/);
  await page.getByRole('button',{name:'Add 5 scenes',exact:true}).click();
  await page.waitForFunction(()=>document.querySelectorAll('.gen-longform-prompt').length===7);
- await page.getByLabel('New LTX scene resolution').selectOption('1080p');
+ await page.getByLabel('Clip 2 LTX resolution').selectOption('1080p');
+ await page.getByRole('button',{name:'Clip 2 16:9',exact:true}).click();
  await page.getByLabel('Clip 2 seed').fill('11');
  await page.waitForFunction(() => document.querySelector('[aria-label="Clip 2 seed"]')?.value === '11');
- await page.getByRole('button',{name:'Apply LTX settings to unrendered scenes',exact:true}).click();
+ const sceneSaved=page.waitForResponse(r=>r.url().endsWith('/api/generate/longform')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='save');
+ await page.getByLabel('New LTX scene resolution').selectOption('1080p');
+ assert.equal((await sceneSaved).status(),200);
  await page.waitForFunction(()=>document.querySelector('[aria-label="Clip 2 LTX resolution"]')?.value==='1080p');
  // Save through the same API used by autosave; inspect preserved approval and new settings.
  await page.waitForTimeout(2200);
@@ -40,13 +43,16 @@ try{
  assert.equal(expanded.cardJson.beats[0].job_id,'old-saved-clip');
  assert.equal(expanded.cardJson.beats[0].seed,0);
  assert.equal(expanded.cardJson.beats[1].ltx_resolution,'1080p');
+ assert.equal(expanded.cardJson.beats[1].aspect,'16:9');
  assert.equal(expanded.cardJson.beats[1].seed,11);
  const beforeRandom = await page.getByLabel('Clip 2 seed').inputValue();
  await page.getByRole('button', { name: 'Random seed for clip 2' }).click();
  await page.waitForFunction(prev => document.querySelector('[aria-label="Clip 2 seed"]')?.value !== prev, beforeRandom);
  const randomized = await page.getByLabel('Clip 2 seed').inputValue();
- await page.getByRole('button',{name:'Apply LTX settings to unrendered scenes',exact:true}).click();
- await page.waitForTimeout(2200);
+ const randomSaved=page.waitForResponse(r=>r.url().endsWith('/api/generate/longform')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='save');
+ await page.getByLabel('New LTX scene resolution').selectOption('720p');
+ assert.equal((await randomSaved).status(),200);
+ await page.waitForTimeout(200);
  const afterRandom=await db.generateJob.findUniqueOrThrow({where:{id}});
  assert.equal(String(afterRandom.cardJson.beats[1].seed), randomized);
  assert.equal(afterRandom.cardJson.beats[0].job_id,'old-saved-clip');

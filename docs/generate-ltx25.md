@@ -160,10 +160,14 @@ shows them as unavailable. This is a local capability list, not the hosted LTX
 API's maximum. Never enable a profile solely from the hosted support matrix.
 Offered pairs are 720p at 5, 10, 15, or 20 seconds, and 1080p or 2K at 5 or 10
 seconds. Anything else is locked in the UI and rejected by the API and the
-worker. Native 1080p renders at 1920×1088 then crops to 1920×1080. 2K renders
-at 2560×1472 then crops to 2560×1440; portrait swaps those, so a vertical 2K
-file is 1472×2560 cropped to 1440×2560. The old 4K and 4K-upscale options are
-gone. Portrait swaps the dimensions. Frame count is `24 * seconds + 1`; the
+worker. Native 1080p renders at 1920×1088 then crops to 1920×1080. 720p,
+1080p, and 2K also offer 16:9. Wide 720p renders 1280×768 and crops to
+1280×720. Wide 1080p renders 1920×1088 and crops to 1920×1080. Wide 2K renders
+2560×1472 and crops to 2560×1440. Portrait swaps those pairs, so a vertical 2K
+file is 1472×2560 cropped to 1440×2560. The frame is not part of the size
+profile: `2k:5` and `2k:10` accept either shape, and both lengths are big jobs.
+The old 4K and 4K-upscale
+options are gone. Frame count is `24 * seconds + 1`; the
 final file trims to the requested duration.
 
 Big jobs are 2K at either length, 1080p at 10 seconds, and 720p at 15 or 20
