@@ -126,14 +126,15 @@ def url_for(extra):
     return ENDPOINT + "?" + urlencode({"$filter": "OriginatingSystemName eq 'hmls'" + extra, "$top": 1000})
 
 
-def valid_url(url):
+def valid_url(url, resource="Property"):
     u = urlparse(url)
     return (u.scheme == "https" and u.hostname == "api.mlsgrid.com"
             and u.port in (None, 443) and not u.username and not u.password
-            and u.path == "/v2/Property")
+            and resource in ("Property", "Member", "Office")
+            and u.path == "/v2/" + resource)
 
 
-def fetch(db, session, url):
+def fetch(db, session, url, resource="Property"):
     # Every request/retry shares this lock, including manual callers of fetch().
     # The investor worker has no MLS credential or direct request path.
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -141,11 +142,11 @@ def fetch(db, session, url):
         (STATE / "api.lock").chmod(0o600)
         fcntl.flock(lock, fcntl.LOCK_EX)
         ensure_api_enabled()
-        return _fetch(db, session, url)
+        return _fetch(db, session, url, resource)
 
 
-def _fetch(db, session, url):
-    if not valid_url(url):
+def _fetch(db, session, url, resource="Property"):
+    if not valid_url(url, resource):
         raise RuntimeError("Unexpected pagination URL")
     for attempt in range(4):
         ensure_api_enabled()
@@ -204,7 +205,7 @@ def _fetch(db, session, url):
         if not isinstance(data.get("value"), list):
             raise RuntimeError("MLS response has no property array")
         nxt = data.get("@odata.nextLink")
-        if nxt and (not valid_url(nxt) or nxt == url):
+        if nxt and (not valid_url(nxt, resource) or nxt == url):
             raise RuntimeError("Invalid or repeating pagination link")
         return data
 
@@ -371,9 +372,73 @@ def run():
     print(json.dumps(receipt),flush=True)
 
 
+
+def verify_members():
+    """Owner-requested roster capability audit; retain aggregate evidence only.
+
+    Uses the listing worker's shared provider lock, budgets, pause and website
+    authorization. Never writes listing records/cursors or schedules outreach.
+    """
+    os.umask(0o077)
+    ensure_api_enabled()
+    db = connect(STATE / "listings.sqlite3")
+    cfg = dotenv_values(Path.home() / ".config/tolley-mls/grid.env")
+    if not cfg.get("MLS_GRID_TOKEN"):
+        raise RuntimeError("Dedicated MLS credential missing")
+    session = requests.Session()
+    session.headers.update({"Authorization": "Bearer " + cfg["MLS_GRID_TOKEN"],
+                            "Accept-Encoding": "gzip", "User-Agent": "TolleyIO-Spark/1.0"})
+    url = "https://api.mlsgrid.com/v2/Member?" + urlencode({
+        "$filter": "OriginatingSystemName eq 'hmls' and MlgCanView eq true", "$top": 1000})
+    result = {"startedAt": stamp(now()), "resource": "Member", "state": "running", "pages": 0,
+              "records": 0, "recordsWithEmail": 0}
+    fields, populated, statuses = Counter(), Counter(), Counter()
+    emails, member_ids, seen_urls = set(), set(), set()
+    try:
+        while url and result["pages"] < 30:
+            if url in seen_urls:
+                raise RuntimeError("Repeated Member page")
+            seen_urls.add(url)
+            data = fetch(db, session, url, resource="Member")
+            for row in data["value"]:
+                if row.get("OriginatingSystemName") != "hmls" or row.get("MlgCanView") is not True:
+                    continue
+                result["records"] += 1
+                member_ids.add(row.get("MemberKey") or row.get("MemberMlsId"))
+                fields.update(row.keys())
+                populated.update(k for k,v in row.items() if v is not None and v != "")
+                email = str(row.get("MemberEmail") or "").strip().lower()
+                if email:
+                    result["recordsWithEmail"] += 1
+                    emails.add(email)
+                statuses[str(row.get("MemberStatus") or "Unknown")] += 1
+            result["pages"] += 1
+            url = data.get("@odata.nextLink")
+            print(json.dumps({"memberPages":result["pages"], "memberRecords":result["records"],
+                              "recordsWithEmail":result["recordsWithEmail"]}), flush=True)
+        result["state"] = "partial" if url else "complete"
+    except Exception as exc:
+        result.update(state="error", error=str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__)
+        raise
+    finally:
+        result.update(finishedAt=stamp(now()), uniqueMemberIds=len(member_ids - {None}),
+                      uniqueEmailValues=len(emails), fieldPresence=dict(fields),
+                      populatedFields=dict(populated), memberStatuses=dict(statuses))
+        save(STATE / "member-access-verification.json", result)
+        session.close()
+        db.close()
+    print(json.dumps(result), flush=True)
+
+
 if __name__ == "__main__":
     try:
-        run()
+        import sys
+        if sys.argv[1:] == ["--verify-members"]:
+            verify_members()
+        elif sys.argv[1:]:
+            raise RuntimeError("Unknown worker command")
+        else:
+            run()
     except Exception as exc:
         print(json.dumps({"state":"error","error":str(exc) if isinstance(exc,RuntimeError) else type(exc).__name__}),flush=True)
         raise SystemExit(1)

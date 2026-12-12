@@ -3,6 +3,7 @@ import { createHmac, randomBytes, scryptSync } from 'node:crypto';
 
 export function requireIsolatedServer(base) {
   const database = new URL(process.env.DATABASE_URL || 'postgresql://invalid');
+  const directory = base === "http://localhost:3089" && database.port === "55449" && database.pathname === "/tolley_directory_test";
   const foreclosure = ["http://127.0.0.1:3072", "http://localhost:3072"].includes(base) && database.port === "55472" && /^\/tolley_foreclosure_test(?:_[a-z0-9_]+)?$/.test(database.pathname);
   const housing = ['http://127.0.0.1:3059', 'http://localhost:3059'].includes(base) && database.port === '55473' && database.pathname === '/postgres';
   const seller = ['http://127.0.0.1:3087','http://localhost:3087'].includes(base) && database.port === '55476' && database.pathname === '/tolley_seller_acquisition';
@@ -14,7 +15,7 @@ export function requireIsolatedServer(base) {
   const stock = base === 'http://localhost:3059' && database.port === '55449' && database.pathname === '/tolley_stock_test';
   const hauls = ['http://127.0.0.1:3029','http://localhost:3029'].includes(base) && database.port === '55449' && database.pathname === '/tolley_live_growth_test';
   const growth = ["http://127.0.0.1:3026","http://localhost:3026"].includes(base) && database.port === "55438" && database.pathname === "/tolley_growth_hq_test";
-  if (database.hostname !== '127.0.0.1' || (!customers && !revenue && !discovery && !stock && !hauls && !growth && !company && !foreclosure && !housing && !acquisition && !seller)) {
+  if (database.hostname !== '127.0.0.1' || (!directory && !customers && !revenue && !discovery && !stock && !hauls && !growth && !company && !foreclosure && !housing && !acquisition && !seller)) {
     throw new Error('Disposable localhost app/database required');
   }
 }

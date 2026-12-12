@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import AdminTabs from "@/components/leads/admin/AdminTabs";
@@ -28,7 +29,7 @@ export default async function AdminPage() {
           Billing, integrations, MLS auth, farm settings, analytics, workflow automation, and market intel.
         </p>
       </div>
-      {await ownerToolSession() ? <MlsGridStop /> : null}
+      {await ownerToolSession() ? <><MlsGridStop /><Link href="/leads/admin/agents" className="block rounded-2xl border border-blue-400/30 bg-blue-500/10 p-6"><h2 className="text-lg font-semibold">Agent Directory</h2><p className="mt-2 text-sm text-white/60">Search Heartland agents by name, email, phone, license or brokerage. Updated daily.</p></Link></> : null}
       <AdminTabs />
     </div>
   );

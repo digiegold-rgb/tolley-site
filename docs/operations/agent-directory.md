@@ -1,0 +1,13 @@
+# Private Heartland agent directory
+
+Owner/MFA-only `/leads/admin/agents`, linked from Admin. Search endpoint uses the same owner authorization, no-store responses and 50-row pages. Contacts never enter customer leads or public property interfaces. Missing license/phone fields remain unknown; license strings are not independent verification.
+
+`ops/spark/mls-grid/directory.py` runs after the existing replica service. It checks daily eligibility after 06:00 America/Chicago, or runs immediately with `--force`. Member/Office requests exclusively use installed `worker.fetch`, its shared listing usage ledger, lock, website permission and pause. Default listing requests remain restricted to Property; other resources require explicit selection. No new token consumer, timer or automatic Start is created.
+
+Local allowlisted Member/Office rows and independent checkpoints live in private `~/mls-grid/state/directory.sqlite3`. Each resource stages changes before replacing its completed rows. Revocations immediately remove existing/staged data; error publication propagates known removals with the previous completion timestamp. Interrupted runs replay from the completed checkpoint minus five minutes. After six days without a completed resource update, rebuild and reconcile it. Rebuilds and individual runs are bounded at 100 pages per resource.
+
+Publication follows the existing Spark private database publisher pattern using protected publication.env, rather than introducing a new network ingestion credential. `publish-agent-directory.ts` atomically replaces dedicated directory tables, rejects older snapshots and validates an allowlist. No MLS token is passed to publication or the web app. Failed publication does not mark the daily run successful. Only aggregate counts enter logs. Current contacts are retained; no contact-history feature or export is provided.
+
+Migration: 20261212070000_agent_directory. Runtime defaults to this feature checkout; set MLS_DIRECTORY_ROOT to a deployed checkout containing the publisher when relocating. Install a systemd service drop-in with an ignored-failure ExecStartPost invoking directory.py, so directory errors do not break listing publication. Existing Stop stops the parent service including its directory process, and every provider request rechecks permission. No scheduler restart or hold removal is required to add the drop-in.
+
+Validation: offline replica/control/member/directory tests; isolated PostgreSQL integration in tests/agent-directory.ts; real sign-in/MFA, desktop/mobile and search in tests/agent-directory-browser.mjs. Both integration suites require the disposable database on 127.0.0.1:55449/tolley_directory_test; browser app is localhost:3089.
