@@ -1,5 +1,6 @@
  'use client';
 import {useEffect,useState} from 'react';
+import {useLiveSearch} from '@/lib/hooks/use-live-search';
 import {useSearchParams} from 'next/navigation';
 import {criteriaSchema} from '@/lib/leads/property-research-types';
 import Link from 'next/link';
@@ -7,14 +8,14 @@ import {MapView} from '@/components/property-intelligence/research-workspace';
 import {COUNTIES} from '@/lib/property-intelligence/model';
 import type {PropertyFact,Criteria} from '@/lib/leads/property-research-types';
 const endpoint='/api/leads/property-intelligence';
-async function read(params:Record<string,string>){const r=await fetch(endpoint+'?'+new URLSearchParams(params),{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||'Research unavailable');return d;}
+async function read(params:Record<string,string>,signal?:AbortSignal){const r=await fetch(endpoint+'?'+new URLSearchParams(params),{cache:'no-store',signal});const d=await r.json();if(!r.ok)throw Error(d.error||'Research unavailable');return d;}
 async function write(value:unknown){const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});const d=await r.json();if(!r.ok)throw Error(d.error||'Could not save');return d;}
 type Workspace={job:{checkedAt:string|null;state:string}|null;links:{id:string;leadId:string;kind:string;property:PropertyFact}[];watches:{id:string;label:string;enabled:boolean;status:string;checkedAt:string|null;criteria:Criteria;leadId:string|null}[];events:{id:string;kind:string;createdAt:string}[];leads:{id:string;ownerName:string|null;listing:{address:string}|null}[];availability:{fresh:boolean;checkedAt:string|null}};
 const when=(v:string|null)=>v?new Date(v).toLocaleString():'Not checked';
 function Card({p,onOpen}:{p:PropertyFact;onOpen:(p:PropertyFact)=>void}){return <button onClick={()=>onOpen(p)} className="block w-full rounded-xl border border-sky-200 bg-white p-4 text-left text-slate-900"><strong>{p.address}</strong><span className="block text-sm text-slate-600">{p.city||'City unverified'} · {p.ownerType} · {p.disposition.replaceAll('_',' ')}</span><span className="block text-sm">{p.taxPriority?'Verified unpaid tax years: '+p.taxPriority:'Tax delinquency unknown'} · {p.permitCount} permit records</span><span className="block text-xs mt-1">Price / budget fit unknown · financing {p.financing}</span></button>;}
 export default function PropertyResearch({leadId,compact=false,initialId}:{leadId?:string;compact?:boolean;initialId?:string}){
  const params=useSearchParams();
- const parsedCriteria=(()=>{try{return criteriaSchema.safeParse(JSON.parse(params.get('criteria')||'{}'));}catch{return null;}})();
+ const parsedCriteria=(()=>{try{return criteriaSchema.safeParse(JSON.parse(params.get('criteria')||(compact?'{}':'{"mode":"inventory"}')));}catch{return null;}})();
  const initialCriteria=parsedCriteria?.success?parsedCriteria.data:criteriaSchema.parse({});
  const editId=params.get('editId');
  const [totals,setTotals]=useState<{all:number;marketed:number;research:number}|null>(null);
@@ -25,9 +26,13 @@ export default function PropertyResearch({leadId,compact=false,initialId}:{leadI
  const load=()=>read({action:'workspace',...(leadId?{leadId}:{})}).then(setData);
  useEffect(()=>{load().catch(e=>setError(e.message));},[leadId]); // eslint-disable-line react-hooks/exhaustive-deps
  const perform=async(fn:()=>Promise<unknown>,message:string)=>{setBusy(true);setError('');try{await fn();setStatus(message);await load();}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
- const search=async(next='')=>{if(!compact){const url=new URL(window.location.href);url.searchParams.set('criteria',JSON.stringify(criteria));window.history.replaceState(null,'',url);}setBusy(true);setError('');try{const d=await read({action:'search',criteria:JSON.stringify(criteria),cursor:next});setItems(d.items);setCursor(d.nextCursor);setStatus(d.notice);}catch(e){setError((e as Error).message);}finally{setBusy(false);}};
+ const live=useLiveSearch(JSON.stringify(criteria),async(signal,next)=>{
+  if(!compact){const url=new URL(window.location.href);url.searchParams.set('criteria',JSON.stringify(criteria));window.history.replaceState(null,'',url);}
+  return read({action:'search',criteria:JSON.stringify(criteria),cursor:next},signal);
+ },d=>{setItems(d.items);setCursor(d.nextCursor);setStatus(d.notice);},!compact&&criteriaSchema.safeParse(criteria).success);
+ const search=live.run;
+
  const open=async(p:PropertyFact)=>{if(!compact){const url=new URL(window.location.href);url.searchParams.set('propertyId',p.id);window.history.replaceState(null,'',url);}setSelected(p);setEvidence(null);try{const d=await read({action:'detail',id:p.id});setSelected(d.property);setEvidence(d);}catch(e){setSelected(null);setError((e as Error).message);}};
- useEffect(()=>{if(params.get('criteria')&&!compact)void search();},[]); // eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{if(initialId)open({id:initialId} as PropertyFact);},[initialId]); // eslint-disable-line react-hooks/exhaustive-deps
  const input='rounded-lg border border-sky-200 bg-white p-3 text-slate-900 min-w-0';
  return <section className="rounded-2xl bg-sky-50 p-4 sm:p-6 text-slate-900 space-y-5" aria-label="T-Agent property intelligence">
@@ -36,7 +41,7 @@ export default function PropertyResearch({leadId,compact=false,initialId}:{leadI
  {error&&<p role="alert" className="rounded-lg border border-amber-400 p-3">{error}</p>}{status&&<p role="status" className="text-sm">{status}</p>}
  {compact?<Link className="underline text-blue-700" href={'/leads/tools/property-intelligence'+(leadId?'?leadId='+encodeURIComponent(leadId):'')}>Search the metro and add properties →</Link>:<>
  <form onSubmit={e=>{e.preventDefault();search();}} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
- <input className={input} aria-label="Property address" placeholder="Address" value={criteria.q} onChange={e=>setCriteria({...criteria,q:e.target.value})}/>
+ <input className={input} aria-label="Property address" maxLength={100} placeholder="Start typing an address" value={criteria.q} onChange={e=>setCriteria({...criteria,q:e.target.value})}/>
  <select className={input} aria-label="County" value={criteria.county||''} onChange={e=>setCriteria({...criteria,county:e.target.value||undefined})}><option value="">All metro counties</option>{COUNTIES.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select>
  <select className={input} aria-label="Research mode" value={criteria.mode} onChange={e=>setCriteria({...criteria,mode:e.target.value as Criteria['mode']})}><option value="off_market">Off-market research candidates</option><option value="mls">MLS-marketed properties</option><option value="both">Research + MLS candidates</option><option value="inventory">Full inventory (including unknowns)</option></select>
  <input className={input} aria-label="Verified city" placeholder="Verified city (exact)" value={criteria.city||''} onChange={e=>setCriteria({...criteria,city:e.target.value||undefined})}/>
@@ -45,11 +50,12 @@ export default function PropertyResearch({leadId,compact=false,initialId}:{leadI
  <select className={input} aria-label="Strategy" value={criteria.strategy} onChange={e=>setCriteria({...criteria,strategy:e.target.value as Criteria['strategy']})}>{['research','rental','flip'].map(v=><option key={v}>{v}</option>)}</select>
  <input className={input} type="number" min="1" aria-label="Investor budget" placeholder="Budget (fit remains unverified)" value={criteria.budget||''} onChange={e=>setCriteria({...criteria,budget:e.target.value?Number(e.target.value):null})}/>
  <label className="flex items-center gap-2"><input type="checkbox" checked={criteria.permitsOnly} onChange={e=>setCriteria({...criteria,permitsOnly:e.target.checked})}/>Recorded permits only</label>
- <button disabled={busy} className="rounded-xl bg-blue-700 text-white p-3">{busy?'Working…':'Search properties'}</button></form>
+ <button disabled={busy} className="rounded-xl bg-blue-700 text-white p-3">{live.loading?'Searching…':'Search properties'}</button></form>
  <p className="text-sm">City and ZIP filters require verified source fields. Coverage is incomplete; empty results do not mean no homes exist. Permits indicate recorded work, not intent to sell. Inventory map uses county, ownership and market mode; city, ZIP and permit filters apply to the results below.</p>
  <MapView county={criteria.county||''} owner={criteria.owner||''} disposition={criteria.mode==='off_market'?'research':criteria.mode==='mls'?'marketed':''} endpoint={endpoint}/>
  <div className="flex flex-wrap gap-3"><input aria-label="Saved search name" className={input} value={label} maxLength={100} onChange={e=>setLabel(e.target.value)}/><select className={input} aria-label="Target opportunity" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Workspace watch (no lead)</option>{data?.leads.map(l=><option key={l.id} value={l.id}>{l.ownerName||l.listing?.address||l.id}</option>)}</select><button disabled={busy||!label} className="underline text-blue-700" onClick={()=>perform(()=>write({action:'criteria',...(editId?{id:editId,enabled:params.get('enabled')!=='false'}:{}),label,leadId:target||null,criteria}),'Search saved. Matching checks every 15 minutes.')}>{editId?'Update this investor search':'Save this investor search'}</button></div>
- <div className="grid md:grid-cols-2 gap-3 max-h-[38rem] overflow-y-auto" aria-label="Property search results">{items.map(p=><Card key={p.id} p={p} onOpen={open}/>)}</div>{cursor&&<button disabled={busy} className="underline" onClick={()=>search(cursor)}>Next 50 properties →</button>}
+ <p role="status" aria-live="polite">{live.loading?'Searching…':live.error||(!items.length?'No matching properties.':`${items.length} properties shown`)}</p>
+ <div aria-busy={live.loading} className="grid md:grid-cols-2 gap-3 max-h-[38rem] overflow-y-auto" aria-label="Property search results">{items.map(p=><Card key={p.id} p={p} onOpen={open}/>)}</div>{cursor&&<button disabled={busy||live.loading} className="underline" onClick={()=>search(cursor)}>Next 50 properties →</button>}
  </>}
  {selected&&<section className="rounded-xl bg-white p-5 border border-sky-200 space-y-3"><h3 className="text-xl font-bold">{selected.address}</h3><p>{selected.ownerName||'Owner unverified'} · {selected.id}</p><p>Inventory source date: {when(selected.inventoryAsOf)} · Evaluated {when(selected.evaluatedAt)}</p><p>Estimated debt: {selected.estimatedDebt===null?'Unknown':'$'+selected.estimatedDebt.toLocaleString()} · Assessed value: {selected.assessedValue===null?'Unknown':'$'+selected.assessedValue.toLocaleString()+' ('+selected.assessmentYear+')'}</p><p className="text-sm">Missing: {selected.missing.join(' · ')}</p><div className="flex flex-wrap gap-4">{target&&<><button disabled={busy} className="underline text-blue-700" onClick={()=>perform(()=>write({action:'link',leadId:target,propertyId:selected.id,kind:'subject'}),'Subject linked.')}>Attach as lead’s property</button><button disabled={busy} className="underline text-blue-700" onClick={()=>perform(()=>write({action:'link',leadId:target,propertyId:selected.id,kind:'candidate'}),'Added to investor shortlist.')}>Add investor candidate</button></>}<button disabled={busy} className="rounded-lg bg-blue-700 px-4 py-2 text-white" onClick={()=>perform(async()=>{const d=await write({action:'promote',propertyId:selected.id});setTarget(d.leadId);},'Opportunity saved. No outreach was started.')}>Create opportunity</button></div>
  {evidence&&Object.entries(evidence).filter(([key])=>['events','listings','enrichment'].includes(key)).map(([key,value])=><details key={key}><summary>{key} · dated source evidence</summary><pre className="text-xs whitespace-pre-wrap break-all max-h-80 overflow-auto">{JSON.stringify(value,null,2)}</pre></details>)}</section>}
