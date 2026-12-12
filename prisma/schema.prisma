@@ -7545,3 +7545,22 @@ model InvestorPortfolio {
  data Json
  updatedAt DateTime @default(now()) @db.Timestamptz
 }
+
+model MlsDirectoryMember {
+  id String @id
+  payload Json
+  search String
+  status String
+  brokerage String
+  @@index([status], map: "MlsDirectoryMember_status")
+}
+model MlsDirectoryOffice {
+  id String @id
+  payload Json
+}
+model MlsDirectorySync {
+  id String @id
+  checkedAt DateTime? @db.Timestamptz
+  publishedAt DateTime? @db.Timestamptz
+  error String?
+}
