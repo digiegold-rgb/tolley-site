@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { DEFAULT_MOTION_NEGATIVE, DEFAULT_MOTION_PROMPT } from "./generate-motion-card.ts";
 import { isBlockedStudioRequest } from "./generate-director.ts";
@@ -44,6 +45,8 @@ import {
   planLongformQueue,
   promptsForPlan,
   rippleContinuityAfter,
+  applyLongformEffectsToRemaining,
+  undoLongformEffectApply,
 } from "./generate-longform.ts";
 
 const STILL = "https://blob.example/generate/lady2.png";
@@ -492,4 +495,178 @@ it("does not replace the reviewed take with an older completed generation", () =
   const restored = bindLongformQueueToJobs(queue, [{ id: "old-take", status: "done", card: { queue_id: "parent", beat_id: queue.beats[0].id } }], "parent");
   assert.equal(restored.beats[0].job_id, "new-take");
   assert.equal(restored.beats[0].status, "approved");
+});
+
+describe("apply effect settings to remaining scenes", () => {
+  function take() {
+    return emptyLongformQueue({
+      provider: "spark",
+      video_model: "ltx-2.5-distilled",
+      ltx_addons: "both",
+      beats: [
+        emptyLongformBeat({
+          id: "scene-1",
+          prompt: "Opening stays",
+          negative_prompt: "neg-1",
+          seed: 11,
+          source_image_url: "https://example.com/one.png",
+          end_image_url: "https://example.com/end-1.png",
+          ltx_lora_strength: 0.1,
+          ltx_image_strength: 0.55,
+          ltx_smooth_motion: false,
+          seconds: 5,
+          audio: false,
+        }),
+        emptyLongformBeat({
+          id: "scene-2",
+          prompt: "Source action",
+          negative_prompt: "neg-2",
+          seed: 22,
+          source_image_url: "https://example.com/two.png",
+          end_image_url: "https://example.com/end-2.png",
+          last_frame_url: "/api/generate/jobs/child/image?i=1",
+          from_prev_last: true,
+          ltx_lora_strength: 0.4,
+          ltx_image_strength: 0.8,
+          ltx_smooth_motion: true,
+          ltx_resolution: "1080p",
+          resolution: "1080p",
+          aspect: "16:9",
+          seconds: 10,
+          audio: true,
+          slow_mo: true,
+          status: "ready",
+          job_id: "source-job",
+        }),
+        emptyLongformBeat({
+          id: "scene-3",
+          prompt: "Third action",
+          negative_prompt: "neg-3",
+          seed: 33,
+          source_image_url: "https://example.com/three.png",
+          end_image_url: "https://example.com/end-3.png",
+          from_prev_last: true,
+          ltx_lora_strength: 0.2,
+          ltx_image_strength: 0.6,
+          ltx_smooth_motion: false,
+          seconds: 5,
+          audio: false,
+          slow_mo: false,
+          status: "approved",
+          job_id: "third-job",
+        }),
+        emptyLongformBeat({
+          id: "scene-4",
+          prompt: "Fourth action",
+          negative_prompt: "neg-4",
+          seed: 44,
+          source_image_url: "https://example.com/four.png",
+          from_prev_last: true,
+          ltx_lora_strength: 0.7,
+          ltx_image_strength: 0.9,
+          ltx_smooth_motion: false,
+          seconds: 15,
+        }),
+      ],
+    });
+  }
+
+  it("copies look settings forward and leaves prompts, images, and seeds", () => {
+    const queue = take();
+    const applied = applyLongformEffectsToRemaining(queue, "scene-2", "copy");
+    assert.equal(applied.changed, 2);
+    assert.match(applied.summary, /Copied scene 2's effect settings to 2 later scenes/);
+    assert.equal(applied.queue.beats[0].ltx_lora_strength, 0.1);
+    assert.equal(applied.queue.beats[1], queue.beats[1]);
+    for (const beat of applied.queue.beats.slice(2)) {
+      assert.equal(beat.ltx_lora_strength, 0.4);
+      assert.equal(beat.ltx_image_strength, 0.8);
+      assert.equal(beat.ltx_smooth_motion, true);
+      assert.equal(beat.slow_mo, true);
+      assert.equal(beat.audio, true);
+      assert.equal(beat.seconds, 10);
+      assert.equal(beat.resolution, "1080p");
+      assert.equal(beat.ltx_resolution, "1080p");
+      assert.equal(beat.aspect, "16:9");
+    }
+    assert.equal(applied.queue.beats[2].prompt, "Third action");
+    assert.equal(applied.queue.beats[2].negative_prompt, "neg-3");
+    assert.equal(applied.queue.beats[2].seed, 33);
+    assert.equal(applied.queue.beats[2].source_image_url, "https://example.com/three.png");
+    assert.equal(applied.queue.beats[2].end_image_url, "https://example.com/end-3.png");
+    assert.equal(applied.queue.beats[2].from_prev_last, true);
+    assert.equal(applied.queue.beats[2].job_id, "third-job");
+    assert.equal(applied.queue.beats[3].prompt, "Fourth action");
+    assert.equal(applied.queue.beats[3].seed, 44);
+    assert.equal(applied.queue.beats[3].source_image_url, "https://example.com/four.png");
+    const reloaded = parseLongformQueue(applied.queue);
+    assert.equal(reloaded.beats[2].ltx_lora_strength, 0.4);
+    assert.equal(reloaded.beats[2].prompt, "Third action");
+    assert.equal(reloaded.beats[2].seed, 33);
+  });
+
+  it("raises strength 10% per later scene and clamps at the control maximum", () => {
+    const queue = take();
+    const applied = applyLongformEffectsToRemaining(queue, "scene-2", "ramp");
+    assert.deepEqual(applied.queue.beats.map((beat) => beat.ltx_lora_strength), [0.1, 0.4, 0.44, 0.484]);
+    assert.deepEqual(applied.queue.beats.map((beat) => beat.ltx_image_strength), [0.55, 0.8, 0.88, 0.968]);
+    assert.match(applied.summary, /LoRA 0\.40 → 0\.44 → 0\.484/);
+    assert.equal(applied.queue.beats[2].seconds, 10);
+    assert.equal(applied.queue.beats[2].prompt, "Third action");
+    assert.equal(applied.queue.beats[2].seed, 33);
+    assert.equal(applied.queue.beats[3].source_image_url, "https://example.com/four.png");
+    const reloaded = parseLongformQueue(applied.queue);
+    assert.equal(reloaded.beats[3].ltx_lora_strength, 0.484);
+
+    const strong = emptyLongformQueue({
+      beats: [
+        emptyLongformBeat({ id: "a", prompt: "A", ltx_lora_strength: 0.95, ltx_image_strength: 0.95 }),
+        emptyLongformBeat({ id: "b", prompt: "B", seed: 2, source_image_url: "https://example.com/b.png" }),
+        emptyLongformBeat({ id: "c", prompt: "C", seed: 3 }),
+        emptyLongformBeat({ id: "d", prompt: "D", seed: 4 }),
+      ],
+    });
+    const capped = applyLongformEffectsToRemaining(strong, "a", "ramp");
+    assert.deepEqual(capped.queue.beats.map((beat) => beat.ltx_lora_strength), [0.95, 1, 1, 1]);
+    assert.deepEqual(capped.queue.beats.map((beat) => beat.ltx_image_strength), [0.95, 1, 1, 1]);
+    assert.match(capped.summary, /LoRA stops at 1\.00/);
+    assert.match(capped.summary, /Image strength stops at 1\.00/);
+    assert.equal(capped.queue.beats[1].prompt, "B");
+    assert.equal(capped.queue.beats[1].seed, 2);
+    assert.equal(capped.queue.beats[1].source_image_url, "https://example.com/b.png");
+    assert.equal(applyLongformEffectsToRemaining(strong, "d", "copy").changed, 0);
+    assert.match(applyLongformEffectsToRemaining(strong, "missing", "copy").summary, /not in this plan/);
+  });
+
+  it("undo restores the previous effect settings, including after a scene id changes", () => {
+    const queue = take();
+    const applied = applyLongformEffectsToRemaining(queue, "scene-2", "ramp");
+    const undone = undoLongformEffectApply(applied.queue, queue, "scene-2");
+    assert.equal(undone.beats[2].ltx_lora_strength, 0.2);
+    assert.equal(undone.beats[2].ltx_image_strength, 0.6);
+    assert.equal(undone.beats[2].ltx_smooth_motion, false);
+    assert.equal(undone.beats[2].seconds, 5);
+    assert.equal(undone.beats[2].prompt, "Third action");
+    assert.equal(undone.beats[3].ltx_lora_strength, 0.7);
+    assert.equal(undone.beats[0].ltx_lora_strength, 0.1);
+
+    const renumbered = {
+      ...applied.queue,
+      beats: applied.queue.beats.map((beat, index) => index < 2 ? beat : { ...beat, id: `new-${index}` }),
+    };
+    const restored = undoLongformEffectApply(renumbered, queue, "scene-2");
+    assert.equal(restored.beats[2].id, "new-2");
+    assert.equal(restored.beats[2].ltx_lora_strength, 0.2);
+    assert.equal(restored.beats[2].seed, 33);
+    assert.equal(restored.beats[2].prompt, "Third action");
+    assert.equal(restored.beats[3].ltx_lora_strength, 0.7);
+  });
+
+  it("shows the apply controls on each scene with a hover explanation", () => {
+    const src = readFileSync(new URL("../app/generate/longform-queue.tsx", import.meta.url), "utf8");
+    assert.match(src, /Apply to remaining scenes/);
+    assert.match(src, /Apply to remaining, \+10% each scene/);
+    assert.match(src, /<ControlNote>\{applyEffectTip/);
+    assert.equal(src.includes('className="gen-apply-tip"'), false);
+  });
 });

@@ -1,6 +1,6 @@
 # T-Agent / Shop separation — December 12, 2026
 
-Release 1.112.1 is based on current main fb9bb63f. The original October checkout is preserved separately, including its unrelated invoice work.
+Release 1.112.2 incorporates current main caeae921. The first preview passed on fb9bb63f; the only merge conflict was the release-notes version. The original October checkout is preserved separately, including its unrelated invoice work.
 
 Store management lives at `/shop/manage/inventory`. Eight former Shop dashboard routes and eight T-Agent commerce bookmarks redirect to fresh canonical Shop routes, preserving repeated query parameters and avoiding loops from cached permanent redirects. The current analytics implementation is preserved. Owner, MFA and impersonation guards remain on each page and layout; login callbacks preserve the requested management path and filters.
 
