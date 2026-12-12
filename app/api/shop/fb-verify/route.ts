@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
 
   try {
     revalidatePath("/shop");
-    revalidatePath("/leads/tools/inventory");
+    revalidatePath("/shop/manage/inventory");
   } catch {
     /* best-effort */
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   Sidebar,
   SidebarBrand,
@@ -11,16 +11,7 @@ import {
   type SidebarItem,
 } from "@/components/ui/Sidebar";
 
-/**
- * T-Agent left navigation rail. Replaces the old 22-pill two-row topbar.
- *
- * Primary destinations: Cockpit · Pipeline · People · Marketing · Admin
- * Accent shortcuts: Snap & Know (purple), Unclaimed $ (emerald)
- *
- * The "All features" accordion is collapsed by default but still exposes
- * every legacy route so no feature is hidden — it's the user's escape valve
- * for anything Cmd+K doesn't cover.
- */
+/** Canonical real-estate navigation; legacy bookmarks are handled by routes. */
 
 // Inline icons — small, consistent, no deps.
 function I({ children }: { children: ReactNode }) {
@@ -115,19 +106,19 @@ const PRIMARY: SidebarItem[] = [
     href: "/leads/pipeline",
     label: "Pipeline",
     icon: PipelineIcon,
-    match: /^\/leads\/(pipeline|crm|deals|showings|comps)/,
+    match: /^\/leads\/(pipeline|crm|deals|showings|comps|dossier)/,
   },
   {
     href: "/leads/people",
     label: "People",
     icon: PeopleIcon,
-    match: /^\/leads\/(people|clients|matches|conversations|sms|dashboard|fsbo)/,
+    match: /^\/leads\/(people|clients|matches|conversations|sms|dashboard)/,
   },
   {
     href: "/leads/marketing",
     label: "Marketing",
     icon: MarketingIcon,
-    match: /^\/leads\/(marketing|sequences|email|scripts|content|farm-mail|open-house)/,
+    match: /^\/leads\/(marketing|sequences|email|scripts|content|farm-mail|open-house|fsbo)/,
   },
   {
     href: "/leads/admin",
@@ -152,56 +143,6 @@ const SHORTCUTS: SidebarItem[] = [
   },
 ];
 
-// Every current route, grouped by job. Used by the Legacy section so no
-// feature is hidden during the transition.
-const LEGACY_GROUPS: Array<{ label: string; items: SidebarItem[] }> = [
-  {
-    label: "Lead Work",
-    items: [
-      { href: "/leads/dashboard", label: "Lead dashboard" },
-      { href: "/leads/crm", label: "CRM kanban" },
-      { href: "/leads/deals", label: "Deals tracker" },
-      { href: "/leads/clients", label: "Clients" },
-      { href: "/leads/matches", label: "Matches" },
-      { href: "/leads/dossier", label: "Dossiers" },
-      { href: "/leads/comps", label: "Comps / CMA" },
-      { href: "/leads/conversations", label: "SMS inbox" },
-      { href: "/leads/showings", label: "Showings" },
-    ],
-  },
-  {
-    label: "Acquisition",
-    items: [
-      { href: "/leads/fsbo", label: "FSBO finder" },
-      { href: "/leads/narrpr", label: "NARRPR import" },
-      { href: "/leads/unclaimed", label: "Unclaimed funds" },
-      { href: "/leads/snap", label: "Snap & Know" },
-    ],
-  },
-  {
-    label: "Marketing",
-    items: [
-      { href: "/leads/sequences", label: "SMS sequences" },
-      { href: "/leads/email", label: "Email sequences" },
-      { href: "/leads/scripts", label: "Scripts library" },
-      { href: "/leads/content", label: "Content hub" },
-      { href: "/leads/farm-mail", label: "Farm mail" },
-      { href: "/leads/open-house", label: "Open house" },
-    ],
-  },
-  {
-    label: "Admin",
-    items: [
-      { href: "/leads/analytics", label: "Analytics" },
-      { href: "/leads/workflow", label: "Workflow editor" },
-      { href: "/leads/dashboard", label: "CSV import" },
-      { href: "/leads/settings", label: "Settings" },
-      { href: "/leads/pricing", label: "Billing" },
-      { href: "/leads/onboard", label: "Onboarding" },
-    ],
-  },
-];
-
 export default function LeadsSidebar({
   tier,
   owner = false,
@@ -209,7 +150,6 @@ export default function LeadsSidebar({
   tier?: string | null;
   owner?: boolean;
 }) {
-  const [legacyOpen, setLegacyOpen] = useState(false);
 
   return (
     <Sidebar className="sticky top-0 hidden h-screen shrink-0 overflow-y-auto md:flex">
@@ -228,13 +168,8 @@ export default function LeadsSidebar({
         ))}
       </SidebarSection>
 
-      {owner && <SidebarSection label="Your business">
-        <SidebarLink item={{ href: "/leads/tools/spark", label: "Spark Live", icon: CockpitIcon, match: /^\/leads\/tools\/spark$/ }} />
-        <SidebarLink item={{ href: "/leads/tools", label: "All business tools", icon: AdminIcon, match: /^\/leads\/tools$/ }} />
-        <SidebarLink item={{ href: "/leads/tools/probate", label: "Seller research", icon: PeopleIcon, match: /^\/leads\/tools\/(probate|distress)$/ }} />
-        <SidebarLink item={{ href: "/leads/tools/neighborhoods", label: "Marketing visibility", icon: MarketingIcon, match: /^\/leads\/tools\/(neighborhoods|maps|ai-overview|reviews)$/ }} />
-        <SidebarLink item={{ href: "/leads/tools/inventory", label: "Commerce", icon: PipelineIcon, match: /^\/leads\/tools\/(inventory|trends|arbitrage|affiliates|amazon-subtags)$/ }} />
-        <SidebarLink item={{ href: "/leads/tools/analytics", label: "Business operations", icon: CockpitIcon, match: /^\/leads\/tools\/(analytics|revenue|connections)$/ }} />
+      {owner && <SidebarSection label="Research">
+        <SidebarLink item={{ href: "/leads/tools", label: "Research & visibility", icon: PeopleIcon, match: /^\/leads\/tools/ }} />
       </SidebarSection>}
 
       <SidebarSection label="Shortcuts">
@@ -242,32 +177,6 @@ export default function LeadsSidebar({
           <SidebarLink key={item.href} item={item} />
         ))}
       </SidebarSection>
-
-      <div className="px-2">
-        <button
-          onClick={() => setLegacyOpen((o) => !o)}
-          className="flex w-full items-center justify-between px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-white/30 hover:text-white/60"
-        >
-          <span>All features</span>
-          <span>{legacyOpen ? "\u2212" : "+"}</span>
-        </button>
-        {legacyOpen && (
-          <div className="space-y-3 pb-3">
-            {LEGACY_GROUPS.map((group) => (
-              <div key={group.label}>
-                <div className="mb-1 px-3 text-[10px] text-white/20">
-                  {group.label}
-                </div>
-                <nav className="space-y-0.5">
-                  {group.items.map((item) => (
-                    <SidebarLink key={item.href} item={item} compact />
-                  ))}
-                </nav>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
 
       <SidebarFooter>
         <Link

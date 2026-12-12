@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
   });
 
   revalidatePath("/shop");
-  revalidatePath("/leads/tools/inventory");
+  revalidatePath("/shop/manage/inventory");
 
   return NextResponse.json({
     ok: true,

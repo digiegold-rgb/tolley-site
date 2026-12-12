@@ -5,7 +5,7 @@ import { OWNER_TOOLS } from "@/lib/leads/owner-tools";
 export default async function OwnerToolsPage() {
   await requireOwnerTool("/leads/tools");
   return <div className="space-y-8">
-    <header><h1 className="text-2xl font-semibold">Your business tools</h1><p className="mt-2 max-w-2xl text-white/65">Research opportunities, manage visibility, and run your sales operations from T-Agent. These tools manage your businesses and are available to owner accounts.</p></header>
+    <header><h1 className="text-2xl font-semibold">Research &amp; visibility</h1><p className="mt-2 max-w-2xl text-white/65">Research real-estate opportunities and manage your marketing visibility. Available to owner accounts.</p></header>
     {[...new Set(OWNER_TOOLS.map(tool => tool.group))].map(group => <section key={group}>
       <h2 className="mb-3 text-lg font-semibold">{group}</h2>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{OWNER_TOOLS.filter(tool => tool.group === group).map(tool => <Link key={tool.slug} href={`/leads/tools/${tool.slug}`} className="rounded-xl border border-white/10 bg-white/[0.03] p-5 hover:border-teal-300/40">

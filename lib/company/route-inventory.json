@@ -1384,5 +1384,14 @@
   {"file":"app/api/property-oauth/[action]/route.ts","path":"/api/property-oauth/[action]","audience":"machine"},
   {"file":"app/.well-known/oauth-authorization-server/route.ts","path":"/.well-known/oauth-authorization-server","audience":"machine"},
   {"file":"app/.well-known/oauth-protected-resource/route.ts","path":"/.well-known/oauth-protected-resource","audience":"machine"},
-  {"file":"app/.well-known/oauth-protected-resource/api/property-mcp/route.ts","path":"/.well-known/oauth-protected-resource/api/property-mcp","audience":"machine"}
+  {"file":"app/.well-known/oauth-protected-resource/api/property-mcp/route.ts","path":"/.well-known/oauth-protected-resource/api/property-mcp","audience":"machine"},
+  {"file":"app/shop/manage/page.tsx","path":"/shop/manage","audience":"private"},
+  {"file":"app/shop/manage/connections/page.tsx","path":"/shop/manage/connections","audience":"private"},
+  {"file":"app/shop/manage/inventory/page.tsx","path":"/shop/manage/inventory","audience":"private"},
+  {"file":"app/shop/manage/trends/page.tsx","path":"/shop/manage/trends","audience":"private"},
+  {"file":"app/shop/manage/affiliates/page.tsx","path":"/shop/manage/affiliates","audience":"private"},
+  {"file":"app/shop/manage/analytics/page.tsx","path":"/shop/manage/analytics","audience":"private"},
+  {"file":"app/shop/manage/arbitrage/page.tsx","path":"/shop/manage/arbitrage","audience":"private"},
+  {"file":"app/shop/manage/amazon-subtags/page.tsx","path":"/shop/manage/amazon-subtags","audience":"private"},
+  {"file":"app/shop/manage/revenue/page.tsx","path":"/shop/manage/revenue","audience":"private"}
 ]

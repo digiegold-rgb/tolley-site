@@ -13,14 +13,14 @@ const require = createRequire(import.meta.url);
 const { Prisma } = require("@prisma/client");
 let destination = null;
 let session = null, cookie = null, calls = 0, failActivity = false, retryTransaction = false;
-let state = { listing: [], probateSignal: [], distressSignal: [], lead: [], leadSubscriber: [{ id: "owner-sub", userId: "owner", status: "active" }, { id: "other-sub", userId: "other", status: "active" }], customerLeadState: [], crmTask: [], crmActivity: [] };
+let state = { listing: [], probateSignal: [], distressSignal: [], lead: [], leadSubscriber: [{ id: "owner-sub", userId: "owner", status: "active", user: {email: "owner@example.invalid"} }, { id: "other-sub", userId: "other", status: "active" }], customerLeadState: [], crmTask: [], crmActivity: [] };
 const matches = (row, where) => Object.entries(where ?? {}).every(([key, value]) => {
   if (key === "subscriberId_leadId") return matches(row, value);
   if (value && typeof value === "object" && "in" in value) return value.in.includes(row[key]);
   if (value === null) return row[key] == null;
   return row[key] === value;
 });
-const db = {};
+const db = { $queryRaw: async () => { calls++; return [{ enabled: true }]; } };
 for (const name of Object.keys(state)) {
   db[name] = {
     async findUnique({ where }) { calls++; return state[name].find(row => matches(row, where)) ?? null; },
@@ -72,7 +72,7 @@ function load(relative) {
   new Function("require", "module", "exports", code)(name => {
     if (name in stubs) return stubs[name];
     if (name.endsWith(".css")) return {};
-    if (name.startsWith("@/components/leads/tools/") && !name.endsWith("ToolNavigation")) return { __esModule: true, default: () => null };
+    if (name.startsWith("@/components/") && !["@/components/leads/LeadsSidebar", "@/components/leads/tools/ToolNavigation", "@/components/ui/Sidebar"].includes(name)) return { __esModule: true, default: () => null };
     if (name.startsWith(".")) {
       for (const ext of [".ts", ".tsx"]) { const target = resolve(dirname(file), name + ext); if (existsSync(target)) return load(target); }
     }
@@ -98,10 +98,36 @@ for (const tool of OWNER_TOOLS) {
   }
   const Page = load(`app/leads/(workspace)/tools/${tool.slug}/page.tsx`).default;
   for (const [who, denial] of [[null, /REDIRECT:\/login\?/], [customer, /NOT_FOUND/], [{ ...owner, mfaRequired: true }, /REDIRECT:\/login\/mfa-challenge/], [{ ...owner, impersonatedBy: "support" }, /NOT_FOUND/]]) {
-    session = who; const before = calls; await assert.rejects(Page, denial); assert.equal(calls, before);
+    session = who; const before = calls; await assert.rejects(() => Page({ searchParams: Promise.resolve({}) }), denial); assert.equal(calls, before);
   }
-  session = owner; assert.ok(await Page());
+  session = owner; assert.ok(await Page({ searchParams: Promise.resolve({}) }));
 }
+const { SHOP_TOOLS, shopManagementDestination } = load("lib/shop/management.ts");
+for (const tool of SHOP_TOOLS) {
+  for (const path of [`app/shop/dashboard/${tool.legacy ? `${tool.legacy}/` : ""}page.tsx`, `app/leads/(workspace)/tools/${tool.slug}/page.tsx`]) {
+    const Old = load(path).default;
+    await assert.rejects(() => Old({ searchParams: query }), error => error.message === `REDIRECT:/shop/manage/${tool.slug}?tag=one&tag=two&product=a+%26+b`);
+  }
+  const Page = load(`app/shop/manage/${tool.slug}/page.tsx`).default;
+  for (const [who, denial] of [[null, /REDIRECT:\/login\?/], [customer, /NOT_FOUND/], [{ ...owner, mfaRequired: true }, /REDIRECT:\/login\/mfa-challenge/], [{ ...owner, impersonatedBy: "support" }, /NOT_FOUND/]]) {
+    session = who; const before = calls; await assert.rejects(() => Page({ searchParams: Promise.resolve({}) }), denial); assert.equal(calls, before);
+  }
+  session = owner; assert.ok(await Page({ searchParams: Promise.resolve({}) }));
+}
+assert.equal(shopManagementDestination('/shop/manage/revenue?tag=a&tag=b'), '/shop/manage/revenue?tag=a&tag=b');
+for (const path of [null, '//evil.invalid/shop/manage', '/shop/manage/../../admin', '/leads', 'https://evil.invalid/shop/manage']) assert.equal(shopManagementDestination(path), '/shop/manage/inventory');
+const ShopLayout = load("app/shop/manage/layout.tsx").default;
+for (const [who, denial] of [[null, /REDIRECT/], [customer, /NOT_FOUND/], [{ ...owner, mfaRequired: true }, /mfa-challenge/], [{ ...owner, impersonatedBy: "support" }, /NOT_FOUND/]]) {
+  session = who; await assert.rejects(() => ShopLayout({ children: null }), denial);
+}
+destination = "/shop/manage/revenue?tag=a&tag=b";
+session = null; await assert.rejects(() => ShopLayout({ children: null }), /callbackUrl=%2Fshop%2Fmanage%2Frevenue%3Ftag%3Da%26tag%3Db/);
+destination = null;
+session = owner;
+const shopHtml = renderToStaticMarkup(await ShopLayout({ children: null }));
+assert.ok(!shopHtml.includes('/leads'));
+for (const tool of SHOP_TOOLS) assert.ok(shopHtml.includes(`href="/shop/manage/${tool.slug}"`));
+
 destination = "/leads/tools/mls?county=Clay";
 session = null; await assert.rejects(() => Layout({ children: null }), /REDIRECT:\/login\?callbackUrl=%2Fleads%2Ftools%2Fmls%3Fcounty%3DClay/);
 session = {...owner, mfaRequired: true}; await assert.rejects(() => Layout({children: null}), /REDIRECT:\/login\/mfa-challenge\?callbackUrl=%2Fleads%2Ftools%2Fmls%3Fcounty%3DClay/);
@@ -116,7 +142,13 @@ const commands = buildCommands({ owner: true, navigate() {} }).filter(command =>
 assert.deepEqual(commands.map(c => c.id).sort(), [...OWNER_TOOLS.map(t => `owner.${t.slug}`), "owner.tools"].sort());
 const Sidebar = load("components/leads/LeadsSidebar.tsx").default;
 assert.ok(!renderToStaticMarkup(createElement(Sidebar, { owner: false })).includes('/leads/tools'));
-assert.ok(renderToStaticMarkup(createElement(Sidebar, { owner: true })).includes('/leads/tools'));
+const sidebarHtml = renderToStaticMarkup(createElement(Sidebar, { owner: true }));
+assert.ok(sidebarHtml.includes('/leads/tools'));
+assert.ok(!sidebarHtml.includes('All features'));
+assert.ok(!sidebarHtml.includes('/shop/'));
+assert.equal((sidebarHtml.match(/href="\/leads\/unclaimed"/g) || []).length, 1);
+assert.equal((sidebarHtml.match(/href="\/leads\/snap"/g) || []).length, 1);
+for (const tool of SHOP_TOOLS) assert.ok(!commands.some(command => command.id === `owner.${tool.slug}`));
 // Each denied page was checked above for zero database calls.
 
 const { validateShopAdmin, getExpectedToken } = load("lib/shop-auth.ts");
@@ -211,5 +243,5 @@ assert.equal((await listed.json()).signals.find(row => row.id === "p1").taskId, 
 const pages = [];
 function walk(dir) { for (const entry of readdirSync(dir, { withFileTypes: true })) { const path = resolve(dir, entry.name); if (entry.isDirectory()) walk(path); else if (entry.name === "page.tsx") pages.push(path); } }
 walk(resolve(root, "app/shop/dashboard"));
-assert.equal(pages.length, OWNER_TOOLS.filter(t => t.legacy !== null).length);
+assert.equal(pages.length, OWNER_TOOLS.filter(t => t.legacy !== null).length + SHOP_TOOLS.length);
 console.log("T-Agent tools passed: all dashboard redirects, owner/MFA/impersonation guards, navigation, shared sign-in, source adoption, private tasks, rollback, transaction retries, completed-task preservation, and request ownership.");

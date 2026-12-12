@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.113';
+export const APP_VERSION = '1.113.1';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.113.1', date: '2026-12-12', title: 'Separate stores from T-Agent', items: ['Store management has its own Shop workspace, with existing bookmarks preserved.', 'T-Agent navigation removes the duplicate All features menu and retains Unclaimed Funds.'] },
   { version: '1.113', date: '2026-12-12', title: 'Copy long-form effect settings forward', items: ['Each long-form scene can copy its effect and look settings onto the scenes after it.', 'A second control raises LoRA and image strength by 10% on every later scene, up to the control maximum.', 'The change confirms what it updated and can be undone. Prompts, reference images, and seeds stay on their own scenes.'] },
   { version: '1.112', date: '2026-12-12', title: 'Stitch library videos in the order you tap', items: ['The Generate library shows rendered videos. Saved stills stay stored and can still be picked for Image to Video.', 'Select clips one at a time, in any order. Each clip shows its number, and tapping it again removes it and renumbers the rest.', 'Stitch joins those clips with hard cuts and their audio, pads mismatched sizes to the first clip, and saves the new video while progress is visible.'] },
   { version: '1.111', date: '2026-12-12', title: 'LTX sizes match what the Spark actually rendered', items: ['720p can be 5 to 20 seconds. 1080p and 2K can be 5 or 10 seconds. Other sizes, including 4K upscale, are locked.', 'Bigger jobs pause the chat model, keep more memory free, and run one at a time. A short test-results note lists today’s Spark times.', 'Control explanations show when you hover, focus, or tap a button, so the buttons stay in line.'] },

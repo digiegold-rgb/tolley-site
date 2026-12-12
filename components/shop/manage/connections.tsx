@@ -14,7 +14,7 @@ export default function ToolsPage() {
         <p className="mt-1 text-sm text-white/50">
           Bulk actions and platform connections. Single-product edits live in the
           Inventory table on{" "}
-          <Link href="/leads/tools/inventory" className="text-purple-300 underline">
+          <Link href="/shop/manage/inventory" className="text-purple-300 underline">
             Overview
           </Link>
           .
@@ -26,7 +26,7 @@ export default function ToolsPage() {
       <BlocklistCard />
 
       <Link
-        href="/leads/tools/revenue"
+        href="/shop/manage/revenue"
         className="block rounded-xl border border-purple-400/25 bg-gradient-to-r from-purple-500/10 to-blue-500/5 p-4 transition hover:border-purple-400/45"
       >
         <p className="text-sm font-semibold text-purple-200">

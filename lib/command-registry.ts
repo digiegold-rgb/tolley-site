@@ -159,21 +159,21 @@ export function buildCommands(ctx: CommandContext): Command[] {
       title: "Open SMS sequences",
       group: "Marketing",
       keywords: ["drip", "twilio", "a2p", "text"],
-      run: nav("/leads/marketing?tab=sequences"),
+      run: nav("/leads/sequences"),
     },
     {
       id: "mk.email",
       title: "Open email sequences",
       group: "Marketing",
       keywords: ["email", "drip", "newsletter"],
-      run: nav("/leads/marketing?tab=email"),
+      run: nav("/leads/email"),
     },
     {
       id: "mk.scripts",
       title: "Open scripts library",
       group: "Marketing",
       keywords: ["talk track", "rehearse", "call script"],
-      run: nav("/leads/marketing?tab=scripts"),
+      run: nav("/leads/scripts"),
     },
     {
       id: "mk.content",
@@ -187,14 +187,14 @@ export function buildCommands(ctx: CommandContext): Command[] {
       title: "Open farm mail",
       group: "Marketing",
       keywords: ["direct mail", "postcards", "mailers"],
-      run: nav("/leads/marketing?tab=farm-mail"),
+      run: nav("/leads/farm-mail"),
     },
     {
       id: "mk.open-house",
       title: "Open house manager",
       group: "Marketing",
       keywords: ["open house", "sign-in", "qr"],
-      run: nav("/leads/marketing?tab=open-house"),
+      run: nav("/leads/open-house"),
     },
 
     // ── Admin ──────────────────────────────────────────────────────
@@ -203,35 +203,35 @@ export function buildCommands(ctx: CommandContext): Command[] {
       title: "Billing & plans",
       group: "Admin",
       keywords: ["stripe", "subscription", "pro", "team", "upgrade"],
-      run: nav("/leads/admin?tab=billing"),
+      run: nav("/leads/pricing"),
     },
     {
       id: "admin.integrations",
-      title: "Integrations & MLS",
+      title: "Import leads from CSV",
       group: "Admin",
-      keywords: ["twilio", "mls grid", "connects"],
-      run: nav("/leads/admin?tab=integrations"),
+      keywords: ["csv", "import", "upload", "leads"],
+      run: nav("/leads/dashboard"),
     },
     {
       id: "admin.settings",
       title: "Settings & farm area",
       group: "Admin",
       keywords: ["farm", "zips", "sms limit", "preferences"],
-      run: nav("/leads/admin?tab=settings"),
+      run: nav("/leads/settings"),
     },
     {
       id: "admin.workflow",
       title: "Edit workflow / pipeline DAG",
       group: "Admin",
       keywords: ["automation", "flow", "dag", "plugins"],
-      run: nav("/leads/admin?tab=workflow"),
+      run: nav("/leads/workflow"),
     },
     {
       id: "admin.analytics",
       title: "Analytics & ROI",
       group: "Admin",
       keywords: ["analytics", "roi", "conversion", "funnel"],
-      run: nav("/leads/admin?tab=analytics"),
+      run: nav("/leads/analytics"),
     },
 
     // ── App ────────────────────────────────────────────────────────
@@ -247,9 +247,9 @@ export function buildCommands(ctx: CommandContext): Command[] {
       ? [
           {
             id: "owner.tools",
-            title: "Go to owner tools",
-            group: "Your business",
-            keywords: ["owner", "tools", "probate", "distress", "inventory"],
+            title: "Research & visibility",
+            group: "Research",
+            keywords: ["owner", "tools", "probate", "distress", "visibility"],
             run: nav("/leads/tools"),
           } satisfies Command,
         ]

@@ -239,7 +239,7 @@ export default function RevenueImportPage() {
           <p className="mt-1 text-xs text-white/60">
             Across {Object.keys(result.byBusiness).length} businesses. View on{" "}
             <Link
-              href="/leads/tools/analytics"
+              href="/shop/manage/analytics"
               className="text-emerald-300 underline"
             >
               Revenue & Platforms

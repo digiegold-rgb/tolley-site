@@ -158,7 +158,7 @@ export default async function ShopLayout({
             )}
             {admin && (
               <Link
-                href="/leads/tools/inventory"
+                href="/shop/manage/inventory"
                 className="rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-300 transition hover:bg-purple-500/20"
               >
                 Dashboard

@@ -1,9 +1,6 @@
-import Tool from "@/components/leads/tools/connections";
-import { requireOwnerTool } from "@/lib/leads/owner-tool-auth";
+import { redirect } from "next/navigation";
+import { shopToolDestination } from "@/lib/shop/management";
 
-export const metadata = { title: "Connections and bulk tools | T-Agent" };
-
-export default async function Page() {
-  await requireOwnerTool("/leads/tools/connections");
-  return <Tool />;
+export default async function LegacyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(shopToolDestination("connections", await searchParams));
 }
