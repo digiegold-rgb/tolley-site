@@ -38,6 +38,7 @@ export default function robots(): MetadataRoute.Robots {
     "/signature",
     "/food/",
     "/shop/dashboard",
+    "/shop/manage",
     "/leads/tools",
     "/shop/admin",
     "/drive/dashboard",

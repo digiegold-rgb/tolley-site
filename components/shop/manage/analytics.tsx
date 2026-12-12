@@ -67,7 +67,7 @@ export default function AnalyticsPage() {
                 Stripe sales (live, last {days}d)
               </h2>
               <Link
-                href="/leads/tools/revenue"
+                href="/shop/manage/revenue"
                 className="text-[0.7rem] text-purple-300 underline"
               >
                 Import weekly Numbers/Excel

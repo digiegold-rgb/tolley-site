@@ -89,7 +89,7 @@ assert.match(download.headers.get('content-disposition'), /attachment; filename=
 const ownerHtml = renderToStaticMarkup(await Guide());
 assert.ok(ownerHtml.includes('href="/leads/guide/owner"'));
 assert.ok(ownerHtml.includes('href="/api/leads/guide/plan"'));
-assert.ok(ownerHtml.includes('href="/hq?tab=inbound"'));
+assert.ok(ownerHtml.includes('href="/leads/inquiries"'));
 const planHtml = renderToStaticMarkup(await OwnerPlan());
 assert.ok(planHtml.includes('<h1>Make T-Agent useful to its owner first</h1>'));
 assert.ok(planHtml.includes('<h2>Seven-day usefulness test</h2>'));

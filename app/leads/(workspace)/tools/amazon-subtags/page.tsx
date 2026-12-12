@@ -1,9 +1,6 @@
-import Tool from "@/components/leads/tools/amazon-subtags";
-import { requireOwnerTool } from "@/lib/leads/owner-tool-auth";
+import { redirect } from "next/navigation";
+import { shopToolDestination } from "@/lib/shop/management";
 
-export const metadata = { title: "Amazon tracking | T-Agent" };
-
-export default async function Page() {
-  await requireOwnerTool("/leads/tools/amazon-subtags");
-  return <Tool />;
+export default async function LegacyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(shopToolDestination("amazon-subtags", await searchParams));
 }

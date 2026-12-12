@@ -1,9 +1,6 @@
-import Tool from "@/components/leads/tools/analytics";
-import { requireOwnerTool } from "@/lib/leads/owner-tool-auth";
+import { redirect } from "next/navigation";
+import { shopToolDestination } from "@/lib/shop/management";
 
-export const metadata = { title: "Business analytics | T-Agent" };
-
-export default async function Page() {
-  await requireOwnerTool("/leads/tools/analytics");
-  return <Tool />;
+export default async function LegacyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(shopToolDestination("analytics", await searchParams));
 }

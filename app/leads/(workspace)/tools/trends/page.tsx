@@ -1,9 +1,6 @@
-import Tool from "@/components/leads/tools/trends";
-import { requireOwnerTool } from "@/lib/leads/owner-tool-auth";
+import { redirect } from "next/navigation";
+import { shopToolDestination } from "@/lib/shop/management";
 
-export const metadata = { title: "Trends and comparables | T-Agent" };
-
-export default async function Page() {
-  await requireOwnerTool("/leads/tools/trends");
-  return <Tool />;
+export default async function LegacyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(shopToolDestination("trends", await searchParams));
 }

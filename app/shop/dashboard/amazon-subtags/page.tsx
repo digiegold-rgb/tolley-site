@@ -1,6 +1,6 @@
-import { permanentRedirect } from "next/navigation";
-import { legacyToolDestination } from "@/lib/leads/owner-tools";
+import { redirect } from "next/navigation";
+import { shopToolDestination } from "@/lib/shop/management";
 
 export default async function LegacyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  permanentRedirect(legacyToolDestination("amazon-subtags", await searchParams));
+  redirect(shopToolDestination("amazon-subtags", await searchParams));
 }

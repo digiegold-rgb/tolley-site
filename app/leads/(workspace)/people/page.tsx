@@ -3,6 +3,7 @@ import { requireLeadSubscriber } from "@/lib/lead-subscriber";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import Link from "next/link";
 import PeopleWorkspace from "@/components/leads/people/PeopleWorkspace";
 
 export const revalidate = 0;
@@ -150,10 +151,13 @@ export default async function PeoplePage() {
   }));
 
   return (
+    <div className="space-y-5">
+      <nav aria-label="People tools" className="flex flex-wrap gap-4 text-sm text-teal-200"><Link href="/leads/conversations">SMS inbox</Link><Link href="/leads/dashboard">Lead filters &amp; CSV import</Link></nav>
     <PeopleWorkspace
       leads={serializedLeads}
       clients={serializedClients}
       matchClients={matchClients}
     />
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import { requireLeadSubscriber } from "@/lib/lead-subscriber";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import Link from "next/link";
 import CrmBoard from "@/components/leads/crm/CrmBoard";
 import { PIPELINE_STAGES, type CrmLead } from "@/lib/crm-types";
 
@@ -82,6 +83,8 @@ export default async function PipelinePage({searchParams}: {searchParams: Promis
   const subscriber = await requireLeadSubscriber();
   const tasks = await loadCrmTasks(subscriber.id);
   return (
+    <div className="space-y-5">
+      <nav aria-label="Pipeline tools" className="flex flex-wrap gap-4 text-sm text-teal-200"><Link href="/leads/deals">Deals</Link><Link href="/leads/showings">Showings</Link><Link href="/leads/comps">Comps / CMA</Link><Link href="/leads/dossier">Dossiers</Link></nav>
     <CrmBoard
       initialLeads={grouped}
       initialTasks={tasks}
@@ -89,5 +92,6 @@ export default async function PipelinePage({searchParams}: {searchParams: Promis
       initialDeals={[]}
       initialSmartLists={[]}
     />
+    </div>
   );
 }

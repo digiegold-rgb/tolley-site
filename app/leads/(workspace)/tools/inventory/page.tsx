@@ -1,9 +1,6 @@
-import Tool from "@/components/leads/tools/inventory";
-import { requireOwnerTool } from "@/lib/leads/owner-tool-auth";
+import { redirect } from "next/navigation";
+import { shopToolDestination } from "@/lib/shop/management";
 
-export const metadata = { title: "Inventory and sales | T-Agent" };
-
-export default async function Page() {
-  await requireOwnerTool("/leads/tools/inventory");
-  return <Tool />;
+export default async function LegacyPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  redirect(shopToolDestination("inventory", await searchParams));
 }
