@@ -25,7 +25,7 @@
  * Newest entry first; the UI renders this array in order.
  */
 
-export const APP_VERSION = '1.114.1';
+export const APP_VERSION = '1.115';
 
 export interface ChangelogEntry {
   /** Semver-ish, matches APP_VERSION for the newest entry. */
@@ -39,6 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  { version: '1.115', date: '2026-12-12', title: 'Search agents and properties as you type', items: ['Agent and property results narrow automatically while typing, with no Search click required.', 'Property exploration starts with the full inventory, while saved searches retain their filters.', 'Older searches are cancelled so the latest text always controls the results.'] },
   { version: '1.114.1', date: '2026-12-12', title: 'Agent directory theme coverage', items: ['The agent directory uses the shared T-Agent theme in light and dark modes.'] },
   { version: '1.114', date: '2026-12-12', title: 'Private agent directory', items: ['T-Agent Admin can search Heartland agents by name, email, phone, license number and brokerage.', 'Daily updates keep agent contact details current.'] },
   { version: '1.113.1', date: '2026-12-12', title: 'Separate stores from T-Agent', items: ['Store management has its own Shop workspace, with existing bookmarks preserved.', 'T-Agent navigation removes the duplicate All features menu and retains Unclaimed Funds.'] },
