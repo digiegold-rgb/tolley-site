@@ -9,7 +9,7 @@ import { LtxTestResults } from "./ltx-test-results";
 import { randomSeed } from "@/lib/generate-job-card";
 import type { ScenePlan } from "@/lib/generate-scene-plan";
 import { GuidedScenes } from "./guided-scenes";
-import { LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX, longformPlanClipSeconds, longformShortPromptWarning, newLongformScene, snapLongformPlanTarget } from "@/lib/generate-longform";
+import { LONGFORM_MAX_SCENES, LONGFORM_TARGET_MAX, applyLongformEffectsToRemaining, longformPlanClipSeconds, longformShortPromptWarning, newLongformScene, snapLongformPlanTarget, undoLongformEffectApply, type LongformEffectApplyMode } from "@/lib/generate-longform";
 import { useEffect, useRef, useState } from "react";
 import { videoProviderLabel, modalVideoValidation, sparkVideoValidation, type GenerateVideoProvider } from "@/lib/generate-video-provider";
 import { isRunActive, type LongformRunView } from "@/lib/generate-longform-run-state";
@@ -32,6 +32,13 @@ import { DurationChips, GatedClip, wan30PriceHint } from "./beat-queue";
 
 function mediaSrc(jobId: string, index = 0): string {
   return `/api/generate/jobs/${encodeURIComponent(jobId)}/image?i=${index}`;
+}
+
+function applyEffectTip(last: boolean, mode: "copy" | "ramp" | "undo"): string {
+  if (mode === "undo") return "Puts these effect settings back to what they were before the apply.";
+  if (last) return "This is the last scene, so there is nothing after it to update.";
+  if (mode === "ramp") return "Copies those same settings, then raises LoRA and image strength by 10% on each later scene from the one before it. 0.40 becomes 0.44, then 0.484. Each value stops at its maximum, and LoRA strength stops at 1.00.";
+  return "Copies this scene’s LoRA strength, image strength, smooth motion, slow motion, audio, length, and picture size onto every scene after it. Prompts, reference images, and seeds stay on their scenes.";
 }
 
 function stillLooksUsable(url: string): boolean {
@@ -148,12 +155,37 @@ export function LongformPanel({
   const planTarget = planClip ? snapLongformPlanTarget(queue.target_seconds, planClip) : queue.target_seconds;
   const [rendererSaving, setRendererSaving] = useState(false);
   const [rendererError, setRendererError] = useState("");
-  async function saveScenes(next:LongformQueue) {
-    if (rendererSaving) return;
+  const savingScenes = useRef(false);
+  async function saveScenes(next:LongformQueue): Promise<boolean> {
+    if (savingScenes.current) return false;
+    savingScenes.current = true;
     setRendererError(""); setRendererSaving(true);
-    try { await onReplace(next); }
-    catch(error) {setRendererError(error instanceof Error?error.message:String(error));}
-    finally {setRendererSaving(false);}
+    try { await onReplace(next); return true; }
+    catch(error) {setRendererError(error instanceof Error?error.message:String(error)); return false;}
+    finally { savingScenes.current = false; setRendererSaving(false); }
+  }
+  const [effectNote, setEffectNote] = useState<{ sceneId: string; summary: string; undo: LongformQueue | null } | null>(null);
+  async function applyEffects(sceneId: string, mode: LongformEffectApplyMode) {
+    const result = applyLongformEffectsToRemaining(queue, sceneId, mode);
+    if (result.changed === 0) {
+      setEffectNote({ sceneId, summary: result.summary, undo: null });
+      return;
+    }
+    setEffectNote({ sceneId, summary: "Saving effect settings…", undo: null });
+    const saved = await saveScenes(result.queue);
+    setEffectNote(saved
+      ? { sceneId, summary: result.summary, undo: queue }
+      : { sceneId, summary: "Could not save those effect settings.", undo: null });
+  }
+  async function undoEffects() {
+    if (!effectNote?.undo) return;
+    const restored = undoLongformEffectApply(queue, effectNote.undo, effectNote.sceneId);
+    const sceneId = effectNote.sceneId;
+    setEffectNote({ sceneId, summary: "Restoring the previous effect settings…", undo: null });
+    const saved = await saveScenes(restored);
+    setEffectNote(saved
+      ? { sceneId, summary: "Restored the previous effect settings.", undo: null }
+      : { sceneId, summary: "Could not restore those effect settings.", undo: effectNote.undo });
   }
   async function selectRenderer(provider: GenerateVideoProvider) {
     setRendererError(""); setRendererSaving(true);
@@ -533,6 +565,39 @@ export function LongformPanel({
                     />
                   )}
                   </details>
+                  <div className="gen-apply-effects">
+                    <button
+                      type="button"
+                      data-testid={`apply-effects-${i + 1}`}
+                      disabled={primaryBusy || i === queue.beats.length - 1}
+                      onClick={() => { void applyEffects(beat.id, "copy"); }}
+                    >
+                      Apply to remaining scenes
+                    </button>
+                    <ControlNote>{applyEffectTip(i === queue.beats.length - 1, "copy")}</ControlNote>
+                    <button
+                      type="button"
+                      data-testid={`apply-effects-ramp-${i + 1}`}
+                      disabled={primaryBusy || i === queue.beats.length - 1}
+                      onClick={() => { void applyEffects(beat.id, "ramp"); }}
+                    >
+                      Apply to remaining, +10% each scene
+                    </button>
+                    <ControlNote>{applyEffectTip(i === queue.beats.length - 1, "ramp")}</ControlNote>
+                  </div>
+                  {effectNote?.sceneId === beat.id && (
+                    <div className="gen-apply-note" role="status" data-testid={`apply-effects-note-${i + 1}`}>
+                      <p>{effectNote.summary}</p>
+                      {effectNote.undo && (
+                        <>
+                          <button type="button" data-testid={`apply-effects-undo-${i + 1}`} disabled={primaryBusy} onClick={() => { void undoEffects(); }}>
+                            Undo
+                          </button>
+                          <ControlNote>{applyEffectTip(false, "undo")}</ControlNote>
+                        </>
+                      )}
+                    </div>
+                  )}
                   {!beat.audio && /\b(says?|speaks?|dialogue|whispers?)\b/i.test(beat.prompt) && <p>Dialogue is requested, but this scene is silent. Enable audio if you want speech.</p>}
                   <button type="button" disabled={primaryBusy||i===0} onClick={()=>{const beats=queue.beats.slice();[beats[i-1],beats[i]]=[beats[i],beats[i-1]];saveScenes({...queue,beats});}}>Move earlier</button>
                   <ControlNote>Swaps this scene with the one before it.</ControlNote>

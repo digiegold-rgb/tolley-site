@@ -51,8 +51,9 @@ function readStrength(value: unknown): number | "invalid" | undefined {
   }
   return "invalid";
 }
-function round2(value: number) {
-  return Math.round(value * 100) / 100;
+/** Three decimals so a compounded 10% step such as 0.44 → 0.484 survives save and reload. */
+function roundStrength(value: number) {
+  return Math.round(value * 1000) / 1000;
 }
 /** Absent stays absent so an older queued job is not given a new default. Numbers clamp into range. */
 function optionalClampedStrength(min: number, max: number) {
@@ -60,22 +61,22 @@ function optionalClampedStrength(min: number, max: number) {
     const read = readStrength(value);
     if (read === undefined) return undefined;
     if (read === "invalid") return value;
-    return round2(Math.min(max, Math.max(min, read)));
+    return roundStrength(Math.min(max, Math.max(min, read)));
   }, z.number().min(min).max(max).optional());
 }
 export function storedLtxStrength(value: unknown, min: number, max: number): number | undefined {
   const read = readStrength(value);
   if (read === undefined || read === "invalid") return undefined;
-  return round2(Math.min(max, Math.max(min, read)));
+  return roundStrength(Math.min(max, Math.max(min, read)));
 }
 export function formatLtxStrength(value: number): string {
-  const rounded = round2(value);
+  const rounded = roundStrength(value);
   if (Number.isInteger(rounded)) return rounded.toFixed(1);
-  return rounded.toFixed(2).replace(/0$/, "");
+  return rounded.toFixed(3).replace(/0+$/, "");
 }
 export function snapLtxStrength(value: number, min: number, max: number, step: number): number {
   const snapped = Math.round(value / step) * step;
-  return round2(Math.min(max, Math.max(min, snapped)));
+  return roundStrength(Math.min(max, Math.max(min, snapped)));
 }
 export function ltx25AddonLabel(value: unknown): string {
   return LTX25_ADDON_OPTIONS.find((option) => option.value === ltxAddonMode(value))?.label ?? "Stock encoder";
@@ -152,13 +153,13 @@ export type LtxSceneControls = {
 /** Draft scenes use 0.4. A clip already rendered with no stored strength keeps the old 1.0. */
 export function ltxLoraStrengthForScene(scene: LtxSceneControls): number {
   if (typeof scene.ltx_lora_strength === "number" && Number.isFinite(scene.ltx_lora_strength)) {
-    return round2(Math.min(1, Math.max(0, scene.ltx_lora_strength)));
+    return roundStrength(Math.min(1, Math.max(0, scene.ltx_lora_strength)));
   }
   return scene.job_id ? LTX25_LORA_STRENGTH_LEGACY : LTX25_LORA_STRENGTH_DEFAULT;
 }
 export function ltxImageStrengthForScene(scene: LtxSceneControls): number {
   if (typeof scene.ltx_image_strength === "number" && Number.isFinite(scene.ltx_image_strength)) {
-    return round2(Math.min(1, Math.max(LTX25_IMAGE_STRENGTH_MIN, scene.ltx_image_strength)));
+    return roundStrength(Math.min(1, Math.max(LTX25_IMAGE_STRENGTH_MIN, scene.ltx_image_strength)));
   }
   return LTX25_IMAGE_STRENGTH_DEFAULT;
 }
