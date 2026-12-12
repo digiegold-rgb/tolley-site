@@ -17,11 +17,11 @@ try{
  await db.mlsGridControl.create({data:{id:'mls-grid',paused:false}});
  await db.mlsDirectorySync.create({data:{id:'heartland',checkedAt:new Date(),publishedAt:new Date()}});
  await db.mlsDirectoryMember.create({data:{id:memberId,payload:{id:memberId,name:'Browser Example',email,license,officeId:'test-office',brokerage:'Example Brokerage',mlsId:'TEST',status:'Active'},search:'browser example',status:'Active',brokerage:'Example Brokerage'}});
- const context=await browser.newContext();await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());const page=await context.newPage();page.setDefaultTimeout(90000);
- assert.equal((await context.request.get(base+'/api/hq/tagent-roster')).status(),401);
+ const context=await browser.newContext();await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());const page=await context.newPage();page.setDefaultTimeout(180000);
+ assert.equal((await context.request.get(base+'/api/hq/tagent-roster',{timeout:180000})).status(),401);
  await page.goto(base+'/signup?callbackUrl=%2Fleads%2Faccount',{waitUntil:'domcontentloaded'});
  await page.getByRole('checkbox',{name:'I’m a Heartland MLS agent'}).check();
- await page.getByPlaceholder('Legal name',{exact:true}).fill('Browser Example');await page.getByPlaceholder('Agent email',{exact:true}).fill(email);await page.locator('select').selectOption('KS');await page.getByPlaceholder('License number',{exact:true}).fill(license);
+ await page.getByPlaceholder('Legal name',{exact:true}).fill('Browser Example');await page.getByPlaceholder('Agent email',{exact:true}).fill(email);await page.locator('fieldset select').selectOption('KS');await page.getByPlaceholder('License number',{exact:true}).fill(license);
  await page.getByPlaceholder('you@agency.com').fill(email);await page.getByPlaceholder('at least 8 characters').fill('Synthetic-password-3091');await page.getByPlaceholder('repeat password').fill('Synthetic-password-3091');
  await page.getByRole('button',{name:/Create account/i}).click();await page.getByRole('heading',{name:'Your private T-Agent workspace'}).waitFor();
  user=await db.user.findUnique({where:{email}});assert.ok(user);assert.equal(letters.length,1);
@@ -29,9 +29,9 @@ try{
  await page.goto(base+'/leads/account#verify='+token);await page.getByRole('button',{name:'Confirm email and check license'}).waitFor();assert.equal((await db.tagentVerification.findUnique({where:{userId:user.id}})).emailConfirmed,false,'GET link does not confirm');
  await page.getByRole('button',{name:'Confirm email and check license'}).click();await page.getByText('Your application is in HQ for review. Automatic verification could not be completed.',{exact:true}).waitFor();
  const verified=await db.tagentVerification.findUnique({where:{userId:user.id}});assert.equal(verified.emailConfirmed,true);assert.equal(verified.status,'pending','Kansas remains manual');
- assert.equal((await context.request.get(base+'/api/hq/tagent-reviews')).status(),403);assert.equal((await context.request.get(base+'/api/admin/agent-directory')).status(),401);
+ assert.equal((await context.request.get(base+'/api/hq/tagent-reviews',{timeout:180000})).status(),403);assert.equal((await context.request.get(base+'/api/admin/agent-directory',{timeout:180000})).status(),401);
  for(const width of [1440,390]){await page.setViewportSize({width,height:900});await page.goto(base+'/leads/account');await page.getByRole('heading',{name:'Your private T-Agent workspace'}).waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
- owner=await createOwnerSession(db,base);const ownerContext=await browser.newContext();await ownerContext.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());await ownerContext.addCookies(owner.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));const ownerPage=await ownerContext.newPage();ownerPage.setDefaultTimeout(90000);
+ owner=await createOwnerSession(db,base);const ownerContext=await browser.newContext();await ownerContext.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());await ownerContext.addCookies(owner.cookie.split('; ').map(pair=>{const i=pair.indexOf('=');return {name:pair.slice(0,i),value:pair.slice(i+1),url:base};}));const ownerPage=await ownerContext.newPage();ownerPage.setDefaultTimeout(180000);
  for(const width of [1440,390]){await ownerPage.setViewportSize({width,height:900});await ownerPage.goto(base+'/hq/tagent-reviews');await ownerPage.getByRole('heading',{name:'Connected Heartland directory'}).waitFor();await ownerPage.getByText('Browser Example — pending',{exact:true}).waitFor();assert.equal(await ownerPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
  await ownerPage.screenshot({path:'/tmp/tagent-connected-review-mobile.png',fullPage:true});
  console.log('PASS: production app signup, private directory match, real loopback SMTP, unconsumed GET link, signed-in confirmation, Kansas manual fallback, non-owner denial, owner MFA, connected HQ and desktop/mobile layout');

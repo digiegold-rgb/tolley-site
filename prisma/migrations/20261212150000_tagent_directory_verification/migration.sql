@@ -18,4 +18,3 @@ CREATE TABLE "TagentDirectoryClaim" (
 
 -- CreateIndex
 CREATE INDEX "TagentDirectoryClaim_userId_idx" ON "TagentDirectoryClaim"("userId");
-

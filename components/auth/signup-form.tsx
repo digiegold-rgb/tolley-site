@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { PRODUCT_NAME, productForPath } from "@/lib/vater/product";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { signIn } from "next-auth/react";
 
 import { TOS_VERSION } from "@/lib/legal-animate";
@@ -52,6 +52,8 @@ export function SignupForm({ claimSlug }: SignupFormProps = {}) {
    * (team / leftover links) and sent through if present. */
   const inviteFromLink = searchParams.get("invite") ?? "";
 
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const [heartlandAgent, setHeartlandAgent] = useState(false);
   const [legalName, setLegalName] = useState("");
   const [agentEmail, setAgentEmail] = useState("");
@@ -157,7 +159,7 @@ export function SignupForm({ claimSlug }: SignupFormProps = {}) {
 
   return (
     <form className="space-y-3" onSubmit={handleSubmit}>
-      {callbackUrl.startsWith("/leads") && <fieldset className="space-y-2"><label><input type="checkbox" checked={heartlandAgent} onChange={e=>setHeartlandAgent(e.target.checked)}/> I’m a Heartland MLS agent</label>{heartlandAgent && <><input className="w-full bg-slate-900 p-2" placeholder="Legal name" value={legalName} onChange={e=>setLegalName(e.target.value)} required/><input className="w-full bg-slate-900 p-2" placeholder="Agent email" type="email" value={agentEmail} onChange={e=>setAgentEmail(e.target.value)} required/><select className="bg-slate-900 p-2" value={licenseState} onChange={e=>setLicenseState(e.target.value)}><option>MO</option><option>KS</option></select><input className="w-full bg-slate-900 p-2" placeholder="License number" value={licenseNumber} onChange={e=>setLicenseNumber(e.target.value)} required/><p>We verify your roster match, email, active license and Heartland membership. Jared reviews exceptions.</p></>}</fieldset>}
+      {callbackUrl.startsWith("/leads") && <fieldset className="space-y-2"><label><input type="checkbox" disabled={!ready} checked={heartlandAgent} onChange={e=>setHeartlandAgent(e.target.checked)}/> I’m a Heartland MLS agent</label>{heartlandAgent && <><input className="w-full bg-slate-900 p-2" placeholder="Legal name" value={legalName} onChange={e=>setLegalName(e.target.value)} required/><input className="w-full bg-slate-900 p-2" placeholder="Agent email" type="email" value={agentEmail} onChange={e=>setAgentEmail(e.target.value)} required/><select className="bg-slate-900 p-2" value={licenseState} onChange={e=>setLicenseState(e.target.value)}><option>MO</option><option>KS</option></select><input className="w-full bg-slate-900 p-2" placeholder="License number" value={licenseNumber} onChange={e=>setLicenseNumber(e.target.value)} required/><p>We verify your roster match, email, active license and Heartland membership. Jared reviews exceptions.</p></>}</fieldset>}
       <label className="block text-[0.7rem] tracking-[0.16em] text-white/65 uppercase">
         Email
       </label>
