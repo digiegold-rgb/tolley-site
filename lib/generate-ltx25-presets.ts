@@ -17,17 +17,14 @@ export function ltxDurationAllowed(resolution: string, seconds: number): boolean
   return Boolean(allowed?.includes(seconds));
 }
 
-/** Wide 2K was not accepted on this Spark. Portrait 2K still renders. */
-export const LTX25_2K_WIDE_ERROR = "2K is portrait only. Wide 16:9 was not accepted for 2K on this Spark.";
-
-export function ltxAspectAllowed(resolution: string, aspect: string): boolean {
-  if (aspect !== "9:16" && aspect !== "16:9") return false;
-  return !(resolution === "2k" && aspect === "16:9");
+/** 720p, 1080p, and 2K each offer portrait and wide. The size profile does not include the frame. */
+export function ltxAspectAllowed(_resolution: string, aspect: string): boolean {
+  return aspect === "9:16" || aspect === "16:9";
 }
 
-/** Keeps a legal frame when the size changes. Anything other than a supported 16:9 becomes portrait. */
-export function ltxAspectForResolution(resolution: string, aspect: string): "9:16" | "16:9" {
-  return ltxAspectAllowed(resolution, aspect) && aspect === "16:9" ? "16:9" : "9:16";
+/** Keeps 16:9 when the size changes, including 2K. Anything else becomes portrait. */
+export function ltxAspectForResolution(_resolution: string, aspect: string): "9:16" | "16:9" {
+  return aspect === "16:9" ? "16:9" : "9:16";
 }
 
 /** 2K at any length, 1080p at 10s, and 720p at 15s or 20s. These pause Qwen. */
@@ -39,7 +36,7 @@ export function ltx25BigJob(resolution: string, seconds: number): boolean {
 }
 
 export const ltxResolutionLabel = (resolution: string) =>
-  ({ "720p": "720p · native", "1080p": "1080p · native", "2k": "2K · 1440×2560" }[resolution] || resolution);
+  ({ "720p": "720p · native", "1080p": "1080p · native", "2k": "2K · native" }[resolution] || resolution);
 
 export function ltxSceneCard<T extends { resolution?: string; ltx_resolution?: string }>(beat: T) {
   return { ...beat, resolution: beat.ltx_resolution || beat.resolution || "720p" };

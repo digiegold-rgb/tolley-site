@@ -50,13 +50,14 @@ try {
   await page.getByLabel('Generate audio', { exact: true }).check();
   await page.locator('.gen-box-inference').fill('A wooden boat drifts.');
   await page.getByRole('button',{name:'16:9 wide',exact:true}).click();
-  await page.getByRole('button',{name:'2K · 1440×2560',exact:true}).click();
-  assert.equal(await page.getByRole('button',{name:'16:9 wide',exact:true}).getAttribute('aria-disabled'),'true');
+  await page.getByRole('button',{name:'2K · native',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'16:9 wide',exact:true}).getAttribute('aria-disabled'),null);
+  assert.equal(await page.getByRole('button',{name:'16:9 wide',exact:true}).getAttribute('aria-pressed'),'true');
   await page.getByRole('button',{name:'1080p · native',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'10 seconds',exact:true}).isEnabled(),false);
   assert.equal(await page.getByRole('button',{name:'15 seconds',exact:true}).isEnabled(),false);
   assert.equal(await page.getByRole('button',{name:'20 seconds',exact:true}).isEnabled(),false);
-  assert.equal(await page.getByRole('button',{name:'2K · 1440×2560',exact:true}).isEnabled(),true);
+  assert.equal(await page.getByRole('button',{name:'2K · native',exact:true}).isEnabled(),true);
   assert.equal(await page.getByRole('button',{name:'4K · native',exact:true}).count(),0);
   await page.getByRole('button',{name:'16:9 wide',exact:true}).click();
   await page.getByRole('button',{name:'5 seconds',exact:true}).click();

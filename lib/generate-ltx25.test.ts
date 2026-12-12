@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ltx25CardSchema, ltx25Validation, ltx25AddonLabel, ltxAddonMode, ltxAddonUsesLora, ltxHeartbeatSupportsAddons, isLtx25Recipe, ltx25SeedInput, ltx25SubmitCard, ltxLoraStrengthForScene, ltxImageStrengthForScene, ltxSmoothMotionForScene, ltxRenderOptionsForScene, ltxSceneHasImage, formatLtxStrength, LTX25_SEED_DEFAULT, LTX25_SEED_ERROR, LTX25_SEED_MAX, LTX25_LORA_STRENGTH_ERROR, LTX25_IMAGE_STRENGTH_ERROR, LTX25_LORA_STRENGTH_DEFAULT, LTX25_LORA_STRENGTH_LEGACY } from "./generate-ltx25";
-import { LTX25_2K_WIDE_ERROR, ltx25BigJob, ltxAspectAllowed, ltxDurationAllowed, ltxSceneCard } from "./generate-ltx25-presets";
+import { ltx25BigJob, ltxAspectAllowed, ltxDurationAllowed, ltxProfile, ltxSceneCard } from "./generate-ltx25-presets";
 import { beginLtxBigJob, ltx25SystemdArgs, LTX25_BIG_FREE_KIB, LTX25_WATCHDOG_FREE_KIB, LTX_COMFY_PORTS, queueBusy, releaseIdleCache } from "./generate-ltx25-worker";
 import { emptyLongformBeat, emptyLongformQueue, parseLongformBeat, parseLongformQueue, estimateLongformQueue, reconcileSceneEdits, motionCardFromLongformBeat } from "./generate-longform";
 import { generateOutputMediaType } from "./generate-output-media";
@@ -59,29 +59,32 @@ test("a big LTX job stops Qwen only when nothing else is rendering and memory is
   assert.deepEqual(calls, ["pause", "stop"]);
 });
 
-test("16:9 is sent for 720p and 1080p and refused for 2K", () => {
-  for (const resolution of ["720p", "1080p"] as const) {
+test("16:9 is sent for 720p, 1080p, and 2K, and 2K stays a big job", () => {
+  for (const resolution of ["720p", "1080p", "2k"] as const) {
     assert.equal(ltxAspectAllowed(resolution, "16:9"), true);
+    assert.equal(ltxAspectAllowed(resolution, "9:16"), true);
     const card = ltx25SubmitCard({ prompt: "A boat on water", aspect: "16:9", resolution, seconds: 5 });
     assert.equal(card.error, null);
     assert.equal(card.card?.aspect, "16:9");
     assert.equal(card.card?.resolution, resolution);
   }
-  assert.equal(ltxAspectAllowed("2k", "16:9"), false);
-  assert.equal(ltxAspectAllowed("2k", "9:16"), true);
-  const wide2k = ltx25SubmitCard({ prompt: "A boat on water", aspect: "16:9", resolution: "2k", seconds: 5 });
-  assert.equal(wide2k.card, null);
-  assert.equal(wide2k.error, LTX25_2K_WIDE_ERROR);
-  const portrait = ltx25SubmitCard({ prompt: "A boat on water", aspect: "9:16", resolution: "2k", seconds: 5 });
-  assert.equal(portrait.error, null);
-  assert.equal(portrait.card?.aspect, "9:16");
-  const beat = emptyLongformBeat({ prompt: "A boat on water", aspect: "16:9", seconds: 5, ltx_resolution: "1080p", source_image_url: "https://example.com/still.png", audio: true });
+  for (const seconds of [5, 10] as const) {
+    const wide2k = ltx25SubmitCard({ prompt: "A boat on water", aspect: "16:9", resolution: "2k", seconds });
+    assert.equal(wide2k.error, null);
+    assert.equal(wide2k.card?.aspect, "16:9");
+    assert.equal(wide2k.card?.resolution, "2k");
+    assert.equal(wide2k.card?.seconds, seconds);
+    assert.equal(ltxProfile("2k", seconds), `2k:${seconds}`);
+    assert.equal(ltx25BigJob("2k", seconds), true);
+  }
+  const beat = emptyLongformBeat({ prompt: "A boat on water", aspect: "16:9", seconds: 10, ltx_resolution: "2k", source_image_url: "https://example.com/still.png", audio: true });
   const motion = motionCardFromLongformBeat(beat);
   const fromScene = ltx25SubmitCard({ ...motion, resolution: ltxSceneCard(beat).resolution, end_image_url: "", slow_mo: false });
   assert.equal(fromScene.error, null);
   assert.equal(fromScene.card?.aspect, "16:9");
-  assert.equal(fromScene.card?.resolution, "1080p");
-  assert.equal(ltx25Validation(ltxSceneCard({ ...beat, aspect: "16:9", ltx_resolution: "2k" })), LTX25_2K_WIDE_ERROR);
+  assert.equal(fromScene.card?.resolution, "2k");
+  assert.equal(fromScene.card?.seconds, 10);
+  assert.equal(ltx25Validation(ltxSceneCard(beat)), null);
 });
 
 test("LTX rejects unsupported settings instead of silently altering clips", () => {

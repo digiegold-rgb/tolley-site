@@ -279,7 +279,7 @@ export function LongformPanel({
         {isLtx && <><label>Resolution for new LTX scenes <select aria-label="New LTX scene resolution" value={queue.ltx_resolution || "720p"} onChange={e=>{ const resolution=e.target.value as Ltx25Resolution; void saveScenes({...queue,ltx_resolution:resolution,beat_seconds:5,aspect:ltxAspectForResolution(resolution, queue.aspect)}); }}>
           {LTX25_RESOLUTIONS.map(res=><option key={res} value={res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))}>{ltxResolutionLabel(res)}{!ltxProfiles.some(p=>p.startsWith(res+":"))?" · unavailable":""}</option>)}
         </select></label>
-        <ControlNote>Size for scenes you add after this. 2K is portrait only, 1440×2560 after a crop. Mixed-resolution exports use the largest clip size. Each scene card can still change its own size.</ControlNote>
+        <ControlNote>Size for scenes you add after this. 2K can be wide 2560×1440 or portrait 1440×2560. Mixed-resolution exports use the largest clip size. Each scene card can still change its own size.</ControlNote>
         <LtxAspectControl value={queue.aspect} resolution={queue.ltx_resolution || "720p"} disabled={primaryBusy || isRunActive(run?.status)} label="Frame for new scenes" portraitName="New scene 9:16" wideName="New scene 16:9" onChange={aspect => void saveScenes({...queue, aspect})} />
         </>}
       </fieldset>

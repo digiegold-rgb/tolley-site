@@ -3130,7 +3130,7 @@ export default function GenerateStudio() {
                   <fieldset disabled={busy}><legend>LTX resolution</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
                     {LTX25_RESOLUTIONS.map(res=><button key={res} type="button" aria-pressed={ltxResolution===res} disabled={!ltxProfiles.some(p=>p.startsWith(res+":"))} onClick={()=>{setLtxResolution(res);setSeconds(5);setAspect(ltxAspectForResolution(res, aspect));}}>{ltxResolutionLabel(res)}</button>)}
                   </div></fieldset>
-                  <ControlNote>Picture size. Greyed-out sizes are not enabled on this Spark. 2K is portrait only, 1440×2560 after a crop from 1472×2560.</ControlNote>
+                  <ControlNote>Picture size. Greyed-out sizes are not enabled on this Spark. 2K wide is 2560×1440 after a crop from 2560×1472. 2K portrait is 1440×2560 after a crop from 1472×2560.</ControlNote>
                   <LtxAspectControl value={aspect} resolution={ltxResolution} disabled={busy} label="Frame" onChange={setAspect} />
                   <fieldset disabled={busy}><legend>Clip length</legend><div className="gen-row" style={{flexWrap:"wrap"}}>
                     {LTX25_DURATION_OPTIONS.map(n=><button key={n} type="button" aria-pressed={seconds===n} disabled={!ltxDurationAllowed(ltxResolution,n) || !ltxProfiles.includes(ltxProfile(ltxResolution,n))} onClick={()=>setSeconds(n)}>{n} seconds</button>)}

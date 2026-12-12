@@ -17,12 +17,10 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index('--num-frames') + 1], '9')
 
     def test_resolution_and_frame_count(self):
-        for resolution, dims in [('720p', ('1280','768')), ('1080p', ('1920','1088'))]:
+        for resolution, dims in [('720p', ('1280','768')), ('1080p', ('1920','1088')), ('2k', ('2560','1472'))]:
             cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o'), resolution=resolution, aspect='16:9', seconds=10)
             self.assertEqual((cmd[cmd.index('--width')+1],cmd[cmd.index('--height')+1]),dims)
             self.assertEqual(cmd[cmd.index('--num-frames')+1], '241')
-        with self.assertRaises(ValueError):
-            command(Path('/r'), Path('/m'), prompt='test', output=Path('/o'), resolution='2k', aspect='16:9', seconds=5)
 
     def test_portrait_2k_renders_wide_enough_to_crop(self):
         from runtime import crop_dimensions, render_dimensions
@@ -30,6 +28,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(crop_dimensions('2k', '9:16'), (1440, 2560))
         self.assertEqual(render_dimensions('1080p', '9:16'), (1088, 1920))
         self.assertEqual(crop_dimensions('1080p', '9:16'), (1080, 1920))
+        self.assertEqual(render_dimensions('2k', '16:9'), (2560, 1472))
+        self.assertEqual(crop_dimensions('2k', '16:9'), (2560, 1440))
         cmd = command(Path('/r'), Path('/m'), prompt='test', output=Path('/o'), resolution='2k', aspect='9:16', seconds=5)
         self.assertEqual((cmd[cmd.index('--width')+1], cmd[cmd.index('--height')+1]), ('1472', '2560'))
 

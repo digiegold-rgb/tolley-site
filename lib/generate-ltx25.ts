@@ -1,4 +1,4 @@
-import { LTX25_2K_WIDE_ERROR, LTX25_RESOLUTIONS, ltxAspectAllowed, ltxDurationAllowed } from "./generate-ltx25-presets";
+import { LTX25_RESOLUTIONS, ltxAspectAllowed, ltxDurationAllowed } from "./generate-ltx25-presets";
 import { z } from "zod";
 
 export const LTX25_MODEL = "ltx-2.5-distilled";
@@ -127,7 +127,7 @@ export function ltx25Validation(value: unknown): string | null {
   const parsed = ltx25CardSchema.safeParse(value);
   if (parsed.success) {
     if (!ltxDurationAllowed(parsed.data.resolution, parsed.data.seconds)) return LTX25_LINEUP_ERROR;
-    if (!ltxAspectAllowed(parsed.data.resolution, parsed.data.aspect)) return LTX25_2K_WIDE_ERROR;
+    if (!ltxAspectAllowed(parsed.data.resolution, parsed.data.aspect)) return "LTX-2.5 needs a portrait or landscape frame.";
     return null;
   }
   if (parsed.error.issues.some((issue) => issue.path[0] === "resolution" || issue.path[0] === "seconds")) return LTX25_LINEUP_ERROR;

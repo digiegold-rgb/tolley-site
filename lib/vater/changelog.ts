@@ -39,7 +39,7 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
-  { version: '1.116.1', date: '2026-12-12', title: 'A cleaner Generate page, with 16:9 back', items: ['Repeated titles, status lines, and the second Advanced section are gone. Each setting shows once.', '720p and 1080p can be 16:9 again, and that shape is sent to the Spark. 2K stays portrait only.'] },
+  { version: '1.116.1', date: '2026-12-12', title: 'A cleaner Generate page, with 16:9 back', items: ['Repeated titles, status lines, and the second Advanced section are gone. Each setting shows once.', '720p, 1080p, and 2K can be 16:9, and that shape is sent to the Spark. 2K at 5 or 10 seconds still pauses the chat model and runs one at a time.'] },
   { version: '1.116',date:'2026-12-12',title:'Connect agent verification to the private Heartland directory',items:['Agent signup now checks the daily private directory, confirms the listed mailbox and independently checks the state license.','Added private saved workspaces, account-scoped MCP keys and an owner review queue for ambiguous or unavailable checks.','MLS Stop, stale directory records, membership removals and owner revocation block automatic eligibility.'] },
   { version: '1.115.1', date: '2026-12-12', title: 'Consistent directory dates', items: ['Agent update dates display consistently in Central time while filtering.'] },
   { version: '1.115', date: '2026-12-12', title: 'Search agents and properties as you type', items: ['Agent and property results narrow automatically while typing, with no Search click required.', 'Property exploration starts with the full inventory, while saved searches retain their filters.', 'Older searches are cancelled so the latest text always controls the results.'] },
